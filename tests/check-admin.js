@@ -138,7 +138,7 @@ class FakeGitHub {
         const page = await open();
         check((await page.locator('.ad-ro').innerText()).includes('Read only'), 'it says "Read only"');
         const boxes = await page.locator('.ad-row input[role=switch]').count();
-        check(boxes === 6, 'all six page switches are shown', String(boxes));
+        check(boxes === 7, 'all seven page switches are shown', String(boxes));
         check(await page.locator('.ad-row input:not([disabled])').count() === 0, 'every switch is locked');
         check(await page.locator('#ad-name').isDisabled() && await page.locator('#ad-tagline').isDisabled() && await page.locator('#ad-channel').isDisabled(), 'the title, tagline and channel are locked');
         check(await page.locator('text=Review changes').count() === 0, 'there is no save button');

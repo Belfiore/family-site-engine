@@ -20,7 +20,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
 
-    var PAGE_KEYS = ['home', 'stories', 'tree', 'map', 'records', 'discoveries'];
+    var PAGE_KEYS = ['home', 'stories', 'tree', 'map', 'records', 'discoveries', 'ask'];
     var DASHES = new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']');
     var REPO_RE = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 
@@ -150,6 +150,11 @@
     function pageOps(key, want, cfg) {
         var v = (isObject(cfg.pages) ? cfg.pages : {})[key];
         var yes = want ? 'true' : 'false';
+        // Ask Stuart: a simple value becomes "ask.html" or false (false takes a nav link out; null would fail the build if the bar still names the page). An object keeps its file and title and gets enabled.
+        if (key === 'ask') {
+            if (isObject(v) && Object.keys(v).length) return [{ path: ['pages', 'ask', 'enabled'], text: yes }];
+            return [{ path: ['pages', 'ask'], text: want ? JSON.stringify('ask.html') : 'false' }];
+        }
         if (key === 'discoveries') return [{ path: ['pages', key], text: yes }];
         if (isObject(v) && Object.keys(v).length) return [{ path: ['pages', key, 'enabled'], text: yes }];
         if (typeof v === 'string' && v && !want) return [{ path: ['pages', key], text: '{"file": ' + JSON.stringify(v) + ', "enabled": false}' }];
@@ -224,7 +229,7 @@
     }
 
     function pageLabel(key) {
-        return { home: 'Home', stories: 'Stories', tree: 'Family Tree', map: 'Family Map', records: 'Records and Research', discoveries: 'Discoveries' }[key];
+        return { home: 'Home', stories: 'Stories', tree: 'Family Tree', map: 'Family Map', records: 'Records and Research', discoveries: 'Discoveries', ask: 'Ask Stuart' }[key];
     }
 
     function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
@@ -449,6 +454,7 @@
                 if (p.locked) note = 'Always on';
                 else if (on && !p.made && p.key === 'stories') note = 'Appears once the site has a story in content/stories';
                 else if (p.key === 'discoveries') note = 'Needs the site\'s build workflow from engine 1.2.0 or newer';
+                else if (p.key === 'ask') note = 'Answers questions from the records on this site, in the visitor\'s browser';
                 var row = h('div', { class: 'ad-row' }, [input, h('label', { for: id }, [h('span', { class: 'ad-name', text: p.label }), note ? h('span', { class: 'ad-note', text: note }) : null])]);
                 input.addEventListener('change', onInput);
                 ui.switches.push({ key: p.key, input: input });

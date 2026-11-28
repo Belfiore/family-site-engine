@@ -195,4 +195,20 @@ test('the repository can be read from a GitHub Pages address', () => {
     assert.strictEqual(A.guessRepo({ hostname: 'belfiore.github.io', pathname: '/admin/' }), null);
 });
 
+test('ask is written as ask.html when on and false when off', () => {
+    const src = '{\n  "schemaVersion": 1,\n  "pages": {\n    "home": "index.html",\n    "ask": null\n  }\n}\n';
+    assert.strictEqual(A.pageOn('ask', JSON.parse(src)), false);
+    const on = A.edit(src, wantAll(JSON.parse(src), { ask: true }));
+    assert.strictEqual(JSON.parse(on.text).pages.ask, 'ask.html');
+    assert.deepStrictEqual(on.changes, [{ label: 'Ask Stuart', from: 'off', to: 'on' }]);
+    const off = A.edit(on.text, wantAll(JSON.parse(on.text), { ask: false }));
+    assert.strictEqual(JSON.parse(off.text).pages.ask, false);
+    const obj = '{\n  "pages": {\n    "ask": {"file": "ask.html", "title": "Ask Stuart | Family"}\n  }\n}\n';
+    const r = A.edit(obj, wantAll(JSON.parse(obj), { ask: false }));
+    const a = JSON.parse(r.text).pages.ask;
+    assert.strictEqual(a.enabled, false);
+    assert.strictEqual(a.file, 'ask.html');
+    assert.strictEqual(a.title, 'Ask Stuart | Family');
+});
+
 console.log('admin edit checks passed (' + n + ')');

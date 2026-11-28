@@ -39,10 +39,10 @@ RECORDS_PAGE = {'file': 'records.html', 'title': 'Records and Research', 'label'
                 'description': 'The records this site relies on, and where each one is kept.'}
 STORIES_DIR = os.path.join('content', 'stories')
 
-# the six standard pages, in the order the admin page shows them. Home cannot be turned off.
-STANDARD_PAGES = ('home', 'stories', 'tree', 'map', 'records', 'discoveries')
+# the standard pages, in the order the admin page shows them. Home cannot be turned off.
+STANDARD_PAGES = ('home', 'stories', 'tree', 'map', 'records', 'discoveries', 'ask')
 PAGE_LABELS = {'home': 'Home', 'stories': 'Stories', 'tree': 'Family Tree', 'map': 'Family Map',
-               'records': 'Records and Research', 'discoveries': 'Discoveries'}
+               'records': 'Records and Research', 'discoveries': 'Discoveries', 'ask': 'Ask Stuart'}
 
 
 def merge(base, over):
@@ -105,6 +105,8 @@ def load(site_dir):
     cfg['_pages'] = {'home': pages['home'], 'tree': pages['tree'] and pages['tree']['file'],
                      'map': pages['map'] and pages['map']['file'], 'ask': pages['ask'] and pages['ask']['file']}
     added = []              # pages the build adds to the navigation bar itself (unless the site has put a link there already)
+    if pages.get('ask'):
+        added.append((pages['ask']['file'], PAGE_LABELS['ask']))
 
     # Stories and Records and Research: not mentioned means "not switched off". Stories then appears as soon as the
     # site has a story in content/stories/; Records and Research appears only when the site turns it on, because
