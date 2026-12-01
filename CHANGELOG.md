@@ -2,6 +2,10 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 1.8.0
+
+- Occupations: discovery, display and source attribution (#26) by @Belfiore
+
 ## 1.7.0
 
 - Add an Ask Stuart switch to the settings page (#24) by @Belfiore
