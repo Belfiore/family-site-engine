@@ -20,7 +20,7 @@ The shared engine behind three public family history sites. Each site keeps its 
 | `build/` | `build_site.py` (the build), `i18n.py` (languages: the dictionaries written into the scripts, dates, plurals), `validate.py`, `migrate.py`, `archive.py`, `pages.py`, `sitecfg.py`, and the Discovery Timeline: `discoveries.py` (detection), `timeline.py` (history between builds), `timeline_page.py` (the page), `previous_site.py` (fetches the live history), and private access: `access.py` (settings checks for `access` and `visitor`, and the gate build), and heritage styles: `heritage.py` (the setting, the files a site is sent, the suggestion from a family's data), `admin_page.py` (the settings page's data) |
 | `schema/` | `family-data.schema.json` and `site-config.schema.json` |
 | `sample/` | Made-up family used by tests and as a starter site |
-| `tests/` | `test_build.py` and `test_discoveries.py` (Python), `test_access.py` (Python), `test_i18n.py` (Python), `check-i18n.js` (Playwright, with `i18n_fixtures.py`), `check-sample.js`, `check-timeline.js`, `check-gate.js`, `check-visitor.js`, `check-access.js` and `check-map-relations.js` (Playwright and Node), `timeline_fixtures.py` (seven made-up versions of a family), `access_fixtures.py` (the sample with access and visitor on, plus extra made-up people), `gate-server.js` (runs the real `_worker.js` locally), `helpers.js`, `test_themes.py` (heritage styles, with `themes_fixtures.py`), `check-themes.js` |
+| `tests/` | `test_build.py` and `test_discoveries.py` (Python), `test_access.py` (Python), `test_i18n.py` (Python), `check-i18n.js` (Playwright, with `i18n_fixtures.py`), `check-sample.js`, `check-timeline.js`, `check-gate.js`, `check-visitor.js`, `check-access.js` and `check-map-relations.js` (Playwright and Node), `timeline_fixtures.py` (seven made-up versions of a family), `access_fixtures.py` (the sample with access and visitor on, plus extra made-up people), `gate-server.js` (runs the real `_worker.js` locally), `helpers.js`, `test_themes.py` (heritage styles, with `themes_fixtures.py`), `check-themes.js`, `check-nav.js` with `nav_fixtures.py` (the navigation bar at every width, zoom, text size and style) |
 | `tools/` | Map fonts and styles, Street View viewpoints, `backfill-discoveries.py`, `build-theme-fonts.py` (copies the heritage styles' free fonts from `@fontsource`) |
 | `channels.json` | Which engine version each channel (canary, beta, stable) builds with |
 | `sites.json` | Sites to notify when `channels.json` changes |
@@ -85,6 +85,7 @@ node tests/check-admin-edit.js
 node tests/check-admin.js               # SHOTS=dir saves screenshots of /admin and a nav with pages off
 python3 tests/test_themes.py            # heritage styles: files, tokens, WCAG AA, the suggestion and its privacy cases
 node tests/check-themes.js              # every page in every style, desktop and phone; SHOTS=dir for screenshots
+node tests/check-nav.js                 # the navigation bar: widths, zoom, text size, drawer, keyboard; DIST=path adds a real site's build; SHOTS=dir
 ```
 
 ## Previewing an engine change against a real site
@@ -194,6 +195,18 @@ Optional (`style.heritage`, default none, which is the Classic Archive). Full de
 - **The suggestion only suggests.** It never writes a setting, reads no living person, no hidden region and no placeholder, returns no name, and never suggests the Jewish and Ashkenazi style (nothing in the data can say it). Add a case to `Suggestion` in `tests/test_themes.py` when changing it.
 - **Ornaments and textures are small inline SVG or CSS**, off for reduced data and Save-Data. No flags, no stereotype imagery, no raster images, no fonts from another host.
 - **The settings page owns `language.*` and `style.*` too.** `verify()` in `engine/admin.js` refuses a change to any other member.
+
+## The navigation bar
+
+Full design in `docs/navigation.md`. What to keep true:
+
+- **One place.** The bar's behaviour is `engine/nav.js` and its look `engine/nav.css`, and nothing else. No site, page or style may fix the bar with CSS of its own: a width problem is fixed here, for every site at once.
+- **The layout follows the room, not the window.** `nav.js` measures and sets `data-nav-mode` (`full`, `more`, `menu`, `tight`). Do not add a width breakpoint for the bar. Do not shrink type, squeeze spacing, wrap to a second row or hide overflow to make it fit; move links under More or into the panel instead.
+- **The bar is 56 pixels tall.** The map lays itself out from that. Controls inside it must not grow past 44 pixels whatever the text size.
+- **The links are moved, never copied.** The labels, `data-label-xx` words and the lit page come from the page's own markup.
+- **Controls on the right go in `.nav-tools`** (`window.FamilyNav.tools()`), so they are measured with the rest.
+- **Words** for the bar's own controls (More, menu button) are in `en.json` and `de.json` like any other.
+- **Add a case to `tests/check-nav.js`** (and break the code to see it fail) when changing any of this.
 
 ## Style
 
