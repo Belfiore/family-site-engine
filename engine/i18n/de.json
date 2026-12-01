@@ -3,6 +3,8 @@
   "nav.openMenu": "Menü öffnen",
   "nav.closeMenu": "Menü schließen",
   "nav.language": "Sprache",
+  "nav.more": "Mehr",
+  "nav.moreCurrent": "(enthält die aktuelle Seite)",
   "lang.en": "English",
   "lang.de": "Deutsch",
   "list.sep": ", ",

@@ -81,3 +81,6 @@ jobs:
 
       - name: Heritage styles on every page, in a browser
         run: node tests/check-themes.js
+
+      - name: The navigation bar at every width, zoom and text size
+        run: node tests/check-nav.js

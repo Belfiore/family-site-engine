@@ -268,7 +268,7 @@
         });
     }
     function mountChip() {
-        var host = doc.querySelector('.main-nav .nav-inner');
+        var host = doc.querySelector('.main-nav .nav-tools') || doc.querySelector('.main-nav .nav-inner');
         if (!host || chip) return;
         var access = (window.FamilySite || {}).access;
         chip = el('button', { type: 'button', class: 'fv-chip', 'aria-haspopup': 'true', 'aria-expanded': 'false' }, [el('span', { class: 'fv-chip-dot', 'aria-hidden': 'true' }), el('span', { class: 'fv-chip-text' })]);
@@ -279,8 +279,8 @@
         if (access && access.logout) menu.appendChild(el('button', { type: 'button', 'data-act': 'lock', class: 'fv-menu-btn', text: I.t('visitor.lock') }));
         menu.appendChild(el('p', { class: 'fv-menu-fine', text: I.t('visitor.menuFine') }));
         var wrap = el('div', { class: 'fv-wrap' }, [chip]);
-        var toggle = host.querySelector('.nav-toggle');
-        host.insertBefore(wrap, toggle || null);
+        if (host.classList.contains('nav-tools')) host.insertBefore(wrap, host.firstChild);       // the bar's slot for its controls (nav.js)
+        else host.insertBefore(wrap, host.querySelector('.nav-toggle') || null);
         // the menu hangs off the body, not the bar, so no stacking rule of the page can put it behind the page's own controls
         doc.body.appendChild(menu);
         function place() { var r = chip.getBoundingClientRect(); menu.style.top = Math.round(r.bottom + 8) + 'px'; menu.style.right = Math.max(12, Math.round(innerWidth - r.right)) + 'px'; }

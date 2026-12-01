@@ -99,7 +99,7 @@ The navigation bar, in order. It is the same on every page, built by the engine,
 - A `comment` entry is written into the bar as an HTML comment: a way to keep a switched-off link where someone will find it.
 - A page can choose its lit link itself with `data-active="branches.html"` on its own `<nav class="main-nav">`.
 
-Below 1,180 pixels the links fold into a menu button.
+How the bar fits the room it has is described in [the navigation bar](navigation.md): nothing in `nav` needs to know about widths, and a site has no setting for it.
 
 ## head and theme
 
