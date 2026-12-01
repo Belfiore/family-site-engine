@@ -178,6 +178,8 @@
         D.people.forEach(function (p) { D.byId[p.id] = p; });
         K = window.FamilyKinship.create(D);
         sdata.sources.forEach(function (s) { D.sources[s.id] = s; });
+        if (window.FamilySourcePreview) window.FamilySourcePreview.resolver(function (id) { return D.sources[id] || null; });
+        if (window.FamilyOccupations) window.FamilyOccupations.configure({ person: function (id) { return D.byId[id] || null; }, source: function (id) { return D.sources[id] || null; }, confWord: confWord, showConfidence: SHOW_CONF });
         layout();
         renderBands();
         renderCards();
@@ -1695,7 +1697,7 @@
         (p.voyages || []).forEach(function (v) { addAll(v.sourceIds); });
         if (p.immigration) addAll(p.immigration.sourceIds);
         (p.residences || []).forEach(function (r) { addAll(r.sourceIds); });
-        (p.occupations || []).forEach(function (r) { addAll(r.sourceIds); });
+        (p.occupations || []).forEach(function (r) { addAll(r.sourceIds); (r.evidence || []).forEach(function (e) { add(e.sourceId); }); });
         (p.spouses || []).forEach(function (r) { addAll(r.sourceIds); });
         (p.facts || []).forEach(function (r) { addAll(r.sourceIds); });
         (p.nameVariants || []).forEach(function (r) { addAll(r.sourceIds); });
@@ -1752,6 +1754,7 @@
     function profileHTML(p) {
         var sn = sourceNumbers(p), num = sn.num;
         var byId = D.byId;
+        var OCC = window.FamilyOccupations;
         var hero;
         if (p.portrait) hero = '<div class="pf-portrait"><img src="' + esc(p.portrait) + '" alt="' + esc(I.t('tree.portraitOf', { name: p.displayName })) + '"></div>';
         else if (p.photo) hero = '<div class="pf-portrait is-mono"><div class="mono mono--photo"><img src="' + esc(p.photo) + '" alt="' + esc(I.t('tree.portraitOf', { name: p.displayName })) + '"></div><div class="pf-place">' + esc(p.cardPlace || '') + '</div></div>';
@@ -1794,7 +1797,8 @@
                     s.sourceIds, s.confidence, s.note);
             });
             (p.residences || []).forEach(function (r) { row(I.t('tree.residence') + (r.years ? ' (' + r.years + ')' : ''), esc([r.address, r.place].filter(Boolean).join(', ')), r.sourceIds, r.confidence); });
-            (p.occupations || []).forEach(function (o) { row(I.t('tree.occupation') + (o.years ? ' (' + o.years + ')' : ''), esc([o.title, o.employer, o.place].filter(Boolean).join(', ')), o.sourceIds, o.confidence); });
+            // with the occupation module the occupations have a field under the dates and a section of their own; without it, a row here as before
+            if (!window.FamilyOccupations) (p.occupations || []).forEach(function (o) { row(I.t('tree.occupation') + (o.years ? ' (' + o.years + ')' : ''), esc([o.title, o.employer, o.place].filter(Boolean).join(', ')), o.sourceIds, o.confidence); });
             (p.facts || []).forEach(function (f) { row(f.label, esc(f.value), f.sourceIds, f.confidence); });
             (p.nameVariants || []).forEach(function (v) { if (v.name !== p.displayName) row(I.t('tree.alsoRecordedBold'), esc(v.name), v.sourceIds, v.confidence || (v.sourceIds.length ? 'confirmed' : 'unverified'), v.note); });
             if (rows.length) secs.push(['pf-glance', I.t('tree.secGlance'), '<table class="facts"><thead class="visually-hidden"><tr><th>' + I.t('tree.thFact') + '</th><th>' + I.t('tree.thDetail') + '</th>' + (SHOW_CONF ? '<th>' + I.t('tree.thConfidence') + '</th>' : '') + '<th>' + I.t('tree.thSources') + '</th></tr></thead><tbody>' + rows.join('') + '</tbody></table>']);
@@ -1805,6 +1809,8 @@
                        (SHOW_CONF && t.kind !== 'context' && t.confidence !== 'confirmed' ? '<span class="t-note">' + esc(confWord(t.confidence)) + '</span>' : '') + srcRefs(t.sourceIds, num) + '</li>';
             }).join('') + '</ol>']);
         }
+
+        if (OCC && OCC.hasMore(p)) secs.push(['pf-work', I.t('occ.workSection'), OCC.sectionHTML(p)]);
 
         if ((p.media || []).length) secs.push(['pf-docs', I.t('tree.secDocs'), '<div class="gallery">' + p.media.map(function (m, i) {
             return '<button type="button" data-media="' + i + '"><span class="g-img"><img src="' + esc(m.thumb) + '" alt="' + esc(m.alt) + '" loading="lazy"></span>' +
@@ -1857,6 +1863,7 @@
                '<h2 class="pf-name" id="drawerName" tabindex="-1">' + esc(p.displayName) + '</h2>' +
                (p.disambiguator ? '<p class="pf-dis">' + esc(p.disambiguator) + '</p>' : '') +
                (dates ? '<div class="pf-dates">' + dates + '</div>' : '') +
+               (OCC ? (function () { var f = OCC.fieldHTML(p); return f ? '<div class="pf-occ">' + f + '</div>' : ''; })() : '') +
                (variants.length ? '<p class="pf-variants"><b>' + I.t('tree.alsoRecordedBold') + '</b> ' + esc(variants.map(function (v) { return v.name; }).join(' · ')) + '</p>' : '') +
                (rel ? '<p class="pf-variants"><b>' + esc(I.t('tree.relationshipTo', { name: vp.givenNames || vp.displayName })) + ':</b> ' + esc(rel) + '</p>' : '') +
                '<div class="pf-badges">' + badges + '</div>' +

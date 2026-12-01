@@ -110,7 +110,7 @@
             (p.facts || []).forEach(function (f, i) { docs.push({ id: 'pf:' + p.id + ':' + i, type: 'fact', person: p.id, title: p.name + ': ' + f.label, text: f.label + '. ' + f.value, people: pid, url: p.url, sources: f.sources, kind: 'story', confidence: f.confidence }); });
             (p.timeline || []).forEach(function (t, i) { docs.push({ id: 'pt:' + p.id + ':' + i, type: 'event', person: p.id, title: p.name + ': ' + t.label, text: t.label + '. ' + t.text, people: pid, url: p.url, sources: t.sources, range: t.range, kind: 'story', confidence: t.confidence }); });
             if ((p.residences || []).length) docs.push({ id: 'pr:' + p.id, type: 'homes', person: p.id, title: p.name + ': homes', text: 'Lived at ' + p.residences.map(function (r) { return (r.address || r.place) + (r.years ? ' (' + r.years + ')' : ''); }).join('; '), people: pid, url: p.url, sources: [].concat.apply([], p.residences.map(function (r) { return r.sources; })), kind: 'story' });
-            if ((p.occupations || []).length) docs.push({ id: 'po:' + p.id, type: 'work', person: p.id, title: p.name + ': work', text: 'Occupation: ' + p.occupations.map(function (o) { return o.title + (o.years ? ' (' + o.years + ')' : '') + (o.place ? ', ' + o.place : ''); }).join('; '), people: pid, url: p.url, sources: [].concat.apply([], p.occupations.map(function (o) { return o.sources; })), kind: 'story' });
+            if ((p.occupations || []).length) docs.push({ id: 'po:' + p.id, type: 'work', person: p.id, title: p.name + ': work', text: 'Occupation: ' + p.occupations.map(function (o) { return o.title + (o.recorded ? ' (recorded as ' + o.recorded + ')' : '') + (o.years ? ' (' + o.years + ')' : '') + (o.place ? ', ' + o.place : '') + (o.explanation ? '. ' + o.explanation : ''); }).join('; '), people: pid, url: p.url, sources: [].concat.apply([], p.occupations.map(function (o) { return o.sources; })), kind: 'story' });
             (p.voyages || []).forEach(function (v, i) { docs.push({ id: 'pv:' + p.id + ':' + i, type: 'voyage', person: p.id, title: p.name + ': voyage', text: 'Sailed: ' + v.display, people: pid, url: p.url, sources: v.sources, kind: 'story' }); });
             (p.media || []).forEach(function (m, i) { docs.push({ id: 'pm:' + p.id + ':' + i, type: 'media', person: p.id, title: m.caption, text: [m.caption, m.alt, m.summary].filter(Boolean).join('. '), people: pid, url: p.url, file: m.file, thumb: m.thumb, sources: m.source ? [m.source] : [], kind: m.type === 'photo' ? 'photo' : 'record' }); });
             (p.openQuestions || []).forEach(function (q, i) { docs.push({ id: 'pq:' + p.id + ':' + i, type: 'open', person: p.id, title: p.name + ': still to discover', text: q.question + (q.record ? ' Record that would help: ' + q.record : ''), people: pid, url: p.url, kind: 'story' }); });
@@ -660,6 +660,14 @@
             return r;
         }
 
+        // what the record adds to a job: the words it used, and a plain warning when it is not settled
+        function occNote(o) {
+            var bits = [];
+            if (o.recorded && o.recorded.toLowerCase() !== String(o.title).toLowerCase()) bits.push('recorded as "' + o.recorded + '"');
+            if (o.status === 'conflicting') bits.push('the records disagree');
+            else if (o.status === 'uncertain') bits.push(o.confidence === 'family tradition' ? 'a family account, not yet found in a record' : 'not confirmed');
+            return bits.length ? ' (' + bits.join('; ') + ')' : '';
+        }
         function toolWork(a, ids, family) {
             var r = result('work', a); r.focus = ids.slice(0, 3);
             var rows = [];
@@ -668,7 +676,7 @@
                 var p = byId[id]; if (!p) return;
                 (p.occupations || []).forEach(function (o) {
                     var nums = r.ev.cite(o.sources, id, p.name + ': ' + o.title + (o.years ? ' (' + o.years + ')' : ''));
-                    rows.push({ id: id, gen: p.generation, text: (ids.length > 1 ? P(id) + ': ' : '') + o.title + (o.employer ? ', ' + o.employer : '') + (o.years ? ', ' + o.years : '') + (o.place ? ', ' + o.place : '') + r.ev.refs(nums) });
+                    rows.push({ id: id, gen: p.generation, text: (ids.length > 1 ? P(id) + ': ' : '') + o.title + (o.employer ? ', ' + o.employer : '') + (o.years ? ', ' + o.years : '') + (o.place ? ', ' + o.place : '') + occNote(o) + r.ev.refs(nums) + (ids.length === 1 && o.explanation ? ' ' + o.explanation : '') });
                 });
             });
             if (!rows.length) { r.paras.push('The records give no occupation for ' + (family ? 'the ' + famLabel(family, ids) + ' family' : plist(ids.slice(0, 3))) + '.'); r.confidence = 'none'; return r; }
@@ -1112,7 +1120,7 @@
             if (ps2.length) fam.push('Parents: ' + plist(ps2));
             if (ks.length) fam.push(cap(plural(ks.length, 'child', 'children')) + ': ' + plist(ks));
             if (fam.length) r.paras.push(fam.join('. ') + '.');
-            var work = (p.occupations || []).slice(0, detail ? 8 : 3).map(function (o) { return o.title.toLowerCase() + (o.years ? ' (' + o.years + ')' : '') + r.ev.refs(r.ev.cite(o.sources, id, 'Occupation: ' + o.title)); });
+            var work = (p.occupations || []).slice(0, detail ? 8 : 3).map(function (o) { return o.title.toLowerCase() + (o.years ? ' (' + o.years + ')' : '') + (o.status ? occNote(o) : '') + r.ev.refs(r.ev.cite(o.sources, id, 'Occupation: ' + o.title)); });
             if (work.length) r.paras.push('Recorded as ' + listWords(work) + '.');
             // the start of the story, for context
             var paras = storyParas(p);

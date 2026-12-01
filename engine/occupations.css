@@ -1,0 +1,130 @@
+/* Occupations: the compact field, the longer account and the evidence panel (occupations.js).
+   Colours come from the page's own tokens (the tree's --pc-*, the map's --fm-*), else the engine's --h-* defaults,
+   so each site keeps its own look. */
+:root {
+    --occ-ink: var(--pc-ink, var(--fm-ink, var(--h-ink, #1a1a2e)));
+    --occ-ink-2: var(--pc-ink-2, var(--fm-ink-2, var(--h-ink-2, #2d2d44)));
+    --occ-muted: var(--pc-muted, var(--fm-muted, var(--h-brown, #6a4319)));
+    --occ-label: var(--pc-gold, var(--fm-gold-text, var(--h-goldtext, #7f5c0b)));
+    --occ-accent: var(--pc-accent, var(--fm-accent, var(--h-accent, #8b0000)));
+    --occ-accent-rgb: var(--pc-accent-rgb, var(--h-accent-rgb, 139, 0, 0));
+    --occ-paper: var(--pc-paper, var(--fm-paper, var(--h-card, #fffdf9)));
+    --occ-rule: var(--pc-rule, var(--fm-rule, var(--h-line, #e3d3c4)));
+    --occ-soft: var(--h-paper-3, #f1e8d8);
+}
+
+/* ---- the small pieces, wherever they sit */
+.occ-label { font-family: var(--font-display, sans-serif); font-size: .62rem; letter-spacing: 1.5px; text-transform: uppercase; color: var(--occ-label); }
+.occ-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .3rem; font-family: var(--font-accent, Georgia, serif); font-size: 1.02rem; color: var(--occ-ink); }
+.occ-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .55rem; min-width: 0; }
+.occ-name { color: var(--occ-ink); font-weight: 600; overflow-wrap: anywhere; }
+.occ-btn, .occ-src { font: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: left; }
+.occ-btn { text-decoration: underline; text-decoration-style: dotted; text-decoration-color: rgba(var(--occ-accent-rgb), .55); text-underline-offset: 3px; }
+.occ-btn:hover { text-decoration-style: solid; color: var(--occ-accent); }
+.occ-when { color: var(--occ-muted); font-size: .94rem; }
+.occ-src { display: inline-flex; align-items: center; gap: .2rem; color: var(--occ-accent); font-size: .88rem; font-family: var(--font-accent, Georgia, serif); text-decoration: underline; text-decoration-color: rgba(var(--occ-accent-rgb), .35); text-underline-offset: 2px; }
+.occ-src:hover { text-decoration-color: currentColor; }
+.occ-arrow { width: .8em; height: .8em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.occ-btn:focus-visible, .occ-src:focus-visible { outline: 2px solid var(--occ-accent); outline-offset: 2px; border-radius: 2px; }
+.occ-state, .occ-conf { display: inline-block; font-family: var(--font-display, sans-serif); font-size: .6rem; letter-spacing: .1em; text-transform: uppercase; padding: .12rem .45rem; border-radius: 999px; border: 1px solid var(--occ-rule); color: var(--occ-muted); background: var(--occ-soft); white-space: nowrap; }
+.occ-state--uncertain { border-style: dashed; color: var(--occ-ink-2); }
+.occ-state--conflicting { border-color: var(--occ-accent); color: var(--occ-accent); background: transparent; }
+
+/* ---- the tree's header field, under the dates */
+.pf-occ { margin: 14px 0 0; }
+.occ-field { display: flex; flex-direction: column; gap: .15rem; }
+
+/* ---- the full profile */
+.occ-full { list-style: none; margin: 0; padding: 0; display: grid; gap: .9rem; font-family: var(--font-accent, Georgia, serif); color: var(--occ-ink); }
+.occ-full-item { padding-left: .8rem; border-left: 2px solid var(--occ-rule); }
+.occ-item--uncertain.occ-full-item { border-left-style: dashed; }
+.occ-item--conflicting.occ-full-item { border-left-color: var(--occ-accent); }
+.occ-full p { margin: .15rem 0; }
+.occ-full-t { font-size: 1.08rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .6rem; }
+.occ-full-m, .occ-full-s { color: var(--occ-muted); font-size: .95rem; }
+.occ-full-x { color: var(--occ-ink-2); font-size: .98rem; line-height: 1.5; }
+.occ-full-u { color: var(--occ-ink-2); font-size: .95rem; font-style: italic; }
+
+/* ---- the map panel */
+.occ-map-wrap { margin: .8rem 0 0; padding-top: .7rem; border-top: 1px solid var(--occ-rule); }
+.occ-map { margin: 0 0 .65rem; font-family: var(--font-accent, Georgia, serif); color: var(--occ-ink); }
+.occ-map p { margin: .1rem 0; }
+.occ-map-t { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .5rem; font-size: 1rem; }
+.occ-map-m { color: var(--occ-muted); font-size: .9rem; }
+.occ-more { margin: 0; color: var(--occ-muted); font-size: .86rem; font-family: var(--font-accent, Georgia, serif); }
+
+/* ---- the evidence panel (a popover near the button, a sheet from the bottom on a phone) */
+.occ-scrim { position: fixed; inset: 0; z-index: 3000; background: rgba(26, 26, 46, .28); opacity: 0; transition: opacity 160ms ease-out; display: none; }
+.occ-scrim.is-in { opacity: 1; }
+.occ-pop {
+    position: fixed; z-index: 3050; box-sizing: border-box; width: min(440px, calc(100vw - 16px)); overflow: auto; overscroll-behavior: contain;
+    background: var(--occ-paper); color: var(--occ-ink); border: 1px solid var(--occ-rule); border-radius: var(--fm-radius, 10px);
+    box-shadow: var(--fm-shadow-lift, 0 2px 4px rgba(26, 26, 46, .1), 0 18px 40px rgba(40, 20, 10, .22));
+    font-family: var(--font-accent, Georgia, serif); font-size: .96rem; line-height: 1.45;
+    opacity: 0; transform: translateY(4px); transition: opacity 150ms ease-out, transform 150ms ease-out;
+}
+.occ-pop[hidden], .occ-scrim[hidden] { display: none; }
+.occ-pop.is-in { opacity: 1; transform: none; }
+.occ-pop:focus, .occ-pop-t:focus { outline: none; }
+.occ-pop-h { display: flex; justify-content: space-between; gap: .75rem; align-items: flex-start; padding: .9rem 1rem .5rem; position: sticky; top: 0; background: var(--occ-paper); z-index: 1; border-bottom: 1px solid var(--occ-rule); }
+.occ-pop-k { margin: 0; font-family: var(--font-display, sans-serif); font-size: .6rem; letter-spacing: .14em; text-transform: uppercase; color: var(--occ-label); }
+.occ-pop-t { margin: .15rem 0 0; font-family: var(--font-display, serif); font-size: 1.3rem; line-height: 1.2; font-weight: 600; color: var(--occ-ink); overflow-wrap: anywhere; }
+.occ-pop-r, .occ-pop-m { margin: .2rem 0 0; color: var(--occ-muted); font-size: .92rem; }
+.occ-pop-x { flex: 0 0 auto; width: 44px; height: 44px; margin: -.45rem -.55rem 0 0; display: grid; place-items: center; background: none; border: 0; border-radius: 50%; color: var(--occ-ink); cursor: pointer; }
+.occ-pop-x:hover { background: var(--occ-soft); }
+.occ-pop-x:focus-visible { outline: 2px solid var(--occ-accent); outline-offset: -2px; }
+.occ-pop-x svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.occ-pop-b { padding: .6rem 1rem 1rem; }
+.occ-pop-st { margin: 0 0 .5rem; display: flex; gap: .4rem; flex-wrap: wrap; }
+.occ-pop-s { margin: .8rem 0 0; }
+.occ-pop-s > h3 { margin: 0 0 .3rem; font-family: var(--font-display, sans-serif); font-size: .64rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 400; color: var(--occ-label); }
+.occ-pop-s p { margin: 0; }
+.occ-pop-u { padding: .55rem .7rem; border-left: 3px solid var(--occ-accent); background: var(--occ-soft); border-radius: 0 6px 6px 0; }
+.occ-pop-f { margin: .9rem 0 0; }
+.occ-pop-f a { color: var(--occ-accent); }
+.occ-ev { border: 1px solid var(--occ-rule); border-radius: 8px; margin: 0 0 .5rem; background: var(--occ-paper); }
+.occ-ev > summary { list-style: none; cursor: pointer; padding: .55rem .7rem; display: flex; flex-wrap: wrap; gap: .1rem .5rem; align-items: baseline; min-height: 44px; box-sizing: border-box; }
+.occ-ev > summary::-webkit-details-marker { display: none; }
+.occ-ev > summary::before { content: ''; flex: 0 0 .5rem; width: .5rem; height: .5rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); align-self: center; transition: transform 140ms ease-out; color: var(--occ-muted); }
+.occ-ev[open] > summary::before { transform: rotate(45deg); }
+.occ-ev > summary:focus-visible { outline: 2px solid var(--occ-accent); outline-offset: -2px; border-radius: 8px; }
+.occ-ev-t { font-weight: 600; flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.occ-ev-s { flex: 0 0 100%; color: var(--occ-muted); font-size: .86rem; padding-left: 1rem; }
+.occ-ev-b { padding: 0 .7rem .7rem; }
+.occ-dl { margin: 0; display: grid; gap: .15rem; }
+.occ-dl > div { display: grid; grid-template-columns: 6.2rem 1fr; gap: .5rem; }
+.occ-dl dt { color: var(--occ-muted); font-size: .86rem; }
+.occ-dl dd { margin: 0; overflow-wrap: anywhere; }
+.occ-tr { margin: .6rem 0 0; }
+.occ-tr-h { margin: 0 0 .2rem; font-family: var(--font-display, sans-serif); font-size: .6rem; letter-spacing: .12em; text-transform: uppercase; color: var(--occ-label); }
+.occ-tr blockquote { margin: 0; padding: .45rem .7rem; border-left: 3px solid var(--occ-rule); background: var(--occ-soft); font-style: italic; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 0 6px 6px 0; }
+.occ-ev-n { margin: .5rem 0 0; color: var(--occ-ink-2); font-size: .92rem; }
+.occ-fig { margin: .6rem 0 0; }
+.occ-imgwrap { position: relative; display: block; border: 1px solid var(--occ-rule); border-radius: 6px; overflow: hidden; background: var(--occ-soft); line-height: 0; }
+.occ-imgwrap img { display: block; width: 100%; height: auto; }
+.occ-hl { position: absolute; box-sizing: border-box; border: 2px solid var(--occ-accent); background: rgba(var(--occ-accent-rgb), .14); border-radius: 3px; box-shadow: 0 0 0 9999px rgba(26, 26, 46, .12); pointer-events: none; }
+.occ-fig figcaption { margin-top: .3rem; color: var(--occ-muted); font-size: .84rem; line-height: 1.35; }
+.occ-noimg { margin: .5rem 0 0; color: var(--occ-muted); font-size: .88rem; }
+.occ-links { margin: .6rem 0 0; display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
+.occ-open { color: var(--occ-accent); font-weight: 600; display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 2px; }
+
+@media (pointer: coarse) {
+    .occ-btn, .occ-src { min-height: 44px; display: inline-flex; align-items: center; }
+}
+@media (max-width: 700px) {
+    .occ-scrim.is-in { display: block; }
+    .occ-pop { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: 100% !important; max-height: 86vh !important; border-radius: 14px 14px 0 0; border-bottom: 0; transform: translateY(24px); }
+    .occ-pop.is-in { transform: none; }
+    .occ-dl > div { grid-template-columns: 5.2rem 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .occ-pop, .occ-scrim, .occ-ev > summary::before { transition: none; }
+}
+
+/* ---- in the map's panels */
+.occ-here { display: grid; gap: .2rem; }
+.occ-who { padding: .45rem 0; border-top: 1px solid var(--occ-rule); }
+.occ-who:first-child { border-top: 0; }
+.occ-who-n { margin: 0 0 .25rem; }
+.occ-who .occ-map-wrap { margin: 0; padding: 0; border: 0; }
+.pp-occ { margin: .8rem 0 0; }

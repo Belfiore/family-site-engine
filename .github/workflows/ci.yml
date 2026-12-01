@@ -41,6 +41,9 @@ jobs:
       - name: Heritage styles, colours and the suggestion
         run: python3 tests/test_themes.py
 
+      - name: Occupations, the rules, the data checks and the backfill
+        run: python3 tests/test_occupations.py
+
       - name: The sample site's data
         run: python3 build/validate.py --site sample
 
@@ -81,3 +84,6 @@ jobs:
 
       - name: Heritage styles on every page, in a browser
         run: node tests/check-themes.js
+
+      - name: Occupations in a browser
+        run: node tests/check-occupations.js

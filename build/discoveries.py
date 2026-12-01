@@ -18,6 +18,8 @@ Nothing here uses the network or a model: the same data always gives the same fi
 """
 import datetime, difflib, hashlib, json, os, re, unicodedata
 
+import occupations
+
 ATOM_SCHEMA = 1     # bump when atoms are derived differently; sites then start a new baseline instead of a flood
 STATE_SCHEMA = 1
 TYPES = ('person', 'record', 'photo', 'correction', 'place', 'connection')
@@ -320,9 +322,14 @@ def build_snapshot(site, cfg, people_doc, sources_doc, places_doc, curated_doc, 
                 anchor=slug(where), d=r.get('discovery'))
         for o in p.get('occupations') or []:
             if not isinstance(o, dict) or not o.get('title'): continue
+            # the same occupation is one claim however many records back it: a record added later is a new source on it, not a new find.
+            # Only what the record says is carried (what it was recorded as, and a warning when it is not settled), and only when it says it.
+            ov = {'title': o['title'], 'employer': o.get('employer') or '', 'years': o.get('years') or '', 'place': o.get('place') or ''}
+            if (o.get('recorded') or '').strip() and o['recorded'].strip().lower() != o['title'].strip().lower(): ov['recorded'] = o['recorded'].strip()
+            if occupations.state(o) == 'conflicting': ov['conflicting'] = True
             add('occupation', '%s:%s:%s' % (pid, slug(o['title']), slug(o.get('employer'))), [pid],
-                v={'title': o['title'], 'employer': o.get('employer') or '', 'years': o.get('years') or '', 'place': o.get('place') or ''},
-                c='%s|%s' % (o.get('years') or '', slug(o.get('placeId') or o.get('place'))), src=o.get('sourceIds'), conf=o.get('confidence'),
+                v=ov,
+                c='%s|%s' % (o.get('years') or '', slug(o.get('placeId') or o.get('place'))), src=occupations.source_ids(o), conf=o.get('confidence'),
                 pl=[o['placeId']] if o.get('placeId') else [], d=o.get('discovery'))
         im = p.get('immigration')
         if isinstance(im, dict) and (im.get('date') or im.get('port') or im.get('ship')):
@@ -923,7 +930,8 @@ def record_finding(W, snap, cs, finish):
     elif k == 'residence':
         h = 'Found where %s lived: %s%s.' % (W.name(p), v.get('address') or v.get('place'), (' (%s)' % v['years']) if v.get('years') else '')
     elif k == 'occupation':
-        h = 'Found %s occupation: %s%s%s.' % (W.poss(p), lcfirst(v['title']), (' with ' + v['employer']) if v.get('employer') else '', (', %s' % v['years']) if v.get('years') else '')
+        h = 'Found %s occupation: %s%s%s%s.' % (W.poss(p), lcfirst(v['title']), (' with ' + v['employer']) if v.get('employer') else '', (', %s' % v['years']) if v.get('years') else '',
+                                              (' (recorded as "%s")' % v['recorded']) if v.get('recorded') else '')
     elif k == 'voyage':
         h = 'Traced %s voyage%s%s.' % (W.poss(p), (' on the ' + v['ship']) if v.get('ship') else '', (' from %s to %s' % (v['from'], v['to'])) if v.get('from') and v.get('to') else '')
     elif k == 'immigration':

@@ -32,6 +32,10 @@ html += FamilySourcePreview.titleHTML(source);      // the link, or plain text i
 
 Load `source-preview.css` and `source-preview.js` (the build lists them for the map page). The card and the drawer work on every `.sp-link` in the page, whenever it was drawn. Add `source-preview.js` and `.css` to the page's list in `build/pages.py` (and its words group `sp` is already in the dictionaries).
 
+## Where it is used
+
+- Occupations: the evidence panel's "Open the full record" link opens the same card and drawer (see [occupations](occupations.md)).
+
 ## Where else it could go (not changed)
 
 - The tree page's Sources list on a person's profile and in the drawer (`tree.open` and `tree.viewFile` links in `tree-canvas.js`).

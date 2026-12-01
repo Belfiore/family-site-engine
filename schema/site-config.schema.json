@@ -1102,6 +1102,17 @@
    },
    "additionalProperties": false,
    "description": "Optional. A heritage style for the whole site: fonts, colours, ornaments and the map's colours, for every page the engine makes. Without it the site looks as it always did. The settings page (admin) suggests one from the family's own places and saves the choice here. See docs/themes.md."
+  },
+  "occupations": {
+   "type": "object",
+   "properties": {
+    "enabled": {
+     "type": "boolean",
+     "description": "Show each person's occupations, and the records behind them, on the family tree and the family map (default true). Pages gain the occupation scripts only when the site's people.json has an occupation to show. See docs/occupations.md."
+    }
+   },
+   "additionalProperties": false,
+   "description": "Optional (engine 1.8.0). Occupations on the tree and the map."
   }
  }
 }

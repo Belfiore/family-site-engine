@@ -4,7 +4,7 @@ The settings are documented in docs/site-config.md and checked against schema/si
 """
 import copy, json, os
 
-import access, heritage
+import access, heritage, occupations
 
 DEFAULTS = {
     'schemaVersion': 1,
@@ -153,6 +153,7 @@ def load(site_dir):
     cfg['_access'] = access.access_settings(raw)
     cfg['_style'] = heritage.style_settings(raw)         # a heritage style (docs/themes.md); None unless the site has applied one
     cfg['_visitor'] = access.visitor_settings(raw)
+    cfg['_occupations'] = occupations.wanted(site_dir, cfg)     # occupations on the tree and the map (docs/occupations.md); false for a site with none
     # the settings page: only a site that turns it on gets /admin/
     ad = cfg.get('admin') or {}
     if ad.get('enabled') is True:

@@ -136,6 +136,7 @@ def main(argv=None):
     tl_on = bool(cfg['_pages'].get('timeline'))
     # the Markdown of the stories (and any draft) is read here and published as pages, never as the files themselves
     exclude.append(sitecfg.STORIES_DIR.replace(os.sep, '/'))
+    exclude.append('occupations.suggestions.json')     # a researcher's list written by tools/backfill-occupations.py; never published
     if tl_on:      # the researcher's notes and the backfill script's suggestions are read here, never published as they are
         exclude += [os.path.relpath(timeline.curated_path(site, cfg), site), 'discoveries.suggestions.json']
     n = copy_site(site, out, exclude)
@@ -148,6 +149,8 @@ def main(argv=None):
     # (the files of the Stories and Records pages and of the settings page go only to a site that has that page)
     if not (cfg['pages'].get('stories') or cfg['pages'].get('records')): not_sent.append('content-pages.css')
     if not cfg.get('_admin'): not_sent += ['admin.js', 'admin.css']
+    # (the occupation files go only to a site that has an occupation to show, and has not turned them off)
+    if not cfg.get('_occupations'): not_sent += ['occupations.js', 'occupations.css']
     # (the heritage styles, their fonts and heritage.js go only to a site that applied a style or has the settings page)
     if not heritage.wanted(cfg): not_sent.append('heritage.js')
     if not cfg.get('_admin'): not_sent.append('themes')       # a site with only a style gets just that style's files, below

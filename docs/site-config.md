@@ -190,6 +190,14 @@ Stuart's button on the site's own pages (the engine's pages place it themselves)
 
 `compact` shows only Stuart's seal; `avoid` lists controls the button must keep clear of. There is no button when the site has no Stuart page.
 
+## occupations
+
+```json
+"occupations": { "enabled": false }
+```
+
+Optional. Occupations (the Occupation line on the tree, the work on a map pin, and the evidence panel behind them) appear on any site whose people have `occupations` with a title. `enabled: false` turns that off and the site builds as it did before. A site with no occupations needs nothing. See [occupations](occupations.md).
+
 ## timeline
 
 Optional. The Discovery Timeline: a page of what the family has newly learned, newest first. Off unless turned on; a site that leaves it off builds exactly as before. See [the Discovery Timeline](discovery-timeline.md) for how it works, what a site has to do to turn it on, and what it keeps.

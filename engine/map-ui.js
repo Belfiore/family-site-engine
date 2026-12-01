@@ -741,6 +741,8 @@
         var bomb = pl.id === '23-sutton-court-road' ? '<p class="pn-bomb">Henry George, Rosina and Sidney were killed here on 19 April 1941. <a href="http://bombsight.org/#17/51.52567/0.03349" target="_blank" rel="noopener">See the bomb census for this street on Bomb Sight</a> (October 1940 to June 1941).</p>' : '';
         var srcIds = []; evs.forEach(function (e) { e.sourceIds.forEach(function (s) { if (srcIds.indexOf(s) < 0) srcIds.push(s); }); });
         (pl.blurbSourceIds || []).forEach(function (s) { if (srcIds.indexOf(s) < 0) srcIds.push(s); });
+        // what each person here did for a living: the occupation that belongs with this place and time first, each under its own person
+        var work = occupationsHere(pl, evs);
         var num = {}; srcIds.forEach(function (s, i) { num[s] = i + 1; });
         var locIds = (pl.coordinateSourceIds || []).filter(function (s) { return DATA.sources[s]; });
         return '<article class="pn" data-place="' + esc(pl.id) + '">' + hero + then +
@@ -751,10 +753,31 @@
             '<p class="pn-prec">' + esc(precision) + '</p>' +
             '<div class="pn-actions">' + sv + thenNow + '</div>' +
             '<h3 class="pn-h">' + esc(I.t('map.atThisPlace')) + '</h3><ol class="pn-events">' + evs.map(function (e) { return eventRow(e, num, { hidePlace: true }); }).join('') + '</ol>' +
+            work +
             '<h3 class="pn-h">' + esc(I.t('map.hereToday')) + '</h3><p class="pn-today">' + esc(today) + '</p>' + bomb +
             '<h3 class="pn-h">' + esc(I.t('map.sources')) + '</h3><ol class="pn-src">' + srcIds.map(function (s) { return srcItem(s, num[s]); }).join('') + '</ol>' +
             (locIds.length || pl.coordinateMethod ? '<details class="pn-where"><summary>' + esc(I.t('map.howPlaced')) + '</summary><p>' + esc(pl.coordinateMethod || '') + '</p>' + (locIds.length ? '<ul>' + locIds.map(function (s) { return '<li>' + srcLine(s) + '</li>'; }).join('') + '</ul>' : '') + '</details>' : '') +
             '</article>';
+    }
+    // "What they did": for each person with an event here, the occupation that goes with this place and these years (occupations.js)
+    function occupationsHere(pl, evs) {
+        var OCC = window.FamilyOccupations;
+        if (!OCC) return '';
+        var order = [], range = {};
+        evs.forEach(function (e) {
+            e.personIds.forEach(function (id) {
+                var y1 = yearOf(e.dateStart), y2 = yearOf(e.dateEnd || e.dateStart);
+                if (!range[id]) { range[id] = { lo: y1, hi: y2 }; order.push(id); }
+                else { if (y1 != null && (range[id].lo == null || y1 < range[id].lo)) range[id].lo = y1; if (y2 != null && (range[id].hi == null || y2 > range[id].hi)) range[id].hi = y2; }
+            });
+        });
+        var blocks = order.map(function (id) {
+            var p = DATA.people[id];
+            if (!p || !DATA.visible(id)) return '';
+            var h = OCC.mapHTML(p, { placeId: pl.id, yearStart: range[id].lo, yearEnd: range[id].hi, placeName: function (pid) { return DATA.places[pid] ? DATA.places[pid].name : ''; } });
+            return h ? '<div class="occ-who"><p class="occ-who-n"><button type="button" class="chip" data-person="' + esc(id) + '">' + avatar(p, 'av--xs') + esc(p.displayName) + '</button></p>' + h + '</div>' : '';
+        }).filter(Boolean);
+        return blocks.length ? '<h3 class="pn-h">' + esc(I.t('occ.hereHeading')) + '</h3><div class="occ-here">' + blocks.join('') + '</div>' : '';
     }
     function todayText(pl, evs) {
         var st = pl.standsToday;
@@ -811,6 +834,7 @@
             '<h2 class="pn-title" id="panelTitle" tabindex="-1">' + esc(p.displayName) + '</h2>' + (p.disambiguator ? '<p class="pn-also">' + esc(p.disambiguator) + '</p>' : '') +
             '<p class="pp-years">' + esc(lifeYears(p)) + '</p></div></div>' +
             (p.summary ? '<p class="pn-blurb">' + esc(p.summary) + '</p>' : '') +
+            (window.FamilyOccupations ? (function () { var f = window.FamilyOccupations.fieldHTML(p); return f ? '<div class="pp-occ">' + f + '</div>' : ''; })() : '') +
             '<div class="pn-actions"><button type="button" class="fm-btn" data-play-person="' + esc(id) + '">' + '<svg viewBox="0 0 24 24" aria-hidden="true" class="i"><path d="M8 5l11 7-11 7z"/></svg> ' + esc(I.t('map.playLife')) + '</button>' +
             '<a class="fm-btn fm-btn--ghost" href="' + esc(TREE_PAGE) + '#/person/' + esc(id) + '">' + esc(I.t('map.fullProfile')) + '</a></div>' +
             '<h3 class="pn-h">' + esc(I.n('map.eventsOnMap', placed.length)) + '</h3><ol class="pn-events pn-events--person">' + evs.map(function (e, i) {
@@ -1559,6 +1583,10 @@
             DATA = d; FM.DATA = d;
             FM.rel.setup(d);
             FM.sp.resolver(function (id) { return DATA && DATA.sources[id] || null; });
+            if (window.FamilyOccupations) window.FamilyOccupations.configure({
+                person: function (id) { return DATA && DATA.people[id] || null; }, source: function (id) { return DATA && DATA.sources[id] || null; },
+                profileUrl: function (id) { return TREE_PAGE + '#/person/' + encodeURIComponent(id); }
+            });
             S.style = st.style === 'atlas' || (st.style === 'then' && HISTORIC && CFG.MAPTILER_KEY) ? st.style : 'today';
             renderStyleSwitch();
             renderFamily(); renderKey(); initYears(); renderPersonBox(); bindUI();
