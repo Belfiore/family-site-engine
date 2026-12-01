@@ -17,6 +17,9 @@ to them so ages can be worked out without pretending to more precision than the 
 import hashlib, html, json, os, re, sys
 from html.parser import HTMLParser
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import occupations
+
 SCHEMA = 2
 ROOT = None     # the site folder, set by build_archive
 CFG = {}        # the site settings, set by build_archive
@@ -335,6 +338,17 @@ def build():
         if pid and pid in places: used_places.add(pid); return pid
         return None
 
+    def occupation_entry(o):
+        """An occupation as Stuart reads it: what it always had, and (only when the record has them) what it was recorded as,
+        what the trade meant, why it is uncertain and how sure the evidence is. Every source behind it, supporting or not, is cited."""
+        e = {'title': clean(o.get('title')), 'employer': clean(o.get('employer')) or None, 'place': clean(o.get('place')) or None,
+             'years': clean(str(o.get('years') or '')) or None, 'placeId': place(o.get('placeId')),
+             'sources': src(occupations.source_ids(o)), 'confidence': o.get('confidence')}
+        for k in ('recorded', 'explanation', 'uncertainty'):
+            if clean(o.get(k)): e[k] = clean(o.get(k))
+        if occupations.state(o) != 'documented': e['status'] = occupations.state(o)
+        return e
+
     def fact(o, extra=None):
         if not o: return None
         r = {'display': clean(o.get('display')), 'date': o.get('date'), 'range': norm_date(o.get('date'), o.get('display')),
@@ -377,9 +391,7 @@ def build():
             'residences': [{'place': clean(r.get('place')), 'address': clean(r.get('address')) or None, 'years': clean(str(r.get('years') or '')) or None,
                             'placeId': place(r.get('placeId')), 'sources': src(r.get('sourceIds')), 'confidence': r.get('confidence')}
                            for r in p.get('residences') or []],
-            'occupations': [{'title': clean(o.get('title')), 'employer': clean(o.get('employer')) or None, 'place': clean(o.get('place')) or None,
-                             'years': clean(str(o.get('years') or '')) or None, 'placeId': place(o.get('placeId')),
-                             'sources': src(o.get('sourceIds')), 'confidence': o.get('confidence')} for o in p.get('occupations') or []],
+            'occupations': [occupation_entry(o) for o in p.get('occupations') or []],
             'facts': [{'label': clean(f.get('label')), 'value': clean(f.get('value')), 'sources': src(f.get('sourceIds')),
                        'confidence': f.get('confidence')} for f in p.get('facts') or []],
             'timeline': [{'date': t.get('date'), 'range': norm_date(t.get('date'), t.get('label')), 'label': clean(t.get('label')),

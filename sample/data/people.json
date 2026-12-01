@@ -58,12 +58,35 @@
    "occupations": [
     {
      "title": "Wool merchant",
+     "explanation": "A wool merchant bought fleeces and cloth from farmers and weavers and sold them on to mills and tailors.",
      "place": "Leeds",
      "placeId": "leeds",
      "years": "1871 to 1911",
+     "date": "1871",
+     "dateEnd": "1911",
      "confidence": "confirmed",
+     "verification": "verified",
      "sourceIds": [
       "census-1881-leeds"
+     ],
+     "evidence": [
+      {
+       "sourceId": "census-1881-leeds",
+       "recordedAs": "Wool Merchant",
+       "date": "1881",
+       "reference": "Sample reference RG11/0000, folio 12, page 7",
+       "transcription": "Thomas Hartley, Head, 33, Wool Merchant, born Leeds",
+       "image": {
+        "file": "images/records/census-1881-leeds.png",
+        "alt": "A made-up census page. Thomas Hartley's row reads Wool Merchant in the occupation column.",
+        "highlight": {
+         "x": 0.53,
+         "y": 0.358,
+         "w": 0.18,
+         "h": 0.081
+        }
+       }
+      }
      ]
     }
    ],
@@ -378,12 +401,25 @@
    "occupations": [
     {
      "title": "Silk weaver",
+     "recorded": "Silk Wvr",
+     "explanation": "A silk weaver wove silk cloth by hand on a loom, often in a workroom at the top of the house.",
      "place": "Soho, London",
      "placeId": "soho",
      "years": "1881",
+     "date": "1881",
      "confidence": "confirmed",
+     "verification": "unchecked",
      "sourceIds": [
       "census-1881-soho"
+     ],
+     "evidence": [
+      {
+       "sourceId": "census-1881-soho",
+       "recordedAs": "Silk Wvr",
+       "date": "1881",
+       "transcription": "Jean B. Moreau, Head, 31, Silk Wvr, born France",
+       "note": "Read from an online index; the page itself has not been seen."
+      }
      ]
     }
    ],
@@ -922,13 +958,48 @@
    "residences": [],
    "occupations": [
     {
+     "title": "Tailor's cutter",
+     "recorded": "Cutter",
+     "explanation": "A cutter measured customers and cut the cloth for a tailor's garments. It was the skilled part of the trade.",
+     "years": "1899",
+     "date": "1899",
+     "confidence": "probable",
+     "verification": "unchecked",
+     "sourceIds": [
+      "passenger-list-1899"
+     ],
+     "evidence": [
+      {
+       "sourceId": "passenger-list-1899",
+       "recordedAs": "Cutter",
+       "date": "1899",
+       "transcription": "Moreau, Henri, 22, Cutter",
+       "image": {
+        "file": "images/records/passenger-list-1899.png",
+        "alt": "A made-up passenger list page."
+       },
+       "note": "The line could not be matched to a box on this picture, so none is drawn."
+      }
+     ]
+    },
+    {
      "title": "Tailor",
      "place": "Soho, London",
      "placeId": "soho",
      "years": "1911",
+     "date": "1911",
      "confidence": "confirmed",
+     "verification": "verified",
      "sourceIds": [
       "census-1911-soho"
+     ],
+     "evidence": [
+      {
+       "sourceId": "census-1911-soho",
+       "recordedAs": "Tailor",
+       "date": "1911",
+       "transcription": "Henri Moreau, Head, 33, Tailor, born France"
+      }
      ]
     }
    ],
@@ -1152,7 +1223,11 @@
      "place": "Leeds",
      "placeId": "leeds",
      "years": "1925 to 1965",
+     "date": "1925",
+     "dateEnd": "1965",
      "confidence": "family tradition",
+     "verification": "unchecked",
+     "uncertainty": "Only the family says so. No school record has been found yet.",
      "sourceIds": [
       "family-testimony"
      ]

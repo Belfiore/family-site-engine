@@ -504,7 +504,8 @@
         "type": [
          "string",
          "null"
-        ]
+        ],
+        "description": "The occupation in plain, readable words (\"Potter\", \"Journeyman baker\"). What the record itself says goes in `recorded`."
        },
        "employer": {
         "type": [
@@ -557,6 +558,172 @@
        },
        "discovery": {
         "$ref": "#/$defs/discovery"
+       },
+       "recorded": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Optional (engine 1.8.0). The occupation exactly as the record wrote it (\"Potters Labr\", \"Ag Lab\"). Shown beside `title` when the two differ."
+       },
+       "explanation": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Optional (engine 1.8.0). One or two plain sentences on what an unfamiliar trade meant (\"A chandler sold candles and other household goods\")."
+       },
+       "date": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "pattern": "^[0-9]{4}(-[0-9]{2}(-[0-9]{2})?)?$",
+        "description": "Optional (engine 1.8.0). When the occupation was recorded or began, as YYYY, YYYY-MM or YYYY-MM-DD. Used to put a person's occupations in order; `years` is still the wording shown."
+       },
+       "dateEnd": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "pattern": "^[0-9]{4}(-[0-9]{2}(-[0-9]{2})?)?$",
+        "description": "Optional (engine 1.8.0). When it ended, in the same form. Not later than a death date, and not before `date`."
+       },
+       "verification": {
+        "type": "string",
+        "enum": [
+         "verified",
+         "unchecked",
+         "disputed"
+        ],
+        "description": "Optional (engine 1.8.0). verified: the original record has been looked at and the wording checked. unchecked: seen only second hand (an index, a transcription, a family account). disputed: records disagree, see `uncertainty`."
+       },
+       "uncertainty": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Optional (engine 1.8.0). Why this occupation is uncertain, or what the conflicting records say. Shown in the evidence panel."
+       },
+       "evidence": {
+        "type": "array",
+        "description": "Optional (engine 1.8.0). Each record that says something about this occupation, supporting it or not. The panel shows all of them. Nothing is made up: only what is written here (and the source's own entry in sources.json) is shown.",
+        "items": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "sourceId"
+         ],
+         "properties": {
+          "sourceId": {
+           "type": "string",
+           "description": "Id of an entry in sources.json: the name, type and link of the record come from it."
+          },
+          "stance": {
+           "type": "string",
+           "enum": [
+            "supports",
+            "conflicts"
+           ],
+           "description": "supports (the default) or conflicts."
+          },
+          "recordedAs": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "description": "What this record calls the occupation."
+          },
+          "date": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "description": "Date of the record, in words or as a date; the source's own date is used when this is empty."
+          },
+          "reference": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "description": "The record's own reference (\"HO107/1471, folio 12, page 4\")."
+          },
+          "transcription": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "description": "The words of the record, copied exactly. Never reworded."
+          },
+          "image": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "file"
+           ],
+           "description": "A picture of the record (a crop of the page, or the whole page).",
+           "properties": {
+            "file": {
+             "type": "string",
+             "description": "Path of the picture in the site."
+            },
+            "alt": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "highlight": {
+             "type": "object",
+             "additionalProperties": false,
+             "required": [
+              "x",
+              "y",
+              "w",
+              "h"
+             ],
+             "description": "Where the occupation is on the picture, as fractions of its width and height (0 to 1). Give it only when the place is certain.",
+             "properties": {
+              "x": {
+               "type": "number",
+               "minimum": 0,
+               "maximum": 1
+              },
+              "y": {
+               "type": "number",
+               "minimum": 0,
+               "maximum": 1
+              },
+              "w": {
+               "type": "number",
+               "exclusiveMinimum": 0,
+               "maximum": 1
+              },
+              "h": {
+               "type": "number",
+               "exclusiveMinimum": 0,
+               "maximum": 1
+              }
+             }
+            }
+           }
+          },
+          "url": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "description": "A link to this entry in the full record, when it has a page of its own."
+          },
+          "note": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "description": "Anything the reader should know about this record."
+          }
+         }
+        }
        }
       },
       "additionalProperties": false

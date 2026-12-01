@@ -41,6 +41,8 @@ Within a find the headline is written from the data and a short fixed set of con
 
 Headlines never use long dashes and never contain markup.
 
+Occupations: a new occupation is one find, keyed as before. A record added to an occupation the history already holds is a new source on it, not a second find. When the record wrote something other than the plain title, the headline says so (`recorded as "Silk Wvr"`), and an occupation that is only a family account or whose records disagree is worded as such. See [occupations](occupations.md).
+
 ## Where the history lives
 
 The engine keeps no database and the build is stateless. The memory of what was published is **inside the published site**, in two files that every publication writes:

@@ -16,13 +16,19 @@ from urllib.parse import urlparse
 
 import heritage, i18n
 
-ENGINE_CSS_GONE = {'nav.css', 'stuart.css', 'tree-canvas.css', 'map.css', 'tokens.css', 'source-preview.css'}
+ENGINE_CSS_GONE = {'nav.css', 'stuart.css', 'tree-canvas.css', 'map.css', 'tokens.css', 'source-preview.css', 'occupations.css'}
 ENGINE_JS_GONE = {'stuart.js', 'nav.js', 'config.js', 'tree-canvas.js', 'map-data.js', 'map-ui.js', 'map-timeline.js',
                   'map-player.js', 'map-steps.js', 'map-glyphs.js', 'archive-core.js', 'archive-kin.js',
-                  'archive-dates.js', 'archive-search.js', 'site-config.js', 'kinship.js', 'map-viewpoint.js', 'source-preview.js'}
+                  'archive-dates.js', 'archive-search.js', 'site-config.js', 'kinship.js', 'map-viewpoint.js', 'source-preview.js', 'occupations.js'}
 ENGINE_SHARED = {'records.css', 'records.js'}
 
 # what each engine page loads, in order
+# what the tree and the map add when the site has an occupation to show (cfg['_occupations']); a site with none gets no extra tag
+OCCUPATION_ASSETS = {
+    'tree': {'css': ['source-preview.css', 'occupations.css'], 'js': ['source-preview.js', 'occupations.js'], 'before': 'tree-canvas.js'},
+    'map': {'css': ['occupations.css'], 'js': ['occupations.js'], 'before': 'map-ui.js'},
+}
+
 PAGE_ASSETS = {
     'tree': {'css': ['tree-canvas.css'], 'js': ['kinship.js', 'tree-canvas.js'],
              'viewport': 'width=device-width, initial-scale=1.0, viewport-fit=cover',
@@ -217,6 +223,11 @@ def render_engine_page(kind, template, cfg, ctx, extra=None):
     css, js = assets['css'], assets['js']
     if kind == 'timeline' and 'tl-thumb-link' in ((extra or {}).get('timelineBody') or ''):
         css, js = ['records.css'] + css, ['records.js'] + js       # a find with a picture: it opens large in the engine's lightbox
+    if cfg.get('_occupations') and kind in OCCUPATION_ASSETS:
+        extra_assets = OCCUPATION_ASSETS[kind]
+        css = css + [c for c in extra_assets['css'] if c not in css]
+        at = js.index(extra_assets['before'])
+        js = js[:at] + [j for j in extra_assets['js'] if j not in js] + js[at:]
     head += ['<link rel="stylesheet" href="%s%s">' % (ctx['base'], c) for c in css]
     head += tail_css(cfg, ctx)
     head += visitor_head(cfg, ctx)

@@ -15,13 +15,13 @@ The shared engine behind three public family history sites. Each site keeps its 
 
 | Path | What it is |
 | --- | --- |
-| `engine/` | Everything the browser runs (the words are in `engine/i18n/en.json` and `de.json`): `heritage.js` and `themes/` (the heritage styles: `base.css`, `registry.json`, one css file for each style, self-hosted `fonts/`), tree, map, Stuart, nav, lightbox, default tokens, MapLibre, fonts, `kinship.js` (how two people are related: the only code that works it out), `map-viewpoint.js`, `source-preview.js` and `.css`, and `visitor.js`, `visitor-match.js`, `visitor.css` ("Who are you?", copied only when `visitor.enabled`) |
+| `engine/` | Everything the browser runs (the words are in `engine/i18n/en.json` and `de.json`): `heritage.js` and `themes/` (the heritage styles: `base.css`, `registry.json`, one css file for each style, self-hosted `fonts/`), tree, map, Stuart, nav, lightbox, default tokens, MapLibre, fonts, `kinship.js` (how two people are related: the only code that works it out), `map-viewpoint.js`, `source-preview.js` and `.css`, `occupations.js` and `.css` (the Occupation line, the map pin's work and the evidence panel; sent only when a person has an occupation), and `visitor.js`, `visitor-match.js`, `visitor.css` ("Who are you?", copied only when `visitor.enabled`) |
 | `templates/` | `tree.html`, `map.html`, `ask.html`, `timeline.html`, filled in from a site's settings; `gate-worker.js`, `gate.html`, `gate.js` (the password gate, built into `_worker.js` only when `access.enabled`) |
-| `build/` | `build_site.py` (the build), `i18n.py` (languages: the dictionaries written into the scripts, dates, plurals), `validate.py`, `migrate.py`, `archive.py`, `pages.py`, `sitecfg.py`, and the Discovery Timeline: `discoveries.py` (detection), `timeline.py` (history between builds), `timeline_page.py` (the page), `previous_site.py` (fetches the live history), and private access: `access.py` (settings checks for `access` and `visitor`, and the gate build), and heritage styles: `heritage.py` (the setting, the files a site is sent, the suggestion from a family's data), `admin_page.py` (the settings page's data) |
+| `build/` | `build_site.py` (the build), `i18n.py` (languages: the dictionaries written into the scripts, dates, plurals), `validate.py`, `migrate.py`, `archive.py`, `pages.py`, `sitecfg.py`, and the Discovery Timeline: `discoveries.py` (detection), `timeline.py` (history between builds), `timeline_page.py` (the page), `previous_site.py` (fetches the live history), and private access: `access.py` (settings checks for `access` and `visitor`, and the gate build), occupations: `occupations.py` (the one place that says what an occupation record means, and its data checks), and heritage styles: `heritage.py` (the setting, the files a site is sent, the suggestion from a family's data), `admin_page.py` (the settings page's data) |
 | `schema/` | `family-data.schema.json` and `site-config.schema.json` |
 | `sample/` | Made-up family used by tests and as a starter site |
-| `tests/` | `test_build.py` and `test_discoveries.py` (Python), `test_access.py` (Python), `test_i18n.py` (Python), `check-i18n.js` (Playwright, with `i18n_fixtures.py`), `check-sample.js`, `check-timeline.js`, `check-gate.js`, `check-visitor.js`, `check-access.js` and `check-map-relations.js` (Playwright and Node), `timeline_fixtures.py` (seven made-up versions of a family), `access_fixtures.py` (the sample with access and visitor on, plus extra made-up people), `gate-server.js` (runs the real `_worker.js` locally), `helpers.js`, `test_themes.py` (heritage styles, with `themes_fixtures.py`), `check-themes.js` |
-| `tools/` | Map fonts and styles, Street View viewpoints, `backfill-discoveries.py`, `build-theme-fonts.py` (copies the heritage styles' free fonts from `@fontsource`) |
+| `tests/` | `test_build.py` and `test_discoveries.py` (Python), `test_access.py` (Python), `test_i18n.py` (Python), `check-i18n.js` (Playwright, with `i18n_fixtures.py`), `check-sample.js`, `check-timeline.js`, `check-gate.js`, `check-visitor.js`, `check-access.js` and `check-map-relations.js` (Playwright and Node), `timeline_fixtures.py` (seven made-up versions of a family), `access_fixtures.py` (the sample with access and visitor on, plus extra made-up people), `gate-server.js` (runs the real `_worker.js` locally), `helpers.js`, `test_themes.py` (heritage styles, with `themes_fixtures.py`), `check-themes.js`, `test_occupations.py`, `check-occupations.js` (with `occupation_fixtures.py`) |
+| `tools/` | Map fonts and styles, Street View viewpoints, `backfill-discoveries.py`, `build-theme-fonts.py` (copies the heritage styles' free fonts from `@fontsource`), `backfill-occupations.py` (suggestions only) |
 | `channels.json` | Which engine version each channel (canary, beta, stable) builds with |
 | `sites.json` | Sites to notify when `channels.json` changes |
 | `VERSION`, `CHANGELOG.md` | Current version and release notes |
@@ -85,6 +85,8 @@ node tests/check-admin-edit.js
 node tests/check-admin.js               # SHOTS=dir saves screenshots of /admin and a nav with pages off
 python3 tests/test_themes.py            # heritage styles: files, tokens, WCAG AA, the suggestion and its privacy cases
 node tests/check-themes.js              # every page in every style, desktop and phone; SHOTS=dir for screenshots
+python3 tests/test_occupations.py       # occupations: the rules, the data checks, the browser script against the build, off means unchanged, Stuart, the timeline, the backfill
+node tests/check-occupations.js         # the Occupation line, the evidence panel, the map pin, German; SHOTS=dir for screenshots
 ```
 
 ## Previewing an engine change against a real site
@@ -194,6 +196,17 @@ Optional (`style.heritage`, default none, which is the Classic Archive). Full de
 - **The suggestion only suggests.** It never writes a setting, reads no living person, no hidden region and no placeholder, returns no name, and never suggests the Jewish and Ashkenazi style (nothing in the data can say it). Add a case to `Suggestion` in `tests/test_themes.py` when changing it.
 - **Ornaments and textures are small inline SVG or CSS**, off for reduced data and Save-Data. No flags, no stereotype imagery, no raster images, no fonts from another host.
 - **The settings page owns `language.*` and `style.*` too.** `verify()` in `engine/admin.js` refuses a change to any other member.
+
+## Occupations
+
+Full design in `docs/occupations.md`. What to keep true:
+
+- **One store, one rule.** `person.occupations[]` in `people.json` is the only place an occupation lives. `build/occupations.py` and `engine/occupations.js` hold the same rules (state, order); `tests/test_occupations.py` checks they agree. Do not work the state or the order out anywhere else. The tree, the map, Stuart's index and the Discovery Timeline all read it.
+- **Nothing is made up.** No occupation inferred from a name, place or spouse, no source invented, no box drawn on a picture unless the data gives `image.highlight`, no explanation of a trade shown unless the data holds it. A record without a picture says so.
+- **Off means unchanged.** `occupations.js` and `.css` (and the source preview files they use) go to the tree and the map only when some person has an occupation with a title and `occupations.enabled` is not `false`. A site with none builds without any extra tag or file; `tests/test_occupations.py` compares builds. Sites that do have occupations change visibly on purpose: say so in the PR.
+- **The panel is not hover only.** It opens on click, tap or Enter, closes with Escape, returns focus, is a bottom sheet on a phone and keeps 44 pixel targets. It reuses `FamilySourcePreview` for the full record.
+- **Backfill suggests, never edits.** `tools/backfill-occupations.py` writes `occupations.suggestions.json` (never published), skips living people, placeholders and hidden regions, and marks every suggestion `unverified`.
+- **Tests use made-up data only** (`tests/occupation_fixtures.py`, built from `sample/`).
 
 ## Style
 

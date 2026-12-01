@@ -90,7 +90,7 @@ The tree lays itself out from the family links. A few optional fields steer it:
 | --- | --- |
 | `nameVariants` | `name` (required), `note`, `confidence`, `sourceIds` |
 | `residences` | `place`, `placeId`, `address`, `years`, `confidence`, `note`, `sourceIds` |
-| `occupations` | `title`, `employer`, `place`, `placeId`, `years`, `note`, `confidence`, `sourceIds` |
+| `occupations` | `title`, `employer`, `place`, `placeId`, `years`, `note`, `confidence`, `sourceIds`, and optionally `recorded`, `explanation`, `date`, `dateEnd`, `verification`, `uncertainty` and `evidence` (one entry for each record, with its own transcription, picture and highlighted box). See [occupations](occupations.md) |
 | `immigration` (one object) | `date`, `port`, `ship`, `age`, `note`, `confidence`, `sourceIds` |
 | `voyages` | `id`, `ship`, `from`, `to`, `fromPlaceId`, `toPlaceId`, `departureDate`, `arrivalDate`, `display`, `recordCrops`, `confidence`, `note`, `sourceIds` |
 | `facts` | `label` (required), `value`, `confidence`, `sourceIds` |

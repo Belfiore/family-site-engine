@@ -15,6 +15,9 @@ Unknown fields are warnings so that tools adding new kinds of information do not
 """
 import argparse, datetime, json, os, re, sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import occupations
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE_ROOT = os.path.dirname(HERE)
 SCHEMAS = {}
@@ -206,6 +209,9 @@ def validate_site(site, cfg):
             for i, v in enumerate(o): walk(v, '%s[%d]' % (path, i), pid)
     for pid, p in by.items():
         walk(p, pid, pid)
+        oe, ow = occupations.check(pid, p, sources, places, site)
+        errors += oe
+        warnings += ow
         for fn in re.findall(r'\[\^([a-z0-9-]+)\]', p.get('story') or ''):
             if fn not in sources: warnings.append('%s.story: footnote [^%s] is not in sources.json' % (pid, fn))
         for k in ('photo', 'portrait'):
