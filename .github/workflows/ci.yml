@@ -87,3 +87,6 @@ jobs:
 
       - name: Occupations in a browser
         run: node tests/check-occupations.js
+
+      - name: The Ask Stuart button in a browser
+        run: node tests/check-stuart-button.js

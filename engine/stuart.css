@@ -128,7 +128,8 @@
 .st-jump { position: absolute; left: 50%; transform: translateX(-50%); bottom: 7.2rem; display: inline-flex; align-items: center; gap: 0.35rem; font: inherit; font-size: 0.92rem; color: var(--h-on-dark, #fff); background: var(--st-ink); border: 0; border-radius: 999px; padding: 0.4rem 0.9rem; box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .6); cursor: pointer; animation: st-rise .3s var(--st-ease) both; z-index: 3; }
 .st-jump .st-icon { width: 16px; height: 16px; }
 
-.st :focus-visible, .st-panel :focus-visible, .st-launch:focus-visible { outline: 3px solid var(--st-gold); outline-offset: 2px; }
+.st :focus-visible, .st-panel :focus-visible { outline: 3px solid var(--st-gold); outline-offset: 2px; }
+.st-launch:focus-visible { outline: 2px solid #e3c470; outline-offset: 3px; }
 .st-pick-input:focus-visible, .st-input:focus-visible { outline: none; }
 
 /* ---------------------------------------------------------------- the full page */
@@ -145,10 +146,48 @@
 .st--page .st-jump { position: fixed; bottom: 8.5rem; }
 
 /* ---------------------------------------------------------------- the floating button */
-.st-launch { position: fixed; right: var(--st-launch-right, 22px); bottom: var(--st-launch-bottom, 22px); z-index: 1200; display: inline-flex; align-items: center; gap: 0.6rem; padding: 0.35rem 1.15rem 0.35rem 0.35rem; border-radius: 999px; border: 1px solid rgba(var(--h-gold-rgb, 212, 175, 55), .7); background: var(--st-ink); color: var(--h-paper-3, #f6ead0); font-family: var(--st-display); font-size: 0.98rem; letter-spacing: 0.05em; cursor: pointer; box-shadow: 0 18px 36px -16px rgba(10, 10, 25, .75); transition: transform .25s var(--st-ease), box-shadow .25s, opacity .25s, bottom .3s var(--st-ease), right .3s var(--st-ease); animation: st-pop .6s var(--st-ease) .4s both; }
-.st-launch:hover { transform: translateY(-3px); box-shadow: 0 24px 40px -18px rgba(10, 10, 25, .8); }
-.st-launch-seal { width: 42px; height: 42px; transition: transform .4s var(--st-ease); }
-.st-launch:hover .st-launch-seal { transform: rotate(-14deg) scale(1.04); }
+/* Stuart's portrait on a wax seal, in a midnight pill with a metallic gold edge. The edge is a masked ring (::before) so the
+   button keeps its size; a soft light travels round it every dozen seconds or so, and on hover or keyboard focus the
+   photograph turns into a gold question mark while the light quickens. A browser without registered custom properties
+   keeps the still gold edge (stuart.js adds st-launch--glint only where they work). */
+@property --st-glint { syntax: '<angle>'; inherits: false; initial-value: -20deg; }
+@property --st-glint-a { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --st-boost { syntax: '<number>'; inherits: false; initial-value: 1; }
+.st-launch { position: fixed; right: var(--st-launch-right, 22px); bottom: var(--st-launch-bottom, 22px); z-index: 1200; display: inline-flex; align-items: center; gap: 0.6rem; padding: 0.35rem 1.15rem 0.35rem 0.35rem; border-radius: 999px; border: 1px solid transparent; background: var(--st-launch-bg, #121a2f); color: var(--h-paper-3, #f6ead0); font-family: var(--st-display); font-size: 0.98rem; letter-spacing: 0.05em; cursor: pointer; box-shadow: 0 12px 28px -14px rgba(8, 10, 24, .62), 0 2px 8px -3px rgba(8, 10, 24, .3); transition: transform .3s var(--st-ease), box-shadow .3s var(--st-ease), opacity .25s, bottom .3s var(--st-ease), right .3s var(--st-ease); animation: st-pop .6s var(--st-ease) .4s backwards; }
+.st-launch::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; z-index: 2; margin: -1px;
+    background:
+        conic-gradient(from calc(var(--st-glint, 0deg) - 10deg) at 50% 50%,
+            rgba(255, 249, 228, 0) 0deg,
+            rgba(255, 244, 208, calc(var(--st-glint-a, 0) * var(--st-boost, 1) * .35)) 5deg,
+            rgba(255, 253, 244, calc(var(--st-glint-a, 0) * var(--st-boost, 1))) 10deg,
+            rgba(255, 244, 208, calc(var(--st-glint-a, 0) * var(--st-boost, 1) * .35)) 15deg,
+            rgba(255, 249, 228, 0) 20deg, rgba(255, 249, 228, 0) 360deg),
+        linear-gradient(120deg, #7f6122 0%, #c9a44f 14%, #f2e2b4 28%, #b48a38 44%, #7a5c20 58%, #c8a350 74%, #efdca6 88%, #9a7830 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    transition: --st-boost .3s ease, filter .3s ease; }
+.st-launch--glint::before { animation: st-glint-move 13s cubic-bezier(.45, .05, .4, .95) 2.5s infinite, st-glint-fade 13s linear 2.5s infinite; }
+.st-launch-seal { position: relative; flex: none; width: 42px; height: 42px; }
+.st-pseal-wax { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.st-pseal-face { position: absolute; inset: 8.75%; border-radius: 50%; overflow: hidden; background: #8b1a1a; }
+.st-pseal-photo, .st-pseal-q { position: absolute; inset: 0; transition: opacity .35s var(--st-ease), transform .35s var(--st-ease); }
+.st-pseal-photo { background: #8b1a1a url(img/stuart-portrait.webp) center / cover no-repeat; }
+.st-pseal-q { display: grid; place-items: center; padding-bottom: 2px; font: 600 24px/1 var(--st-display); color: #e6c872; text-shadow: 0 1px 0 rgba(50, 8, 8, .55); opacity: 0; transform: scale(.82); }
+.st-pseal-ring { position: absolute; inset: 8.75%; border-radius: 50%; pointer-events: none; box-shadow: inset 0 0 0 1px #d8b660, inset 0 0 0 1.6px rgba(60, 30, 4, .3); }
+.st-launch:focus-visible { box-shadow: 0 20px 36px -16px rgba(8, 10, 24, .7), 0 4px 12px -4px rgba(8, 10, 24, .35); transform: translateY(-3px); }
+.st-launch:focus-visible .st-pseal-photo { opacity: 0; transform: scale(1.08); }
+.st-launch:focus-visible .st-pseal-q { opacity: 1; transform: none; }
+.st-launch--glint:focus-visible::before { --st-boost: 1.7; filter: brightness(1.12) contrast(1.06); animation: st-glint-move-hot 8s cubic-bezier(.45, .05, .4, .95) infinite, st-glint-fade-hot 8s linear infinite; }
+@media (hover: hover) {
+    .st-launch:hover { box-shadow: 0 20px 36px -16px rgba(8, 10, 24, .7), 0 4px 12px -4px rgba(8, 10, 24, .35); transform: translateY(-3px); }
+    .st-launch:hover .st-pseal-photo { opacity: 0; transform: scale(1.08); }
+    .st-launch:hover .st-pseal-q { opacity: 1; transform: none; }
+    .st-launch--glint:hover::before { --st-boost: 1.7; filter: brightness(1.12) contrast(1.06); animation: st-glint-move-hot 8s cubic-bezier(.45, .05, .4, .95) infinite, st-glint-fade-hot 8s linear infinite; }
+}
+@keyframes st-glint-move { 0% { --st-glint: -20deg; } 21% { --st-glint: 380deg; } 100% { --st-glint: 380deg; } }
+@keyframes st-glint-fade { 0% { --st-glint-a: 0; } 4% { --st-glint-a: 1; } 17% { --st-glint-a: 1; } 21% { --st-glint-a: 0; } 100% { --st-glint-a: 0; } }
+@keyframes st-glint-move-hot { 0% { --st-glint: -20deg; } 21% { --st-glint: 380deg; } 100% { --st-glint: 380deg; } }
+@keyframes st-glint-fade-hot { 0% { --st-glint-a: 0; } 4% { --st-glint-a: 1; } 17% { --st-glint-a: 1; } 21% { --st-glint-a: 0; } 100% { --st-glint-a: 0; } }
 .st-launch--compact { padding: 6px; gap: 0; }
 .st-launch--compact .st-launch-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .st-launch--compact + .st-tip::after { right: 23px; }
@@ -213,5 +252,7 @@ body, .main-nav, .tc, .fm, .fm-sv { transition: margin-right .32s var(--st-ease)
 @keyframes st-flash { 0% { background-color: rgba(var(--h-gold-rgb, 212, 175, 55), .38); box-shadow: 0 0 0 6px rgba(212, 175, 55, .38); } 100% { background-color: rgba(var(--h-gold-rgb, 212, 175, 55), 0); box-shadow: 0 0 0 6px rgba(212, 175, 55, 0); } }
 
 @media (prefers-reduced-motion: reduce) {
-    .st *, .st-panel, .st-launch, .st-tip, .st-flash { animation: none !important; transition: none !important; }
+    .st *, .st-panel, .st-launch, .st-launch::before, .st-launch *, .st-tip, .st-flash { animation: none !important; transition: none !important; }
+    /* no travelling light and no moving parts: the question mark still replaces the photograph, at once */
+    .st-launch:hover, .st-launch:focus-visible, .st-launch .st-pseal-photo, .st-launch .st-pseal-q { transform: none !important; }
 }

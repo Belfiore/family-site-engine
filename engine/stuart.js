@@ -64,6 +64,17 @@
             svgEl('circle', { cx: '24', cy: '24', r: '17.5', fill: '#8b1a1a' }),
             svgEl('circle', { cx: '24', cy: '24', r: '15.6', fill: 'none', stroke: '#d4af37', 'stroke-width': '0.9' }), t]);
     }
+    // The floating button's seal: the same scalloped wax, thinner, with Stuart's photograph in a gold ring. On hover or
+    // focus the photograph gives way to a gold question mark (all of it in CSS; the photograph is img/stuart-portrait.webp,
+    // named in stuart.css). Decorative: the button's own text names it.
+    function portraitSeal() {
+        var pts = [], i, n = 28;
+        for (i = 0; i < n; i++) { var a = i / n * Math.PI * 2, r = i % 2 ? 21.2 : 23.4; pts.push((24 + r * Math.cos(a)).toFixed(2) + ',' + (24 + r * Math.sin(a)).toFixed(2)); }
+        var wax = svgEl('svg', { class: 'st-pseal-wax', viewBox: '0 0 48 48', 'aria-hidden': 'true', focusable: 'false' }, [svgEl('polygon', { points: pts.join(' '), fill: '#7a0f12' })]);
+        return el('span', { class: 'st-launch-seal st-pseal', 'aria-hidden': 'true' }, [wax,
+            el('span', { class: 'st-pseal-face' }, [el('span', { class: 'st-pseal-photo' }), el('span', { class: 'st-pseal-q', text: '?' })]),
+            el('span', { class: 'st-pseal-ring' })]);
+    }
     function icon(name) {
         var paths = {
             send: 'M12 19V5M5 12l7-7 7 7',
@@ -571,7 +582,9 @@
             el('strong', { text: I.t('stuart.tipTitle') }),
             el('span', { text: I.t('stuart.tipText') })]);
         var launch = el('button', { type: 'button', class: 'st-launch', 'aria-expanded': 'false', 'aria-controls': 'st-panel', 'aria-describedby': 'st-tip' }, [
-            seal('st-launch-seal'), el('span', { class: 'st-launch-text', text: I.t('stuart.launch') })]);
+            portraitSeal(), el('span', { class: 'st-launch-text', text: I.t('stuart.launch') })]);
+        // the travelling light needs registered custom properties; a browser without them keeps the still gold border
+        if (window.CSS && CSS.registerProperty) launch.classList.add('st-launch--glint');
         var modeBtn = el('button', { type: 'button', class: 'st-icon-btn' });
         var title = el('div', { class: 'st-head-title' }, [el('strong', { text: I.t('stuart.name') }), el('span', { text: I.t('stuart.role') })]);
         var head = el('header', { class: 'st-head' }, [el('div', { class: 'st-avatar' }, [seal()]), title, el('div', { class: 'st-head-tools' }, [
