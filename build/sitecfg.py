@@ -32,17 +32,17 @@ PAGE_DEFAULTS = {
 # the Discovery Timeline is made only for a site that turns it on (pages.discoveries, or timeline.enabled), so it is not in PAGE_DEFAULTS above
 TIMELINE_PAGE = {'file': 'discoveries.html', 'title': 'Discovery Timeline',
                  'description': 'What the family has newly learned about its history, newest finds first.', 'label': 'Discoveries'}
-# Stories and Records and Research: pages of the site's own words and sources, made from files in the site's repository
+# Stories and the Research Archive: pages of the site's own words and sources, made from files in the site's repository
 STORIES_PAGE = {'file': 'stories.html', 'title': 'Stories', 'label': 'Stories',
                 'description': 'Stories, articles and essays about the family.'}
-RECORDS_PAGE = {'file': 'records.html', 'title': 'Records and Research', 'label': 'Records',
+RECORDS_PAGE = {'file': 'records.html', 'title': 'Research Archive', 'label': 'Research Archive',
                 'description': 'The records this site relies on, and where each one is kept.'}
 STORIES_DIR = os.path.join('content', 'stories')
 
 # the standard pages, in the order the admin page shows them. Home cannot be turned off.
 STANDARD_PAGES = ('home', 'stories', 'tree', 'map', 'records', 'discoveries', 'ask')
 PAGE_LABELS = {'home': 'Home', 'stories': 'Stories', 'tree': 'Family Tree Canvas', 'map': 'Family Map',
-               'records': 'Records and Research', 'discoveries': 'Discoveries', 'ask': 'Ask Stuart'}
+               'records': 'Research Archive', 'discoveries': 'Discoveries', 'ask': 'Ask Stuart'}
 
 
 def merge(base, over):
@@ -108,8 +108,8 @@ def load(site_dir):
     if pages.get('ask'):
         added.append((pages['ask']['file'], PAGE_LABELS['ask']))
 
-    # Stories and Records and Research: not mentioned means "not switched off". Stories then appears as soon as the
-    # site has a story in content/stories/; Records and Research appears only when the site turns it on, because
+    # Stories and the Research Archive: not mentioned means "not switched off". Stories then appears as soon as the
+    # site has a story in content/stories/; the Research Archive appears only when the site turns it on, because
     # every site has sources and some already have a page of their own for them.
     for k, default, kind in (('stories', STORIES_PAGE, 'stories'), ('records', RECORDS_PAGE, 'records')):
         v = rp.get(k)

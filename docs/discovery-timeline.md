@@ -8,7 +8,7 @@ A page that lists what a family has newly learned, newest first, so a relative w
 
 The same switch is `"pages": { "discoveries": true }`, which is the one the [settings page](admin.md) changes. When `pages.discoveries` is there it decides (`false` turns the page off even if `timeline.enabled` is true); when it is not there, `timeline.enabled` decides, as before.
 
-The page is `discoveries.html` (set another name with `timeline.file`), with a "Discoveries" entry in the navigation bar. It works without JavaScript: the build writes the whole page. JavaScript adds the "new since your last visit" banner, the filters and the folding of busy days.
+The page is `discoveries.html` (set another name with `timeline.file`), with a "Discovery Timeline" link in the Research & Discoveries group of the navigation bar (a plain link when the site has no research page). It works without JavaScript: the build writes the whole page. JavaScript adds the "new since your last visit" banner, the filters and the folding of busy days.
 
 ## What counts as a discovery
 

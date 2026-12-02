@@ -1,4 +1,4 @@
-"""The Records and Research page: the records the site relies on, and the questions its researchers still have.
+"""The Research Archive page: the records the site relies on, and the questions its researchers still have.
 
 Made from data/sources.json (every record, grouped by kind, with where it is kept) and from the open questions on
 people who are not living and are shown on the tree. Nothing is invented: a site with no sources gets a page that
@@ -35,7 +35,7 @@ def body(site, cfg):
     sources = read_sources(site, cfg)
     by = st.people_by_id(site, cfg)
     tree = (cfg['pages'].get('tree') or {}).get('file')
-    out = ['<header class="cp-head"><h1>%s</h1></header>' % esc(page.get('heading') or page.get('title') or 'Records and Research')]
+    out = ['<header class="cp-head"><h1>%s</h1></header>' % esc(page.get('heading') or page.get('title') or 'Research Archive')]
     kinds = {}
     for s in sources: kinds.setdefault((s.get('type') or 'other').strip().lower() or 'other', []).append(s)
     if not sources:

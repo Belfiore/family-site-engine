@@ -65,11 +65,11 @@ An interactive tree (`templates/tree.html`). Cards, connecting lines, and a badg
 
 Places on a map, with a timeline you can play (`templates/map.html`). Births, homes, marriages, work, voyages, deaths and burials can each be switched on.
 
-### Records and Research
+### Research Archive
 
 ![Kohlmann research and records page](docs/images/page-records.png)
 
-A page the site writes itself. Kohlmann calls it Research & Records, FitzMaurice calls it Sources, and Vigliotti calls it Records and Research. It is the finding list: the record, how sure the claim is, and where to open it again. The engine's record viewer opens the document from a person's card.
+A page the site writes itself, shown in the bar as Research Archive. Sites used to name it themselves (Research & Records, Sources, Records and Research); the bar now uses one name, and a site's own page can still carry its own heading until the site changes it. It is the finding list: the record, how sure the claim is, and where to open it again. The engine's record viewer opens the document from a person's card.
 
 ### Discoveries
 

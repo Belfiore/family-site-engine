@@ -234,7 +234,7 @@ def validate_site(site, cfg):
 
 
 def check_content_pages(site, cfg, by):
-    """The Stories and the Records and Research pages, only for a site that has them (any other site is checked exactly
+    """The Stories and the Research Archive pages, only for a site that has them (any other site is checked exactly
     as before): the files the build would overwrite, and the stories themselves."""
     errors, warnings = [], []
     import stories

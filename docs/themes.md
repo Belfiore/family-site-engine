@@ -1,6 +1,6 @@
 # Heritage styles
 
-A heritage style changes how a whole site looks: fonts, colours, small ornaments (dividers, a paper texture), the shape of buttons and cards, and the colours of the map and its pins. It applies to every page the engine makes: home, family tree and canvas, family map (pins, popups, panel), Ask Stuart, Discoveries, Records and Research and Stories.
+A heritage style changes how a whole site looks: fonts, colours, small ornaments (dividers, a paper texture), the shape of buttons and cards, and the colours of the map and its pins. It applies to every page the engine makes: home, family tree and canvas, family map (pins, popups, panel), Ask Stuart, Discoveries, Research Archive and Stories.
 
 It is optional. A site that does not choose one looks exactly as it does today.
 

@@ -51,17 +51,17 @@ The site's home page, and which of the standard pages it has. Every page can be 
 | `stories` | not switched off, and the site has a story in `content/stories/` (or `stories` is `true`) | Stories, articles and essays written as Markdown. See [Stories](stories.md). |
 | `tree` | `true`, a file name, or an object | The Family Tree Canvas. |
 | `map` | `true`, a file name, or an object | The family map. Needs `data/places.json`. |
-| `records` | `true`, or an object | Records and Research: every record in `data/sources.json`, and the open questions on people the site shows. |
+| `records` | `true`, or an object | Research Archive: every record in `data/sources.json`, and the open questions on people the site shows. |
 | `discoveries` | `true`, or (when `discoveries` is not there) `timeline.enabled` is `true` | The [Discovery Timeline](discovery-timeline.md). |
 | `ask` | `true`, a file name, or an object | Stuart's page. |
 
 Each of these can be `true` (on, with the engine's file name and wording), `false` (off), or an object with `file`, `title`, `description`, `heading`, `stylesheets` and `enabled`. `tree`, `map` and `ask` can also be a file name, and `null` (or leaving the key out) means the site has no such page. `heading` replaces the engine's heading at the top of the page ("Family Tree Canvas"). `stylesheets` are the site's own stylesheets for that page; without them the page uses `head.stylesheets`. An object with `"enabled": false` is off but keeps its other settings, so switching the page back on brings its title and file name with it.
 
-**A key that is not there.** For the three pages that are new (`stories`, `records`, `discoveries`) a missing key means "not switched off", so a site that says nothing gets what it already had: no Stories page until the site has a story, no Records and Research page (every site has sources, and some already have a page for them), and the Discovery Timeline only if `timeline.enabled` is on. For `tree`, `map` and `ask`, a missing key (or `null`) has always meant "this site has no such page", and still does, so a site that did not have a tree does not suddenly get one.
+**A key that is not there.** For the three pages that are new (`stories`, `records`, `discoveries`) a missing key means "not switched off", so a site that says nothing gets what it already had: no Stories page until the site has a story, no Research Archive page (every site has sources, and some already have a page for them), and the Discovery Timeline only if `timeline.enabled` is on. For `tree`, `map` and `ask`, a missing key (or `null`) has always meant "this site has no such page", and still does, so a site that did not have a tree does not suddenly get one.
 
 **What turning a page off does.** The page is not built, so its address does not exist. The navigation bar is made without it, on every page. A link to it in a page's own words is shown as plain text, and the build prints a warning naming the page and the link. The engine's own pages leave out every link to it (the tree's "Show on the family map", Stuart's button), Stuart's index does not point to it, and a `sitemap.xml` the site keeps itself loses the entry. A navigation entry that links to a page that was never there (`null`, or a key left out) is still an error, as it was; `false` is the way to say "off, and take the link out".
 
-**The navigation bar adds the new pages by itself.** A page the build adds (Stories, Records and Research, Discoveries) gets an entry at the end of the bar unless `nav` already links to its file. To put it somewhere else, add the entry to `nav` yourself.
+**The navigation bar adds the new pages by itself.** A page the build adds (Stories, Research Archive, Discoveries) gets an entry at the end of the bar unless `nav` already links to its file. To put it somewhere else, add the entry to `nav` yourself. The Research Archive and the Discovery Timeline are shown together as the [Research & Discoveries](#research--discoveries) group.
 
 **The older timeline setting.** `timeline.enabled` is still read, and still works when `pages.discoveries` is not there. When `pages.discoveries` is there, it decides: `true` turns the page on even if `timeline.enabled` is false, and `false` turns it off even if `timeline.enabled` is true.
 
@@ -100,6 +100,25 @@ The navigation bar, in order. It is the same on every page, built by the engine,
 - A page can choose its lit link itself with `data-active="branches.html"` on its own `<nav class="main-nav">`.
 
 Below 1,180 pixels the links fold into a menu button.
+
+### Research & Discoveries
+
+The Discovery Timeline and the research page are one entry in the bar, **Research & Discoveries**, that opens a small panel:
+
+| Link | Words under it |
+| --- | --- |
+| Discovery Timeline | Follow the latest family discoveries. |
+| Research Archive | Explore historical documents, sources and records. |
+
+Nothing is set for it. The bar is worked out from `nav` when the page is built, and the files and addresses do not change:
+
+- The Discovery Timeline is the page the build makes (`discoveries.html`, or `timeline.file`).
+- The research page is the page the build makes for `pages.records`, or else the entry in `nav` whose file is `research.html`, `records.html`, `sources.html`, `research-archive.html`, `research-and-records.html` or `records-and-research.html`. Whatever label the site gave that entry, the bar says Research Archive. A `match` list on it still lights it.
+- The entry sits where the first of the two was, and the two original entries are not shown again. A site that has only one of the two pages gets that page as a plain link (Research Archive, or Discovery Timeline), not a one-item dropdown. A site with neither has the bar it always had.
+- The page you are on is lit in the panel and the group is lit too. On a wide bar the panel opens when the pointer rests on the button or the keyboard reaches it, stays open while the pointer crosses the gap, closes a moment after the pointer leaves, and closes with Escape (the focus goes back to the button). A click holds it open. It stays inside the bar and the window, and opening it moves nothing. In the menu on a narrow bar a tap expands the group in place. With less motion asked for there is no animation. Without JavaScript the bar still opens it on hover and focus.
+- The words are in `engine/i18n/*.json` (`nav.researchDiscoveries`, `nav.discoveryTimeline`, `nav.researchArchive` and their descriptions), so a site with more than one language gets them in each.
+
+The research page's own heading, `<title>` and breadcrumbs are the site's words when the site wrote the page itself (`research.html`), so the engine leaves them alone. The page the build makes (`pages.records`) is called Research Archive.
 
 ## head and theme
 
