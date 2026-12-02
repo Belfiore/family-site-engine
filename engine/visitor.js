@@ -271,7 +271,7 @@
         var host = doc.querySelector('.main-nav .nav-inner');
         if (!host || chip) return;
         var access = (window.FamilySite || {}).access;
-        chip = el('button', { type: 'button', class: 'fv-chip', 'aria-haspopup': 'true', 'aria-expanded': 'false' }, [el('span', { class: 'fv-chip-dot', 'aria-hidden': 'true' }), el('span', { class: 'fv-chip-text' })]);
+        chip = el('button', { type: 'button', class: 'fv-chip', 'aria-haspopup': 'true', 'aria-expanded': 'false' }, [el('span', { class: 'fv-chip-dot', 'aria-hidden': 'true' }), el('span', { class: 'fv-chip-text' }), el('span', { class: 'fv-chip-caret', 'aria-hidden': 'true' })]);
         menu = el('div', { class: 'fv-menu', role: 'group', 'aria-label': I.t('visitor.group'), hidden: '' });
         menu.appendChild(el('p', { class: 'fv-menu-line' }));
         menu.appendChild(el('button', { type: 'button', 'data-act': 'change', class: 'fv-menu-btn' }));

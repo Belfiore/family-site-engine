@@ -1500,6 +1500,25 @@
     }
 
     // =================================================================== DRAWER
+    // Scroll a section to the top of the drawer by moving the drawer's own scroll box. scrollIntoView also moves every
+    // ancestor that can scroll, and for the last section (which cannot reach the top) that pushed the drawer's frame up
+    // and left a blank screen.
+    function scrollToInDrawer(tg) {
+        var body = el.drawerBody, toc = body.querySelector('.pf-toc');
+        var top = tg.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - (toc ? toc.offsetHeight : 0) - 6;
+        body.scrollTo({ top: Math.max(0, top), behavior: reduced() ? 'auto' : 'smooth' });
+        tg.setAttribute('tabindex', '-1'); tg.focus({ preventScroll: true });
+        [el.drawer, el.drawer.parentNode].forEach(function (n) { if (n && n.scrollTop) n.scrollTop = 0; });
+    }
+    // an occupation title opens the full profile (if the summary is showing) and goes to "Work and trade"
+    function goToWork() {
+        var go = function () { var tg = $('pf-work'); if (tg) scrollToInDrawer(tg); };
+        if (S.expanded) { go(); return; }
+        setExpanded(true, false);
+        go();
+        // the drawer is still widening, so the text reflows: settle once it has finished
+        setTimeout(go, reduced() ? 0 : 360);
+    }
     function bindDrawer() {
         el.drawerClose.addEventListener('click', function () { var was = S.sel; closeDrawer(); if (was && cardEls[was]) cardEls[was].focus({ preventScroll: true }); });
         el.drRead.addEventListener('click', function () { setExpanded(!S.expanded, true); });
@@ -1511,9 +1530,11 @@
             if (sc) {
                 e.preventDefault();
                 var tg = document.getElementById(sc.dataset.scroll);
-                if (tg) { tg.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }); tg.setAttribute('tabindex', '-1'); tg.focus({ preventScroll: true }); }
+                if (tg) scrollToInDrawer(tg);
                 return;
             }
+            var og = e.target.closest('[data-occ-go]');
+            if (og) { e.preventDefault(); goToWork(); return; }
             var go = e.target.closest('[data-go], [data-person]');
             if (go) { e.preventDefault(); select(go.dataset.go || go.dataset.person, { open: true, center: true }); keepDrawerFocus(); return; }
             var m = e.target.closest('[data-media]'); if (m) { openLightbox(S.drawerFor, +m.dataset.media, m); }
@@ -1635,6 +1656,8 @@
             if (p.birth) life += '<dt>' + I.t('tree.born') + '</dt><dd>' + esc(p.birth.display) + (p.birth.place ? ', ' + esc(p.birth.place) : '') + (p.birth.alternates ? ' <span class="note">' + esc(I.t('tree.orAlt', { dates: p.birth.alternates.map(function (a) { return a.display; }).join(', ') })) + '</span>' : '') + '</dd>';
             if (p.death) life += '<dt>' + I.t('tree.died') + '</dt><dd>' + esc(p.death.display) + (p.death.place ? ', ' + esc(p.death.place) : '') + '</dd>';
             if (p.burial) life += '<dt>' + I.t('tree.buried') + '</dt><dd>' + esc(p.burial.display) + '</dd>';
+            var occ = window.FamilyOccupations, occLine = occ ? occ.lineHTML(p) : '';
+            if (occLine) life += '<dt>' + esc(occ.lineLabel(p)) + '</dt><dd>' + occLine + '</dd>';
             if (p.immigration && p.immigration.ship) life += '<dt>' + I.t('tree.arrived') + '</dt><dd>' + esc(p.immigration.ship) + ', ' + esc(fmtDate(p.immigration.date)) + '</dd>';
             var places = uniq((p.residences || []).map(function (r) { return r.place; }));
             if (places.length) life += '<dt>' + I.t('tree.lived') + '</dt><dd>' + esc(places.join('; ')) + '</dd>';
@@ -1810,7 +1833,7 @@
             }).join('') + '</ol>']);
         }
 
-        if (OCC && OCC.hasMore(p)) secs.push(['pf-work', I.t('occ.workSection'), OCC.sectionHTML(p)]);
+        if (OCC && OCC.items(p).length) secs.push(['pf-work', I.t('occ.workSection'), OCC.sectionHTML(p)]);
 
         if ((p.media || []).length) secs.push(['pf-docs', I.t('tree.secDocs'), '<div class="gallery">' + p.media.map(function (m, i) {
             return '<button type="button" data-media="' + i + '"><span class="g-img"><img src="' + esc(m.thumb) + '" alt="' + esc(m.alt) + '" loading="lazy"></span>' +
@@ -1863,7 +1886,7 @@
                '<h2 class="pf-name" id="drawerName" tabindex="-1">' + esc(p.displayName) + '</h2>' +
                (p.disambiguator ? '<p class="pf-dis">' + esc(p.disambiguator) + '</p>' : '') +
                (dates ? '<div class="pf-dates">' + dates + '</div>' : '') +
-               (OCC ? (function () { var f = OCC.fieldHTML(p); return f ? '<div class="pf-occ">' + f + '</div>' : ''; })() : '') +
+               (OCC ? (function () { var f = OCC.lineHTML(p); return f ? '<div class="pf-occ"><span class="occ-label">' + esc(OCC.lineLabel(p)) + '</span><div class="occ-line-wrap">' + f + '</div></div>' : ''; })() : '') +
                (variants.length ? '<p class="pf-variants"><b>' + I.t('tree.alsoRecordedBold') + '</b> ' + esc(variants.map(function (v) { return v.name; }).join(' · ')) + '</p>' : '') +
                (rel ? '<p class="pf-variants"><b>' + esc(I.t('tree.relationshipTo', { name: vp.givenNames || vp.displayName })) + ':</b> ' + esc(rel) + '</p>' : '') +
                '<div class="pf-badges">' + badges + '</div>' +

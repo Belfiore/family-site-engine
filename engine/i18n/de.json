@@ -838,6 +838,7 @@
   "heritage.previewing": "Sie probieren den Stil {name} aus. Er ist nicht gespeichert.",
   "heritage.back": "Zurück zu den Einstellungen",
   "heritage.stop": "Nicht mehr ausprobieren",
+  "occ.goToWork": "Zu Arbeit und Beruf: {title}",
   "occ.heading_one": "Beruf",
   "occ.heading_other": "Berufe",
   "occ.workSection": "Arbeit und Beruf",

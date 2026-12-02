@@ -315,7 +315,7 @@ body.canvas-body.lb-open { overflow: hidden; }
 .tc-drawer {
     position: relative; flex: none; width: 400px; max-width: 100%;
     background: var(--pc-paper); border-left: 1px solid var(--pc-rule);
-    box-shadow: -10px 0 30px rgba(40, 28, 10, 0.08); overflow: hidden; display: flex; flex-direction: column;
+    box-shadow: -10px 0 30px rgba(40, 28, 10, 0.08); overflow: hidden; overflow: clip; display: flex; flex-direction: column;
     transition: width 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .tc-drawer[hidden] { display: none; }
@@ -457,7 +457,7 @@ body.canvas-body.lb-open { overflow: hidden; }
 /* ------------------------------------------------------------------ full profile */
 .pf-article { max-width: 1040px; margin: 0 auto; padding: 0 24px 80px; }
 
-.pf-hero { display: grid; grid-template-columns: 300px 1fr; gap: 40px; align-items: end; padding: 48px 0 30px; border-bottom: 1px solid var(--pc-rule); }
+.pf-hero { display: grid; grid-template-columns: 300px 1fr; gap: 40px; align-items: start; padding: 48px 0 30px; border-bottom: 1px solid var(--pc-rule); }
 .pf-portrait {
     width: 300px; height: 360px; border-radius: 4px; overflow: hidden; background: var(--h-paper-3, #e9dfc9); position: relative;
     box-shadow: 0 1px 0 var(--h-card, #fff) inset, 0 12px 30px rgba(40, 28, 10, 0.16); border: 8px solid var(--h-card, #fffdf8); outline: 1px solid var(--pc-rule);

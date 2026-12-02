@@ -838,6 +838,7 @@
   "heritage.previewing": "Trying the {name} style. It is not saved.",
   "heritage.back": "Back to settings",
   "heritage.stop": "Stop trying it",
+  "occ.goToWork": "Go to Work and trade: {title}",
   "occ.heading_one": "Occupation",
   "occ.heading_other": "Occupations",
   "occ.workSection": "Work and trade",
