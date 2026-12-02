@@ -2,6 +2,10 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 1.9.0
+
+- Hide the older family tree for now and call the canvas Family Tree Canvas (#29) by @Belfiore
+
 ## 1.8.2
 
 - Map: following a person shows only the followed people's pins (#28) by @Belfiore
