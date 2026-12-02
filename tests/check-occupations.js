@@ -61,7 +61,7 @@ function fixture(tmp, name, flags) {
     check(await field(page).count() === 1, 'one occupation: the field is there');
     let t = (await texts(page, '#drawer .pf-occ'))[0];
     check(/Occupation/.test(t) && /Wool merchant/.test(t), 'it says what the occupation is', t);
-    check(await page.locator('#drawer .pf-occ .occ-src').count() === 1, 'it has one source control');
+    check(await page.locator('#drawer #pf-work .occ-src').count() === 1, 'it has one source control');
     const place = await page.evaluate(() => {
         const dates = document.querySelector('#drawer .pf-dates'), occ = document.querySelector('#drawer .pf-occ');
         return !!dates && !!occ && !!(dates.compareDocumentPosition(occ) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -70,10 +70,10 @@ function fixture(tmp, name, flags) {
     await shot(page, 'tree-one');
 
     await person(page, 'william-hartley');
-    let items = await texts(page, '#drawer .pf-occ .occ-item .occ-name');
-    check(JSON.stringify(items) === JSON.stringify(['Apprentice printer', 'Journeyman printer', 'Master printer']), 'several: in date order though written out of order', JSON.stringify(items));
-    check(/1891/.test((await texts(page, '#drawer .pf-occ .occ-item'))[0]), 'each carries its date');
-    check(/Occupations/.test((await texts(page, '#drawer .pf-occ .occ-label'))[0]), 'the label is plural');
+    let items = await texts(page, '#drawer .pf-occ .occ-link');
+    check(JSON.stringify(items) === JSON.stringify(['Apprentice printer', 'Journeyman printer', 'Master printer']), 'several: every one listed on the one line, in date order', JSON.stringify(items));
+    check((await texts(page, '#drawer .pf-occ .occ-label'))[0] === 'Occupation', 'the label reads Occupation');
+    check(await page.locator('#drawer .pf-occ .occ-src').count() === 0, 'the line is short: sources are in the longer account');
     check(await page.locator('#drawer #pf-work .occ-full-item').count() === 3, 'the longer account lists all three');
     await shot(page, 'tree-several');
 
@@ -83,7 +83,7 @@ function fixture(tmp, name, flags) {
     check(await page.locator('#drawer #pf-work').count() === 0, 'none: no "Work and trade" section');
 
     await person(page, 'george-turner');
-    check(await field(page).count() === 0, 'a bare title already in the subtitle is not repeated');
+    check(await field(page).count() === 1, 'a title that is also in the subtitle is still listed');
 
     await person(page, 'pierre-moreau');
     check(/Chandler/.test((await texts(page, '#drawer .pf-occ'))[0] || ''), 'an unfamiliar trade is listed under its plain title');
@@ -96,10 +96,44 @@ function fixture(tmp, name, flags) {
     await person(page, 'thomas-hartley');
     check(!/Uncertain|Records disagree/.test((await texts(page, '#drawer .pf-occ'))[0] || ''), 'a documented one carries no warning');
 
+    // ------------------------------------------------------------------ the line is a way in to "Work and trade"
+    section('Tree: the Occupation line');
+    await person(page, 'william-hartley');
+    const expanded = () => page.evaluate(() => document.body.classList.contains('dr-expanded'));
+    const frame = () => page.evaluate(() => { const d = document.querySelector('#drawer'), b = document.querySelector('#drawer .tc-drawer-body'), bar = document.querySelector('#drawer .dr-bar').getBoundingClientRect(), dr = d.getBoundingClientRect();
+        return { drawerTop: d.scrollTop, barGap: Math.round(bar.top - dr.top), bodyBottomGap: Math.round(dr.bottom - document.querySelector('#drawer .dr-foot').getBoundingClientRect().bottom) }; });
+    // the summary shows the same line
+    if (await expanded()) await page.click('#drRead'); await page.waitForTimeout(500);
+    check(!(await expanded()), 'the summary is showing');
+    let sumRow = await texts(page, '#drawer .dr-life dd .occ-link');
+    check(JSON.stringify(sumRow) === JSON.stringify(['Apprentice printer', 'Journeyman printer', 'Master printer']), 'the summary has an Occupation row with every title', JSON.stringify(sumRow));
+    check(/Occupation/.test((await texts(page, '#drawer .dr-life dt')).join(' ')), 'and its own label');
+    await page.locator('#drawer .dr-life .occ-link').nth(1).click(); await page.waitForTimeout(900);
+    check(await expanded(), 'a title opens the full profile');
+    const atWork = await page.evaluate(() => { const b = document.querySelector('#drawer .tc-drawer-body'), t = document.querySelector('#pf-work'); const r = t.getBoundingClientRect(), br = b.getBoundingClientRect(); return { top: Math.round(r.top - br.top), h: Math.round(br.height) }; });
+    check(atWork.top >= 0 && atWork.top < atWork.h / 2, 'and goes to Work and trade', JSON.stringify(atWork));
+    check((await frame()).drawerTop === 0, 'without moving the drawer frame');
+    // in the full profile the same line does the same
+    await page.evaluate(() => document.querySelector('#drawer .tc-drawer-body').scrollTo(0, 0)); await page.waitForTimeout(400);
+    await page.locator('#drawer .pf-occ .occ-link').first().click(); await page.waitForTimeout(900);
+    const atWork2 = await page.evaluate(() => { const b = document.querySelector('#drawer .tc-drawer-body'), t = document.querySelector('#pf-work'); return Math.round(t.getBoundingClientRect().top - b.getBoundingClientRect().top); });
+    check(atWork2 >= 0 && atWork2 < 400, 'in the full profile too', String(atWork2));
+    // the portrait is beside the name
+    const pos = await page.evaluate(() => { const a = document.querySelector('#drawer .pf-portrait').getBoundingClientRect(), n = document.querySelector('#drawer .pf-name'); n.scrollIntoView({ block: 'nearest' }); const h = document.querySelector('#drawer .pf-hero').getBoundingClientRect(); return { portraitTopInHero: Math.round(a.top - h.top) }; });
+    await page.evaluate(() => document.querySelector('#drawer .tc-drawer-body').scrollTo(0, 0)); await page.waitForTimeout(300);
+    const pos2 = await page.evaluate(() => { const a = document.querySelector('#drawer .pf-portrait'), n = document.querySelector('#drawer .pf-name'); return a ? { dy: Math.round(Math.abs(a.getBoundingClientRect().top - n.getBoundingClientRect().top)) } : null; });
+    check(pos2 === null || pos2.dy < 90, 'the portrait sits level with the name, not at the bottom', JSON.stringify(pos2));
+    // Read more is the last section: it must not push the drawer out of its frame
+    await page.locator('#drawer .pf-toc a').last().click(); await page.waitForTimeout(1200);
+    const fr = await frame();
+    check(fr.drawerTop === 0 && fr.barGap === 0 && fr.bodyBottomGap <= 1, 'Read more leaves the top bar and the bottom bar where they were', JSON.stringify(fr));
+    await shot(page, 'tree-read-more');
+    await page.evaluate(() => document.querySelector('#drawer .tc-drawer-body').scrollTo(0, 0));
+
     // ------------------------------------------------------------------ the evidence panel
     section('Evidence panel');
     await person(page, 'thomas-hartley');
-    await page.click('#drawer .pf-occ .occ-src');
+    await page.click('#drawer #pf-work .occ-src');
     await page.waitForTimeout(400);
     check(await popOpen(page), 'a click opens it');
     check(await page.evaluate(() => document.activeElement && document.activeElement.id === 'occ-pop-title'), 'focus moves into it');
@@ -122,15 +156,15 @@ function fixture(tmp, name, flags) {
     check(!(await popOpen(page)), 'Escape closes it');
     check(await page.evaluate(() => document.activeElement && document.activeElement.classList.contains('occ-src')), 'and focus returns to the button');
     // (the panel may sit over its own button when the window is short, so the second press is sent to the button itself)
-    await page.click('#drawer .pf-occ .occ-src'); await page.waitForTimeout(300);
-    await page.evaluate(() => document.querySelector('#drawer .pf-occ .occ-src').click()); await page.waitForTimeout(300);
+    await page.click('#drawer #pf-work .occ-src'); await page.waitForTimeout(300);
+    await page.evaluate(() => document.querySelector('#drawer #pf-work .occ-src').click()); await page.waitForTimeout(300);
     check(!(await popOpen(page)), 'the same button again closes it');
-    await page.click('#drawer .pf-occ .occ-src'); await page.waitForTimeout(300);
+    await page.click('#drawer #pf-work .occ-src'); await page.waitForTimeout(300);
     await page.mouse.click(5, 400); await page.waitForTimeout(300);
     check(!(await popOpen(page)), 'a click elsewhere closes it');
 
     // the full record opens the existing source drawer on top, and the panel stays out of its way
-    await page.click('#drawer .pf-occ .occ-src'); await page.waitForTimeout(300);
+    await page.click('#drawer #pf-work .occ-src'); await page.waitForTimeout(300);
     await page.click('.occ-pop .occ-open'); await page.waitForTimeout(600);
     check(await page.evaluate(() => !!document.querySelector('.sp-drawer:not([hidden])')), 'the full record opens in the source drawer');
     await shot(page, 'pop-drawer');
@@ -138,7 +172,7 @@ function fixture(tmp, name, flags) {
 
     // no picture: it says so, and draws no box
     await person(page, 'jean-baptiste-moreau');
-    await page.click('#drawer .pf-occ .occ-src'); await page.waitForTimeout(400);
+    await page.click('#drawer #pf-work .occ-src'); await page.waitForTimeout(400);
     check(await page.locator('.occ-pop .occ-noimg').count() >= 1, 'a record with no picture says so');
     check(await page.locator('.occ-pop .occ-hl').count() === 0, 'and draws no box');
     check(/silk wvr/i.test(await page.locator('.occ-pop').innerText()), 'what the record wrote is shown');
@@ -147,13 +181,13 @@ function fixture(tmp, name, flags) {
 
     // a picture with no highlight: the picture, no box
     await person(page, 'henri-moreau');
-    await page.locator('#drawer .pf-occ .occ-src').first().click(); await page.waitForTimeout(400);
+    await page.locator('#drawer #pf-work .occ-src').first().click(); await page.waitForTimeout(400);
     check(await page.locator('.occ-pop .occ-imgwrap img').count() === 1 && await page.locator('.occ-pop .occ-hl').count() === 0, 'a picture with no known place on it gets no box');
     await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 
     // records that disagree: both are listed and the reason is given
     await person(page, 'alice-turner');
-    await page.click('#drawer .pf-occ .occ-src'); await page.waitForTimeout(400);
+    await page.click('#drawer #pf-work .occ-src'); await page.waitForTimeout(400);
     const at = await page.locator('.occ-pop').innerText();
     check(await page.locator('.occ-pop .occ-ev').count() >= 2, 'conflicting: every record is listed');
     check(/disagree|conflict/i.test(at) && await page.locator('.occ-pop .occ-pop-u').count() === 1, 'conflicting: the reason is given');
@@ -162,14 +196,14 @@ function fixture(tmp, name, flags) {
 
     // family tradition: no record, and it says so
     await person(page, 'arthur-hartley');
-    const arthurSrc = await page.locator('#drawer .pf-occ .occ-src').count();
-    await page.locator(arthurSrc ? '#drawer .pf-occ .occ-src' : '#drawer .pf-occ .occ-name').first().click(); await page.waitForTimeout(400);
+    const arthurSrc = await page.locator('#drawer #pf-work .occ-src').count();
+    await page.locator(arthurSrc ? '#drawer #pf-work .occ-src' : '#drawer #pf-work .occ-name').first().click(); await page.waitForTimeout(400);
     check(/family|tradition|not yet/i.test(await page.locator('.occ-pop').innerText()), 'family tradition: the panel says what the claim rests on');
     await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 
     // a web record: the link is a safe outside link
     await person(page, 'pierre-moreau');
-    await page.locator('#drawer .pf-occ .occ-src').first().click(); await page.waitForTimeout(400);
+    await page.locator('#drawer #pf-work .occ-src').first().click(); await page.waitForTimeout(400);
     const hrefs = await page.locator('.occ-pop a[href^="http"]').evaluateAll(a => a.map(x => ({ h: x.href, r: x.rel })));
     check(hrefs.length >= 1 && hrefs.every(x => /noopener/.test(x.r)), 'outside links open safely', JSON.stringify(hrefs));
     await page.keyboard.press('Escape');
@@ -180,9 +214,9 @@ function fixture(tmp, name, flags) {
     await ph.waitForFunction(() => document.documentElement.classList.contains('tc-ready'));
     await person(ph, 'thomas-hartley');
     check(await ph.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no sideways scrolling with the field on the page');
-    const tap = await ph.evaluate(() => { const r = document.querySelector('#drawer .pf-occ .occ-src').getBoundingClientRect(); return { w: r.width, h: r.height }; });
+    const tap = await ph.evaluate(() => { const r = document.querySelector('#drawer #pf-work .occ-src').getBoundingClientRect(); return { w: r.width, h: r.height }; });
     check(tap.h >= 43 && tap.w >= 43, 'the source control is at least 44 pixels to touch', JSON.stringify(tap));
-    await ph.tap('#drawer .pf-occ .occ-src'); await ph.waitForTimeout(500);
+    await ph.tap('#drawer #pf-work .occ-src'); await ph.waitForTimeout(500);
     check(await popOpen(ph), 'a tap opens it');
     const sheet = await ph.evaluate(() => { const p = document.querySelector('.occ-pop'), r = p.getBoundingClientRect(); return { sheet: p.classList.contains('is-sheet'), l: r.left, r: r.right, b: r.bottom, vw: innerWidth, vh: innerHeight }; });
     check(sheet.sheet && sheet.l <= 1 && sheet.r >= sheet.vw - 1 && sheet.b <= sheet.vh + 1, 'it is a sheet along the bottom', JSON.stringify(sheet));
@@ -230,7 +264,7 @@ function fixture(tmp, name, flags) {
     const dt = (await texts(de, '#drawer .pf-occ'))[0] || '';
     check(/Beruf/.test(dt), 'the label is German', dt);
     check(/Kerzenmacher/.test(dt), 'the title is the German one the site gave');
-    await de.locator('#drawer .pf-occ .occ-src').first().click(); await de.waitForTimeout(400);
+    await de.locator('#drawer #pf-work .occ-src').first().click(); await de.waitForTimeout(400);
     const dp = await de.locator('.occ-pop').innerText();
     check(/Kerzenmacher/.test(dp) && !/Chandler\b.*Chandler/.test(dp), 'the panel uses the German title and explanation');
     check(/Quelle|Beleg|Eintrag/.test(dp), 'the panel words are German', dp.slice(0, 160));

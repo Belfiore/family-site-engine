@@ -12,7 +12,7 @@ It is a **preference, not a login**. It proves nothing and unlocks nothing. Anyo
 4. A short welcome (about two seconds, any key or tap skips it), then the page. On the family tree the view glides to their card, which is marked "YOU", and "how are we related" starts from them.
 5. Next time, nothing is asked: the page opens straight on them.
 
-A small control in the navigation bar shows their first name. It opens a menu: who is being shown, "Not you? Choose someone else", "Forget me on this device", and (on a protected site) "Lock this device". It says in plain words that it is only a preference, kept on the device, never sent anywhere.
+A small control in the navigation bar shows their first name, with a chevron so that it reads as a menu. It opens a menu: who is being shown, "Not you? Choose someone else", "Forget me on this device", and (on a protected site) "Lock this device". The choices are bordered buttons. It says in plain words that it is only a preference, kept on the device, never sent anywhere.
 
 A visitor who is not in the tree, or does not want to say, chooses "Continue without choosing". The site then looks exactly as it always did. That choice is remembered too, so they are not asked on every page, and the control stays as a quiet "Who are you?" in case they change their mind.
 

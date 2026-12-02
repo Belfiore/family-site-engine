@@ -69,8 +69,8 @@ Occupations are shown earliest first, by `date`, else by the first year in `year
 
 ## Where it shows
 
-- **Family tree, profile header.** An "Occupation" line next to Born, Died and Lived, with each occupation's period, its state (only when it is not documented) and a "View source" control. A single plain title that the subtitle already says is not repeated. A person with none gets no line and no empty label.
-- **Family tree, full profile.** A "Work and trade" section when there is more to say than the line holds: the place, what the record wrote, the meaning of the trade, the uncertainty and the sources.
+- **Family tree, summary and profile header.** An "Occupation" line in the summary (with Born, Died and Lived) and under the dates in the full profile. It lists every distinct title once, in date order, written out in full (identical titles recorded in several years are shown once). A title that is only uncertain or in conflict carries that mark. Each title is a link: it opens the full profile when the summary is showing and goes to "Work and trade". A person with none gets no line and no empty label.
+- **Family tree, full profile.** A "Work and trade" section for everyone who has an occupation: each record in date order with its period, place, what the record wrote, the meaning of the trade, the uncertainty and a "View source" control.
 - **Family map.** When a pin is open, the people there are listed one by one, each with the occupation that fits that place and period best (the same place first, then the same years, then documented ones). At most two are shown for each person, with "N more in the full profile" for the rest. Opening a person's panel shows their occupations too.
 - **The evidence panel.** Every occupation with a record has a "View source" control. It opens a panel (a small card by the control on a computer, a sheet along the bottom on a phone) with the record's name and type, its date, the transcription, the picture with the highlighted box when the data gives one, a plain note when there is no picture, a link to the full record (the site's source drawer, or the outside address), the reason when the records disagree, and every other record behind the same occupation. It opens on a click or a tap, closes with Escape, the close button or a click elsewhere, and returns focus to where it came from. Nothing depends on hovering.
 - **Ask Stuart.** The index carries each occupation with what was recorded, the meaning, the uncertainty and the sources, and marks those that are uncertain or disputed, so an answer can say "a family account, not yet found in a record".
@@ -116,4 +116,4 @@ These are the instructions to give the research assistant that reads records and
 
 ## Adding to the engine later
 
-Read a person's occupations through `FamilyOccupations` (`items`, `fieldHTML`, `sectionHTML`, `mapHTML`, `open`) in the browser, or `build/occupations.py` in the build. Do not read `person.occupations` and work out the state or the order again.
+Read a person's occupations through `FamilyOccupations` (`items`, `titles`, `lineHTML`, `fieldHTML`, `sectionHTML`, `mapHTML`, `open`) in the browser, or `build/occupations.py` in the build. Do not read `person.occupations` and work out the state or the order again.

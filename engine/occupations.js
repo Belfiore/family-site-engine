@@ -138,6 +138,26 @@
         var esc2 = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         return new RegExp('(^|[^a-z])' + esc2 + '([^a-z]|$)').test(sub);
     }
+    // one compact line for the tree: every distinct title, each a link to the "Work and trade" section
+    OC.titles = function (person) {
+        var seen = {}, out = [];
+        OC.items(person).forEach(function (it) {
+            var k = it.title.toLowerCase().replace(/\s+/g, ' ').trim();
+            if (seen[k]) { if (it.state === 'documented') seen[k].state = 'documented'; return; }
+            seen[k] = { title: it.title.charAt(0).toUpperCase() + it.title.slice(1), state: it.state };
+            out.push(seen[k]);
+        });
+        return out;
+    };
+    OC.lineHTML = function (person) {
+        var ts = OC.titles(person);
+        if (!ts.length) return '';
+        return '<span class="occ-line">' + ts.map(function (t) {
+            return '<button type="button" class="occ-link" data-occ-go="' + esc(person.id) + '" aria-label="' + esc(I.t('occ.goToWork', { title: t.title })) + '">' + esc(t.title) + '</button>' +
+                (t.state === 'documented' ? '' : ' <span class="occ-state occ-state--' + t.state + '">' + esc(I.t('occ.state.' + t.state)) + '</span>');
+        }).join('<span class="occ-sep">, </span>') + '</span>';
+    };
+    OC.lineLabel = function () { return I.n('occ.heading', 1); };
     OC.fieldHTML = function (person, opts) {
         opts = opts || {};
         var list = OC.items(person);
