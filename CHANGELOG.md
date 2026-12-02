@@ -2,6 +2,10 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 1.8.1
+
+- Occupation line, portrait and Read more fixes, clearer person menu (#27) by @Belfiore
+
 ## 1.8.0
 
 - Occupations: discovery, display and source attribution (#26) by @Belfiore
