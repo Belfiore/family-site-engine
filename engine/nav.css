@@ -28,7 +28,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 1.25rem;
+    gap: 1rem;
 }
 .nav-logo {
     font-family: var(--font-display, 'Cinzel', serif);
@@ -47,7 +47,7 @@
     align-self: stretch;
     align-items: center;
     justify-content: flex-end;
-    gap: 1.1rem;
+    gap: 1rem;
     padding: 0;
     background: none;
     border: 0;
@@ -98,7 +98,7 @@
     position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 0.45em;
+    gap: 0.35em;
     margin: 0;
     padding: 0 0 2px;
     background: none;
@@ -128,7 +128,7 @@
 .nav-group-toggle:focus-visible { outline: 2px solid var(--gold, var(--h-gold-soft, #d4af37)); outline-offset: 3px; }
 .nav-chevron {
     flex: 0 0 auto;
-    width: 0.7em; height: 0.7em;
+    width: 0.62em; height: 0.62em;
     fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
     transition: transform 0.2s ease;
 }
