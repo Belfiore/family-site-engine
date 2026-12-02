@@ -63,7 +63,7 @@ def nav_items(cfg):
 
 # the engine's own page names: a site that keeps one of these English names and gives no word of its own for a language
 # gets the dictionary's
-DEFAULT_NAMES = {'Home': 'nav.home', 'Family Tree': 'nav.tree', 'Family Map': 'nav.map', 'Ask Stuart': 'nav.ask', 'Discoveries': 'nav.discoveries'}
+DEFAULT_NAMES = {'Home': 'nav.home', 'Family Tree': 'nav.tree', 'Family Tree Canvas': 'nav.tree', 'Family Map': 'nav.map', 'Ask Stuart': 'nav.ask', 'Discoveries': 'nav.discoveries'}
 
 
 def other_word(obj, field, lang, base):
@@ -288,6 +288,7 @@ def render_engine_page(kind, template, cfg, ctx, extra=None):
         out = out.replace('{{%s}}' % k, v)
     left = re.findall(r'\{\{[a-zA-Z]+\}\}', out)
     if left: raise SystemExit('template %s: no value for %s' % (kind, ', '.join(sorted(set(left)))))
+    out = unlink_off_pages(out, cfg.get('_off_files'))
     return heritage.mark_html(out, cfg)
 
 

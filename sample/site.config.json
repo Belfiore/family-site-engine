@@ -11,13 +11,13 @@
  },
  "pages": {
   "home": "index.html",
-  "tree": {"file": "family-tree.html", "title": "Family Tree | Hartley & Moreau", "description": "The Hartley and Moreau family tree. Grandpa Arthur's family is on the left and Grandma Margot's on the right."},
+  "tree": {"file": "family-tree.html", "title": "Family Tree Canvas | Hartley & Moreau", "description": "The Hartley and Moreau family tree. Grandpa Arthur's family is on the left and Grandma Margot's on the right."},
   "map": {"file": "map.html", "title": "Family Map | Hartley & Moreau", "description": "Where the Hartleys and Moreaus were born, lived, married and sailed, on a map and a timeline."},
   "ask": {"file": "ask.html", "title": "Ask Stuart | Hartley & Moreau"}
  },
  "nav": [
   {"href": "index.html", "label": "Home"},
-  {"href": "family-tree.html", "label": "Family Tree"},
+  {"href": "family-tree.html", "label": "Family Tree Canvas"},
   {"href": "map.html", "label": "Family Map"},
   {"href": "moreau.html", "label": "The Moreaus"},
   {"href": "ask.html", "label": "Ask Stuart"}
@@ -83,7 +83,7 @@
   "stories": {"page": "index.html", "anchors": ["h-lyon", "h-wedding"]},
   "photos": {
    "text": "The photographs are on the family tree, under each person's documents and photographs, and on the home page.",
-   "links": [{"title": "Home: the photographs", "url": "index.html#h-photos"}, {"title": "The family tree", "url": "family-tree.html"}]
+   "links": [{"title": "Home: the photographs", "url": "index.html#h-photos"}, {"title": "Family Tree Canvas", "url": "family-tree.html"}]
   },
   "wordlikeNames": [],
   "familyNames": ["hartleys", "moreaus"],

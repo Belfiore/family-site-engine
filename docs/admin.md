@@ -14,7 +14,7 @@ The build then makes `admin/index.html`. The page is not in the navigation bar, 
 
 1. **Reads** the settings from the repository through the GitHub API (public repositories can be read without signing in).
 2. **Signs in** with a GitHub token pasted into the page. The page then asks GitHub whether that person can write to the repository. If not, or if there is no token, everything is shown as **Read only** and nothing can be saved.
-3. **Shows the switches**: Home (always on and locked), Stories, Family Tree, Family Map, Records and Research, Discoveries, Ask Stuart, then the site title, the tagline, the language, the site style and the engine channel.
+3. **Shows the switches**: Home (always on and locked), Stories, Family Tree Canvas, Family Map, Records and Research, Discoveries, Ask Stuart, then the site title, the tagline, the language, the site style and the engine channel.
 4. **Shows what will change** before anything is saved: each switch that moved, and each setting that changed, from the old value to the new.
 5. **Commits** the change. The file is edited line by line, not written out again, so the commit shows only what the person changed and the file keeps its layout. Before sending, the page reads the result back and checks that every setting it does not own is exactly as it was.
 6. **Links to the build** that the commit started, and to the commit.
@@ -39,7 +39,7 @@ The branch can be protected. If it only accepts changes through a pull request, 
 | Setting | Where it is saved |
 | --- | --- |
 | Stories, Records and Research, Discoveries | `pages.stories`, `pages.records`, `pages.discoveries` as `true` or `false` |
-| Family Tree, Family Map | `pages.tree`, `pages.map`: `true` or `false`; an object gets `enabled` inside it so its file and title are kept; a file name becomes `{"file": "...", "enabled": false}` |
+| Family Tree Canvas, Family Map | `pages.tree`, `pages.map`: `true` or `false`; an object gets `enabled` inside it so its file and title are kept; a file name becomes `{"file": "...", "enabled": false}` |
 | Ask Stuart | `pages.ask` as `"ask.html"` or `false`; an object gets `enabled` inside it so its file and title are kept |
 | Site title | `site.name` |
 | Tagline | `site.description` |

@@ -25,7 +25,7 @@ DEFAULTS = {
 
 # what each engine page needs if the site says nothing about it
 PAGE_DEFAULTS = {
-    'tree': {'file': 'family-tree.html', 'title': 'Family Tree', 'description': 'An interactive family tree.'},
+    'tree': {'file': 'family-tree.html', 'title': 'Family Tree Canvas', 'description': 'An interactive family tree.'},
     'map': {'file': 'map.html', 'title': 'Family Map', 'description': 'Where the family lived, married, worked and travelled, on a map and a timeline.'},
     'ask': {'file': 'ask.html', 'title': 'Ask Stuart', 'description': 'Stuart, the family archivist, answers questions from the records on this site.'},
 }
@@ -41,7 +41,7 @@ STORIES_DIR = os.path.join('content', 'stories')
 
 # the standard pages, in the order the admin page shows them. Home cannot be turned off.
 STANDARD_PAGES = ('home', 'stories', 'tree', 'map', 'records', 'discoveries', 'ask')
-PAGE_LABELS = {'home': 'Home', 'stories': 'Stories', 'tree': 'Family Tree', 'map': 'Family Map',
+PAGE_LABELS = {'home': 'Home', 'stories': 'Stories', 'tree': 'Family Tree Canvas', 'map': 'Family Map',
                'records': 'Records and Research', 'discoveries': 'Discoveries', 'ask': 'Ask Stuart'}
 
 
@@ -142,8 +142,36 @@ def load(site_dir):
     elif 'timeline' in cfg:
         cfg['timeline'] = dict(tl, enabled=False)
 
+    # The older illustrated family tree is hidden for now. The file stays in the
+    # site repository. The build does not publish it, drops it from the navigation
+    # bar, and turns links to it into plain text. Set tree.showClassic to true to
+    # publish and link it again.
+    classic = []
+    canvas = pages.get('tree') and pages['tree']['file']
+    if (cfg.get('tree') or {}).get('showClassic') is not True:
+        for name in ('family-tree-classic.html',):
+            if os.path.isfile(os.path.join(site_dir, name)):
+                classic.append(name)
+        if canvas and canvas != 'family-tree.html' and os.path.isfile(os.path.join(site_dir, 'family-tree.html')):
+            classic.append('family-tree.html')
+        for name in classic:
+            off_files[name] = 'classicTree'
+    cfg['_classic_tree_files'] = classic
+
     # the navigation bar: no link to a page that is switched off, and an entry for each page the build adds
-    nav = [i for i in cfg.get('nav') or [] if not (isinstance(i, dict) and i.get('href') in off_files)]
+    nav = []
+    for i in cfg.get('nav') or []:
+        if not isinstance(i, dict):
+            nav.append(i)
+            continue
+        if i.get('href') in off_files:
+            continue
+        item = dict(i)
+        if item.get('match'):
+            item['match'] = [m for m in item['match'] if m not in off_files]
+            if not item['match']:
+                item.pop('match')
+        nav.append(item)
     for href, label in added:
         if not any(isinstance(i, dict) and i.get('href') == href for i in nav):
             nav.append({'label': label, 'href': href})

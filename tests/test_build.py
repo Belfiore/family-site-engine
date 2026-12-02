@@ -145,7 +145,7 @@ class TestBuiltSample(unittest.TestCase):
                 self.assertEqual(len(widgets), 1, name)
 
     def test_engine_pages_have_their_titles(self):
-        self.assertIn('<title>Family Tree | Hartley &amp; Moreau</title>', self.pages['family-tree.html'])
+        self.assertIn('<title>Family Tree Canvas | Hartley &amp; Moreau</title>', self.pages['family-tree.html'])
         self.assertIn('<title>Ask Stuart | Hartley &amp; Moreau</title>', self.pages['ask.html'])
         self.assertIn('Daniel&#x27;s direct line', self.pages['family-tree.html'])
         self.assertIn('<option value="margot">Margot&#x27;s family (Moreau)</option>', self.pages['map.html'])
