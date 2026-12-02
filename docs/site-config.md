@@ -37,7 +37,7 @@ The site's home page, and which of the standard pages it has. Every page can be 
 "pages": {
   "home": "index.html",
   "stories": true,
-  "tree": { "file": "family-tree.html", "title": "Family Tree | Hartley & Moreau", "description": "...", "stylesheets": ["styles.css"] },
+  "tree": { "file": "family-tree.html", "title": "Family Tree Canvas | Hartley & Moreau", "description": "...", "stylesheets": ["styles.css"] },
   "map": "map.html",
   "records": true,
   "discoveries": true,
@@ -49,13 +49,13 @@ The site's home page, and which of the standard pages it has. Every page can be 
 | --- | --- | --- |
 | `home` | always | The site's own home page (a file name, default `index.html`). It cannot be turned off, and `"home": false` is an error. |
 | `stories` | not switched off, and the site has a story in `content/stories/` (or `stories` is `true`) | Stories, articles and essays written as Markdown. See [Stories](stories.md). |
-| `tree` | `true`, a file name, or an object | The family tree. |
+| `tree` | `true`, a file name, or an object | The Family Tree Canvas. |
 | `map` | `true`, a file name, or an object | The family map. Needs `data/places.json`. |
 | `records` | `true`, or an object | Records and Research: every record in `data/sources.json`, and the open questions on people the site shows. |
 | `discoveries` | `true`, or (when `discoveries` is not there) `timeline.enabled` is `true` | The [Discovery Timeline](discovery-timeline.md). |
 | `ask` | `true`, a file name, or an object | Stuart's page. |
 
-Each of these can be `true` (on, with the engine's file name and wording), `false` (off), or an object with `file`, `title`, `description`, `heading`, `stylesheets` and `enabled`. `tree`, `map` and `ask` can also be a file name, and `null` (or leaving the key out) means the site has no such page. `heading` replaces the engine's heading at the top of the page ("The Family Tree"). `stylesheets` are the site's own stylesheets for that page; without them the page uses `head.stylesheets`. An object with `"enabled": false` is off but keeps its other settings, so switching the page back on brings its title and file name with it.
+Each of these can be `true` (on, with the engine's file name and wording), `false` (off), or an object with `file`, `title`, `description`, `heading`, `stylesheets` and `enabled`. `tree`, `map` and `ask` can also be a file name, and `null` (or leaving the key out) means the site has no such page. `heading` replaces the engine's heading at the top of the page ("Family Tree Canvas"). `stylesheets` are the site's own stylesheets for that page; without them the page uses `head.stylesheets`. An object with `"enabled": false` is off but keeps its other settings, so switching the page back on brings its title and file name with it.
 
 **A key that is not there.** For the three pages that are new (`stories`, `records`, `discoveries`) a missing key means "not switched off", so a site that says nothing gets what it already had: no Stories page until the site has a story, no Records and Research page (every site has sources, and some already have a page for them), and the Discovery Timeline only if `timeline.enabled` is on. For `tree`, `map` and `ask`, a missing key (or `null`) has always meant "this site has no such page", and still does, so a site that did not have a tree does not suddenly get one.
 
@@ -89,7 +89,7 @@ The navigation bar, in order. It is the same on every page, built by the engine,
 ```json
 "nav": [
   { "href": "index.html", "label": "Home" },
-  { "href": "family-tree.html", "label": "Family Tree", "match": ["family-tree-classic.html"] },
+  { "href": "family-tree.html", "label": "Family Tree Canvas", "match": ["family-tree-classic.html"] },
   { "href": "branches.html", "label": "Branches", "match": ["falcke.html", "bennett.html"] },
   { "comment": "Family Crest is switched off for now." }
 ]
@@ -144,6 +144,7 @@ The family tree. Any key here also overrides the same key in `people.json` meta,
 | `coupleBlocks` | `explicit` (default): a couple who both have parents on the tree are drawn together only where the data says so (`layoutJoin`). `auto`: always, in the family of the partner on the direct line, else the husband |
 | `legendNote` | A sentence added to the tree's key, in the site's own words; HTML allowed |
 | `noscript` | What the tree page says to visitors without JavaScript, in the site's own words; HTML allowed. The default points to the home page |
+| `showClassic` | The older illustrated family tree is hidden for now. The file stays in the repository (`family-tree-classic.html`, or `family-tree.html` when the canvas is at another file). The build does not publish it, drops it from the navigation bar, and shows links to it as plain text. Set `true` to publish and link it again |
 
 ## map
 

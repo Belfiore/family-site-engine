@@ -21,7 +21,7 @@ What follows from that:
 
 ## What is translated
 
-All of the engine's own interface text: the navigation bar and page names (Home, Family Tree, Family Map, Ask Stuart, Discoveries), every label, button and message on the tree, the map, the Discovery Timeline, Stuart's page and button, the password entrance page, and "Who are you?". Months, weekdays, dates, numbers, lists and plurals follow the language too: `12 March 1891` becomes `12. März 1891`, `12,345` becomes `12.345`.
+All of the engine's own interface text: the navigation bar and page names (Home, Family Tree Canvas, Family Map, Ask Stuart, Discoveries), every label, button and message on the tree, the map, the Discovery Timeline, Stuart's page and button, the password entrance page, and "Who are you?". Months, weekdays, dates, numbers, lists and plurals follow the language too: `12 March 1891` becomes `12. März 1891`, `12,345` becomes `12.345`.
 
 The words are in `engine/i18n/en.json` and `engine/i18n/de.json`, one flat list of keys. The build writes the words a script needs into that script, so a page does no extra request and the dictionaries are not published as files. The German addresses the visitor as Sie.
 
@@ -39,10 +39,10 @@ This works for any text field the data format already has (`summary`, `story`, `
 ```json
 "site": { "name": "Hartley & Moreau", "name_de": "Hartley und Moreau" },
 "nav": [ { "label": "The Moreaus", "label_de": "Die Moreaus", "href": "moreau.html" } ],
-"pages": { "tree": { "file": "family-tree.html", "title": "Family Tree | Hartley", "title_de": "Stammbaum | Hartley" } }
+"pages": { "tree": { "file": "family-tree.html", "title": "Family Tree Canvas | Hartley", "title_de": "Stammbaum-Leinwand | Hartley" } }
 ```
 
-For the engine's own pages (Home, Family Tree, Family Map, Ask Stuart, Discoveries) a site that has not named them gets the German words from `de.json`. A page the site wrote itself keeps its own title and label unless it adds `title_de` and `label_de`.
+For the engine's own pages (Home, Family Tree Canvas, Family Map, Ask Stuart, Discoveries) a site that has not named them gets the German words from `de.json`. A page the site wrote itself keeps its own title and label unless it adds `title_de` and `label_de`.
 
 Discoveries notes (`discovery` objects and `data/discoveries.json`) take `headline_de`, `changeNote_de`, `foundBy_de`, `imageAlt_de` and `sourceText_de`.
 

@@ -292,7 +292,7 @@ class TestGermanBuild(Base):
         self.assertIn('<html lang="de">', mp)
         self.assertIn(i18n.raw('de', 'tree.skip'), tree)
         self.assertIn(i18n.raw('de', 'map.skip'), mp)
-        self.assertIn('Stammbaum', tree)                       # the engine's own page name, in the nav
+        self.assertIn('Stammbaum-Leinwand', tree)               # the engine's own page name, in the nav
         self.assertNotIn('data-i18n', tree)                    # nothing to switch to, so no markers
         self.assertNotIn('lang-switch', tree)
         cfg = read(os.path.join(out, 'site-config.js'))
@@ -317,7 +317,7 @@ class TestGermanBuild(Base):
         for name in ('map-data.js',):
             body = read(os.path.join(engine, name))
             self.assertTrue(word in body or json.dumps(word)[1:-1] in body, 'the German words are in %s' % name)
-        self.assertIn('"nav.tree":"Stammbaum"', read(os.path.join(engine, 'nav.js')).replace(' ', ''))
+        self.assertIn('"nav.tree":"Stammbaum-Leinwand"', read(os.path.join(engine, 'nav.js')).replace(' ', ''))
 
     def test_the_sites_own_words_in_german(self):
         def edit(cfg):

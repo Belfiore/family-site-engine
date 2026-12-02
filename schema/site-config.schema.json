@@ -510,6 +510,10 @@
     "noscript": {
      "type": "string",
      "description": "What the tree page says to visitors without JavaScript after \"The interactive tree needs JavaScript.\", in the site's own words; HTML allowed. The default points to the home page."
+    },
+    "showClassic": {
+     "type": "boolean",
+     "description": "The older illustrated family tree (family-tree-classic.html, or family-tree.html when the canvas is at another file) is hidden by default: the file stays in the repository, but the build does not publish it, drops it from the navigation bar, and shows links to it as plain text. Set true to publish and link it again."
     }
    },
    "additionalProperties": false,

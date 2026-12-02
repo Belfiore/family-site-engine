@@ -117,7 +117,7 @@ class TestToggles(Case):
         self.assertIn('turned off', log)
         for name in ('index.html', 'moreau.html'):
             self.assertNotRegex(self.site.text(name), r'href="family-tree\.html', name)
-        self.assertIn('The family tree', self.site.text('index.html'), 'the words stay, the link goes')
+        self.assertIn('Family Tree Canvas', self.site.text('index.html'), 'the words stay, the link goes')
         for name in os.listdir(os.path.join(self.site.out, 'archive')):
             if name.startswith('kb-'):
                 kb = json.loads(self.site.text('archive', name))
@@ -500,6 +500,58 @@ class TestAdminPage(Case):
         code, log = self.site.build()
         self.assertNotEqual(code, 0)
         self.assertIn('admin/', log)
+
+
+# ---------------------------------------------------------------------------------------------- the older illustrated tree
+class TestClassicTree(Case):
+    """The older illustrated family tree stays in the repository but is not published, unless tree.showClassic is true."""
+
+    def _add_classic(self, name='family-tree-classic.html', body='<html><body><h1>Older tree</h1></body></html>'):
+        self.site.write(name, body)
+
+    def test_family_tree_classic_is_hidden(self):
+        self._add_classic()
+        def edit(cfg):
+            cfg['nav'][1]['match'] = ['family-tree-classic.html']
+        self.site.config(edit)
+        path = os.path.join(self.site.dir, 'index.html')
+        with open(path, encoding='utf-8') as f:
+            src = f.read()
+        src = src.replace('</body>', '<p><a href="family-tree-classic.html">the earlier tree</a></p>\n</body>', 1)
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write(src)
+        log = self.ok()
+        self.assertFalse(self.site.has('family-tree-classic.html'), 'the older tree is not published')
+        self.assertTrue(self.site.has('family-tree.html'), 'the canvas stays')
+        self.assertNotIn('family-tree-classic.html', self.nav_links())
+        self.assertNotRegex(self.site.text('index.html'), r'href="family-tree-classic\.html')
+        self.assertIn('the earlier tree', self.site.text('index.html'), 'the words stay, the link goes')
+        self.assertIn('hidden for now', log)
+        self.assertIn('Family Tree Canvas', self.site.text('family-tree.html'))
+
+    def test_show_classic_publishes_the_older_tree_again(self):
+        self._add_classic()
+        def edit(cfg):
+            cfg.setdefault('tree', {})['showClassic'] = True
+        self.site.config(edit)
+        self.ok()
+        self.assertTrue(self.site.has('family-tree-classic.html'))
+        self.assertIn('Older tree', self.site.text('family-tree-classic.html'))
+
+    def test_family_tree_html_is_hidden_when_the_canvas_has_another_file(self):
+        self._add_classic('family-tree.html', '<html><body><h1>Illustrated tree</h1></body></html>')
+        def edit(cfg):
+            cfg['pages']['tree']['file'] = 'tree-canvas.html'
+            cfg['pages']['tree']['title'] = 'Family Tree Canvas | Hartley & Moreau'
+            cfg['nav'][1] = {'href': 'tree-canvas.html', 'label': 'Family Tree Canvas'}
+            cfg['nav'].insert(2, {'href': 'family-tree.html', 'label': 'Family Tree'})
+        self.site.config(edit)
+        self.ok()
+        self.assertFalse(self.site.has('family-tree.html'), 'the illustrated tree is not published')
+        self.assertTrue(self.site.has('tree-canvas.html'), 'the canvas is at its own file')
+        self.assertNotIn('family-tree.html', self.nav_links())
+        self.assertIn('tree-canvas.html', self.nav_links())
+        self.assertIn('Family Tree Canvas', self.site.text('tree-canvas.html'))
 
 
 # ---------------------------------------------------------------------------------------------- the schema

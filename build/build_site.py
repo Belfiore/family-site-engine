@@ -133,6 +133,7 @@ def main(argv=None):
         shutil.rmtree(out)
     os.makedirs(out, exist_ok=True)
     exclude = list((cfg.get('publish') or {}).get('exclude') or [])
+    exclude += list(cfg.get('_classic_tree_files') or [])  # older illustrated tree, hidden unless tree.showClassic
     tl_on = bool(cfg['_pages'].get('timeline'))
     # the Markdown of the stories (and any draft) is read here and published as pages, never as the files themselves
     exclude.append(sitecfg.STORIES_DIR.replace(os.sep, '/'))

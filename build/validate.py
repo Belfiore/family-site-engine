@@ -434,7 +434,10 @@ def check_links_to_off_pages(site, cfg):
         text = re.sub(r'<nav\b[^>]*\bmain-nav\b.*?</nav>', '', text, flags=re.S)       # the bar is rebuilt from "nav"
         for href in sorted(set(re.findall(r'href="([^"#?]+)', text))):
             if href in off:
-                out.append('%s links to %s, but pages.%s is turned off. The build shows that link as plain text' % (name, href, off[href]))
+                if off[href] == 'classicTree':
+                    out.append('%s links to %s, the older family tree, which is hidden for now. The build shows that link as plain text. Set tree.showClassic to true to publish it again' % (name, href))
+                else:
+                    out.append('%s links to %s, but pages.%s is turned off. The build shows that link as plain text' % (name, href, off[href]))
     return out
 
 
