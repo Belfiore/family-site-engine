@@ -2,6 +2,10 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 1.11.1
+
+- Publish the sample site as a GitHub Pages demo (#36) by @Belfiore
+
 ## 1.11.0
 
 - Archival media viewer: one viewer, an asset table, highlights from data (#38) by @Belfiore
