@@ -2,6 +2,11 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 1.10.0
+
+- Point the channels back at v1.9.0 after the Vigliotti canvas test fix (#32) by @Belfiore
+- Navigation: Research & Discoveries dropdown, research page is the Research Archive (#30) by @Belfiore
+
 ## 1.9.0
 
 - Hide the older family tree for now and call the canvas Family Tree Canvas (#29) by @Belfiore
