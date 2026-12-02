@@ -61,7 +61,7 @@ Each of these can be `true` (on, with the engine's file name and wording), `fals
 
 **What turning a page off does.** The page is not built, so its address does not exist. The navigation bar is made without it, on every page. A link to it in a page's own words is shown as plain text, and the build prints a warning naming the page and the link. The engine's own pages leave out every link to it (the tree's "Show on the family map", Stuart's button), Stuart's index does not point to it, and a `sitemap.xml` the site keeps itself loses the entry. A navigation entry that links to a page that was never there (`null`, or a key left out) is still an error, as it was; `false` is the way to say "off, and take the link out".
 
-**The navigation bar adds the new pages by itself.** A page the build adds (Stories, Research Archive, Discoveries) gets an entry at the end of the bar unless `nav` already links to its file. To put it somewhere else, add the entry to `nav` yourself. The Research Archive and the Discovery Timeline are shown together as the [Research & Discoveries](#research--discoveries) group.
+**The navigation bar adds the new pages by itself.** A page the build adds (Stories, Research Archive, Discoveries) gets an entry at the end of the bar unless `nav` already links to its file. To put it somewhere else, add the entry to `nav` yourself. The Research Archive and the Discovery Timeline are shown together as the [Research & Discoveries](#research--discoveries) group. A site's own story pages are shown together as [Family Stories](#family-stories) when it has two or more.
 
 **The older timeline setting.** `timeline.enabled` is still read, and still works when `pages.discoveries` is not there. When `pages.discoveries` is there, it decides: `true` turns the page on even if `timeline.enabled` is false, and `false` turns it off even if `timeline.enabled` is true.
 
@@ -119,6 +119,19 @@ Nothing is set for it. The bar is worked out from `nav` when the page is built, 
 - The words are in `engine/i18n/*.json` (`nav.researchDiscoveries`, `nav.discoveryTimeline`, `nav.researchArchive` and their descriptions), so a site with more than one language gets them in each.
 
 The research page's own heading, `<title>` and breadcrumbs are the site's words when the site wrote the page itself (`research.html`), so the engine leaves them alone. The page the build makes (`pages.records`) is called Research Archive.
+
+### Family Stories
+
+The site's own story pages (a narrative page, a branch page, a wedding album) are one entry in the bar, **Family Stories**, that opens a panel of the same kind as Research & Discoveries. Each row is the page's own name, with a short line under it.
+
+Nothing has to be set. The bar is worked out from `nav` when the page is built, and every file and address stays where it is:
+
+- A story page is a link in `nav` to a page of the site that is not Home, the family tree, the family map, Ask Stuart, the research page or the Discovery Timeline. The research page is the one named under Research & Discoveries (`research.html`, `records.html`, `sources.html` and the other names listed there, or the page `pages.records` makes).
+- Two or more story pages become the menu, where the first of them was. The original links are not shown again. One story page stays a plain link, with the name the site gave it: a menu of one item would only add a click. A site with none has no Family Stories entry, and a site whose bar was only the standard pages is unchanged.
+- The line under a name is, in this order: `summary` on the nav entry (and `summary_de` when the site has one), the page's own description, its main heading when that says more than the link does, a lead paragraph, or the page title. When none of those is there, the line is "A page of this family's story." The Stories list the build makes (`stories.html`) uses "Stories, articles and essays about the family."
+- The page you are on is lit in the panel, and so is a page listed in that entry's `match`. The group is lit too. Hover, keyboard, Escape and the phone menu are the same as Research & Discoveries.
+- `"story": false` on a nav entry keeps that page as its own link. `"story": true` marks a page as a story when the engine would not have. `storyNav` is a list of nav hrefs, in menu order, and replaces the detection (an empty list means no menu). A standard page cannot be moved into the menu.
+- The words Family Stories are in `engine/i18n/*.json` (`nav.familyStories`), so a site with more than one language gets them in each. The page names are the site's own (`label`, `label_de`).
 
 ## head and theme
 

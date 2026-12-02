@@ -361,6 +361,22 @@ def check_settings_refs(site, cfg, by):
         if f and not exists(f):
             if f in off: errors.append('nav[%d] links to %s, but pages.%s is off' % (i, f, off[f]))
             else: errors.append('nav[%d] links to %s, which the site does not have' % (i, f))
+    story_nav = cfg.get('storyNav')
+    if isinstance(story_nav, list):
+        import pages as site_pages
+        hrefs = [it.get('href') for it in cfg.get('nav') or [] if isinstance(it, dict)]
+        links = [it for it in cfg.get('nav') or [] if isinstance(it, dict) and 'href' in it]
+        tl_file = (cfg.get('_pages') or {}).get('timeline')
+        tl = next((it for it in links if tl_file and it.get('href') == tl_file), None)
+        ar = site_pages.archive_item(cfg, links)
+        if ar is tl: ar = None
+        for i, href in enumerate(story_nav):
+            if href not in hrefs:
+                errors.append('storyNav[%d] (%s) is not a link in nav' % (i, href))
+                continue
+            it = next(x for x in links if x.get('href') == href)
+            if site_pages.is_bar_page(cfg, it, tl, ar):
+                errors.append('storyNav[%d] (%s) is a standard page, so it stays in the bar (or in Research & Discoveries)' % (i, href))
     if not os.path.exists(os.path.join(site, cfg['_pages']['home'])):
         errors.append('pages.home is %s, which the site does not have' % cfg['_pages']['home'])
 

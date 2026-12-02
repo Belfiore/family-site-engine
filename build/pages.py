@@ -63,7 +63,8 @@ def nav_items(cfg):
 
 # the engine's own page names: a site that keeps one of these English names and gives no word of its own for a language
 # gets the dictionary's
-DEFAULT_NAMES = {'Home': 'nav.home', 'Family Tree': 'nav.tree', 'Family Tree Canvas': 'nav.tree', 'Family Map': 'nav.map', 'Ask Stuart': 'nav.ask', 'Discoveries': 'nav.discoveries'}
+DEFAULT_NAMES = {'Home': 'nav.home', 'Family Tree': 'nav.tree', 'Family Tree Canvas': 'nav.tree', 'Family Map': 'nav.map',
+                 'Ask Stuart': 'nav.ask', 'Discoveries': 'nav.discoveries', 'Stories': 'nav.stories'}
 
 
 def other_word(obj, field, lang, base):
@@ -123,7 +124,11 @@ NAV_ICONS = {
     'timeline': '<path d="M6 3v18"/><circle cx="6" cy="6" r="1.8"/><circle cx="6" cy="12" r="1.8"/><circle cx="6" cy="18" r="1.8"/><path d="M11 6h8M11 12h6M11 18h8"/>',
     # a box with a lid: the archive
     'archive': '<rect x="3" y="4" width="18" height="4.5" rx="1"/><path d="M5 8.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.5"/><path d="M9.5 12.5h5"/>',
+    # an open book: a family story
+    'story': '<path d="M4 5.2A2.2 2.2 0 0 1 6.2 3H20v15.2H6.2A2.2 2.2 0 0 0 4 20.4z"/><path d="M4 5.2A2.2 2.2 0 0 1 6.2 7.4H20"/><path d="M8 11h8M8 14.5h5"/>',
 }
+# a page the bar keeps for itself: home, the tree, the map, Ask Stuart, the research page, the timeline
+BAR_PAGE_STEMS = ARCHIVE_STEMS | {'discoveries', 'timeline', 'discovery-timeline'}
 
 
 def archive_item(cfg, items):
@@ -146,9 +151,49 @@ def own_words(it, spec):
     return out
 
 
-def nav_entries(cfg):
-    """What the bar shows, in order: ('link', item), ('comment', item) or ('group', [(item, spec), ...]).
+def local_name(href):
+    """A page file in the site's own folder, or None for a link elsewhere or in a sub-folder."""
+    name = (href or '').split('#')[0].split('?')[0]
+    if not name or '/' in name or '\\' in name or name.startswith('.'): return None
+    return name
 
+
+def is_bar_page(cfg, it, tl, ar):
+    """A standard page: it stays its own link, or joins Research & Discoveries. Not a family story."""
+    if it is tl or it is ar: return True
+    name = local_name(it.get('href'))
+    if not name: return True
+    pages = cfg.get('_pages') or {}
+    if name in {pages.get(k) for k in ('home', 'tree', 'map', 'ask', 'records', 'timeline') if pages.get(k)}: return True
+    if name == 'family-tree-classic.html': return True
+    stem = name[:-5].lower() if name.lower().endswith('.html') else ''
+    return stem in BAR_PAGE_STEMS
+
+
+def story_members(cfg, links, tl, ar):
+    """The pages Family Stories holds, in order.
+
+    `storyNav` names them (and nothing else is a story). Without it, every custom page in the bar is one,
+    except a link marked `"story": false`. A standard page is never one."""
+    by_href = {}
+    for it in links:
+        href = it.get('href')
+        if href and href not in by_href: by_href[href] = it
+    named = cfg.get('storyNav') if isinstance(cfg.get('storyNav'), list) else None
+    if named is not None:
+        return [by_href[h] for h in named if h in by_href and not is_bar_page(cfg, by_href[h], tl, ar)]
+    out = []
+    for it in links:
+        if it.get('story') is False or is_bar_page(cfg, it, tl, ar): continue
+        name = local_name(it.get('href'))
+        if it.get('story') is True or (name and name.lower().endswith('.html')): out.append(it)
+    return out
+
+
+def nav_entries(cfg):
+    """What the bar shows, in order: ('link', item), ('comment', item), ('stories', [item, ...]) or ('group', [(item, spec), ...]).
+
+    Two or more story pages become Family Stories, where the first of them was. One story page stays a plain link.
     The Discovery Timeline and the research page become one group, where the first of the two was. Either one alone is a plain link."""
     items = nav_items(cfg)
     links = [i for i in items if 'comment' not in i]
@@ -156,20 +201,109 @@ def nav_entries(cfg):
     tl = next((i for i in links if tl_file and i.get('href') == tl_file), None)
     ar = archive_item(cfg, links)
     if ar is tl: ar = None
-    out, placed = [], False
+    stories = story_members(cfg, links, tl, ar)
+    story_ids = {id(it) for it in stories}
+    grouped = len(stories) >= 2
+    out, story_placed, research_placed = [], False, False
     for it in items:
         if 'comment' in it:
             out.append(('comment', it))
+        elif id(it) in story_ids:
+            if grouped:
+                if not story_placed:
+                    out.append(('stories', stories))
+                    story_placed = True
+            else:
+                out.append(('link', it))
         elif it is tl or it is ar:
             if tl and ar:
-                if not placed:
+                if not research_placed:
                     out.append(('group', [(tl, NAV_TIMELINE), (ar, NAV_ARCHIVE)]))
-                    placed = True
+                    research_placed = True
             else:
                 out.append(('link', own_words(it, NAV_TIMELINE if it is tl else NAV_ARCHIVE)))
         else:
             out.append(('link', it))
     return out
+
+
+def _plain(fragment):
+    """Visible text from a snippet of HTML, with long dashes turned into commas (the bar does not use them)."""
+    text = re.sub(r'<br\s*/?>', ' ', fragment or '', flags=re.I)
+    text = re.sub(r'<[^>]+>', ' ', text)
+    text = html.unescape(text).replace('\u2014', ', ').replace('\u2013', ', ')
+    return re.sub(r'\s+', ' ', text).strip(' ,')
+
+
+def _clip(text, limit=180):
+    text = _plain(text)
+    if len(text) <= limit: return text
+    cut = text[:limit].rsplit(' ', 1)[0].rstrip(' ,;:')
+    return (cut or text[:limit].rstrip()) + '...'
+
+
+def _norm(text):
+    return re.sub(r'[^a-z0-9]+', ' ', (text or '').lower()).strip()
+
+
+def _too_like(desc, label):
+    """True when the line only repeats the link's own name (or the site's name)."""
+    d, l = _norm(desc), _norm(label)
+    if not d or not l: return True
+    if d == l: return True
+    filler = {'the', 'a', 'an', 'of', 'family'}
+    # the line only repeats the link: "The family branches" under "Branches". A line that adds something stays.
+    return not (set(d.split()) - set(l.split()) - filler)
+
+
+def _tag_text(src, pattern):
+    m = re.search(pattern, src, re.S | re.I)
+    return _plain(m.group(1)) if m else ''
+
+
+def describe_page(cfg, it):
+    """A short line under a story in the panel: the page's own description, its heading, or its title. Nothing made up."""
+    name = local_name(it.get('href'))
+    root = cfg.get('_dir')
+    if not root or not name: return None
+    path = os.path.join(root, name)
+    if not os.path.isfile(path): return None
+    try:
+        with open(path, encoding='utf-8', errors='replace') as f: src = f.read(250000)
+    except OSError:
+        return None
+    src = re.sub(r'<script\b[^>]*>.*?</script>', ' ', src, flags=re.I | re.S)
+    src = re.sub(r'<style\b[^>]*>.*?</style>', ' ', src, flags=re.I | re.S)
+    label = it.get('label') or ''
+    site_name = ((cfg.get('site') or {}).get('name')) or ''
+    meta = re.search(r'<meta\b[^>]*\bname\s*=\s*["\']description["\'][^>]*>', src, re.I)
+    if not meta:
+        meta = re.search(r'<meta\b[^>]*\bcontent\s*=\s*["\'][^"\']*["\'][^>]*\bname\s*=\s*["\']description["\'][^>]*>', src, re.I)
+    if meta:
+        content = re.search(r'\bcontent\s*=\s*("([^"]*)"|\'([^\']*)\')', meta.group(0), re.I)
+        if content:
+            text = _clip(content.group(2) if content.group(2) is not None else content.group(3))
+            if text and not _too_like(text, label): return text
+    for pattern in (r'<h1\b[^>]*>(.*?)</h1>', r'class="[^"]*\bhero-title\b[^"]*"[^>]*>(.*?)</'):
+        text = _tag_text(src, pattern)
+        if text and not _too_like(text, label) and not _too_like(text, site_name): return _clip(text)
+    lead = _tag_text(src, r'<p\b[^>]*class="[^"]*\b(?:lede|featured-lead|intro-note)\b[^"]*"[^>]*>(.*?)</p>')
+    if lead and not _too_like(lead, label): return _clip(lead)
+    title = _tag_text(src, r'<title\b[^>]*>(.*?)</title>')
+    if site_name and title.lower().endswith(site_name.lower()):
+        title = title[:len(title) - len(site_name)].rstrip(' |,-:').strip()
+    if title and not _too_like(title, label) and not _too_like(title, site_name): return _clip(title)
+    return None
+
+
+def story_blurb(cfg, it):
+    """(words, attributes) for the line under one story."""
+    if (it.get('summary') or '').strip(): return words(cfg, it, 'summary')
+    if it.get('href') and it.get('href') == (cfg.get('_pages') or {}).get('stories'):
+        return dict_words(cfg, 'nav.storiesIndexDesc')
+    text = describe_page(cfg, it)
+    if text: return text, ''
+    return dict_words(cfg, 'nav.familyStoryDesc')
 
 
 def dict_words(cfg, key):
@@ -185,23 +319,37 @@ def dict_words(cfg, key):
     return shown, attrs
 
 
-def group_html(cfg, children, active):
-    group, group_attrs = dict_words(cfg, NAV_GROUP)
-    current = any(c[0].get('href') == active for c in children)
-    ident = 'navGroupResearch'
-    lines = ['            <div class="nav-group%s" data-nav-group>' % (' has-active' if current else ''),
+def group_html(cfg, kind, children, active):
+    """One dropdown. kind 'research' is Research & Discoveries (engine words). kind 'stories' is Family Stories (the site's own page names)."""
+    if kind == 'research':
+        ident, attr, key = 'navGroupResearch', 'data-nav-group', NAV_GROUP
+    else:
+        ident, attr, key = 'navGroupStories', 'data-nav-group="stories"', 'nav.familyStories'
+    group, group_attrs = dict_words(cfg, key)
+    def href_of(child):
+        return (child[0] if kind == 'research' else child).get('href')
+    current = any(href_of(c) == active for c in children)
+    lines = ['            <div class="nav-group%s" %s>' % (' has-active' if current else '', attr),
              '                <button type="button" class="nav-group-toggle%s" aria-expanded="false" aria-controls="%s">' % (' active' if current else '', ident),
              '                    <span class="nav-group-label"%s>%s</span>' % (group_attrs, esc(group)),
              '                    <svg class="nav-chevron" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>',
              '                </button>',
              '                <div class="nav-panel" id="%s" role="group" aria-label="%s"%s>' % (ident, esc(group), group_attrs.replace('data-label-', 'data-aria-label-')),
              '                    <div class="nav-panel-inner">']
-    for it, spec in children:
+    for child in children:
+        if kind == 'research':
+            it, spec = child
+            title, t_attrs = dict_words(cfg, spec['title'])
+            desc, d_attrs = dict_words(cfg, spec['desc'])
+            icon = NAV_ICONS[spec['icon']]
+        else:
+            it = child
+            title, t_attrs = words(cfg, it, 'label')
+            desc, d_attrs = story_blurb(cfg, it)
+            icon = NAV_ICONS['story']
         on = it.get('href') == active
-        title, t_attrs = dict_words(cfg, spec['title'])
-        desc, d_attrs = dict_words(cfg, spec['desc'])
         lines += ['                        <a class="nav-panel-link%s" href="%s"%s>' % (' active' if on else '', esc(it.get('href') or ''), ' aria-current="page"' if on else ''),
-                  '                            <svg class="nav-panel-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">%s</svg>' % NAV_ICONS[spec['icon']],
+                  '                            <svg class="nav-panel-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">%s</svg>' % icon,
                   '                            <span class="nav-panel-text">',
                   '                                <span class="nav-panel-title"%s>%s</span>' % (t_attrs, esc(title)),
                   '                                <span class="nav-panel-desc"%s>%s</span>' % (d_attrs, esc(desc)),
@@ -225,7 +373,9 @@ def nav_html(cfg, active):
         if kind == 'comment':
             lines.append('            <!-- %s -->' % str(it['comment']).replace('--', '-'))
         elif kind == 'group':
-            lines += group_html(cfg, it, active)
+            lines += group_html(cfg, 'research', it, active)
+        elif kind == 'stories':
+            lines += group_html(cfg, 'stories', it, active)
         else:
             href = it.get('href') or ''
             on = href == active

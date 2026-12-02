@@ -89,7 +89,7 @@
 }
 .nav-toggle span { display: block; width: 22px; height: 2px; background: var(--gold, var(--h-gold-soft, #d4af37)); }
 
-/* Research & Discoveries: one entry in the bar that opens a small panel with the Discovery Timeline and the Research Archive.
+/* Family Stories, and Research & Discoveries: one entry in the bar that opens a small panel.
  *
  * The panel is out of the flow (absolute), so opening it never moves the bar. On a wide bar it opens on hover and on keyboard focus (nav.js);
  * in the menu it is a group that expands in place. Without the script the bar still opens it on hover and focus. */
@@ -263,7 +263,7 @@
         border-bottom: 2px solid var(--gold, var(--h-gold-soft, #d4af37));
     }
     .nav-links.open a { font-size: 0.9rem; }
-    /* a menu taller than the screen scrolls, and Research & Discoveries expands in place */
+    /* a menu taller than the screen scrolls, and a group (Family Stories, Research & Discoveries) expands in place */
     .nav-links.open { max-height: calc(100vh - 62px); max-height: calc(100dvh - 62px); overflow-y: auto; overscroll-behavior: contain; }
     .nav-group { display: block; align-self: stretch; width: 100%; }
     /* a 44 pixel target that takes the room of a link: the padding is taken back with the margin */

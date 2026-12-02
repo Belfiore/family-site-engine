@@ -189,4 +189,5 @@ def load(site_dir):
                          'configPath': ad.get('configPath') or 'site.config.json'}
     cfg['_off_files'] = off_files
     cfg['_raw'] = raw
+    cfg['_dir'] = os.path.abspath(site_dir)   # so the bar can read a story page's own description; not published
     return cfg

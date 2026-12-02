@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Page toggles, the Stories and Research Archive pages, the bar's Research & Discoveries group, the settings page at /admin/ and the pages schema.
+"""Page toggles, the Stories and Research Archive pages, the bar's Family Stories and Research & Discoveries groups, the settings page at /admin/ and the pages schema.
 
     python3 tests/test_pages.py          (needs only Python 3.9 or later)
 
@@ -76,7 +76,7 @@ class Case(unittest.TestCase):
 
     def nav_links(self, page='index.html'):
         nav = re.search(r'<div class="nav-links".*?</nav>', self.site.text(page), re.S).group(0)
-        return re.findall(r'<a href="([^"]+)"', nav)
+        return re.findall(r'<a\b[^>]*\bhref="([^"]+)"', nav)
 
 
 # ---------------------------------------------------------------------------------------------- the switches
@@ -289,7 +289,8 @@ class TestStories(Case):
         self.assertIn('<a href="family-tree.html#/person/arthur-hartley">Arthur Hartley</a>', page)
         self.assertIn('<h2>Leaving</h2>', page)
         self.assertIn('<title>The Crossing | Hartley &amp; Moreau</title>', page)
-        self.assertIn('class="active" aria-current="page">Stories', page)
+        self.assertIn('<a class="nav-panel-link active" href="stories.html" aria-current="page">', page)
+        self.assertIn('class="nav-group-toggle active"', page)
         self.assertIn(BASE + 'content-pages.css', page)
         self.assertIn('site-config.js', page)
 
@@ -536,6 +537,178 @@ class TestResearchNav(Case):
         js = read(ROOT, 'engine', 'nav.js')
         for word in ("'Escape'", 'aria-expanded', 'pointerenter', 'focusin', '--nav-panel-x'):
             self.assertIn(word, js)
+
+
+# ---------------------------------------------------------------------------------------------- Family Stories in the bar
+class TestFamilyStories(Case):
+    """Custom story pages are one dropdown (build/pages.py). One story page stays a plain link. The sample's single Moreau page is that case."""
+    def bar(self, page='index.html'):
+        return re.search(r'<nav class="main-nav".*?</nav>', self.site.text(page), re.S).group(0)
+
+    def group(self, page='index.html'):
+        m = re.search(r'<div class="nav-group[^"]*" data-nav-group="stories">.*?</div>\s*</div>\s*</div>', self.bar(page), re.S)
+        return m.group(0) if m else ''
+
+    def children(self, page='index.html'):
+        return re.findall(r'<a class="nav-panel-link[^"]*" href="([^"]+)"', self.group(page))
+
+    def top(self, page='index.html'):
+        bar = re.sub(r'<div class="nav-group\b.*?</div>\s*</div>\s*</div>', '', self.bar(page), flags=re.S)
+        return re.findall(r'<a href="([^"]+)"', bar)
+
+    def add(self, href, label, html=None, **fields):
+        def fn(c):
+            item = {'href': href, 'label': label}
+            item.update(fields)
+            at = next(i for i, it in enumerate(c['nav']) if it.get('href') == 'ask.html')
+            c['nav'].insert(at, item)
+        self.site.config(fn)
+        self.site.write(href, html or (
+            '<html><head><title>%s</title></head><body><nav class="main-nav"></nav><h1>%s</h1></body></html>' % (label, label)))
+
+    def test_one_story_page_stays_a_plain_link(self):
+        self.ok()
+        self.assertNotIn('data-nav-group="stories"', self.bar())
+        self.assertIn('<a href="moreau.html">The Moreaus</a>', self.bar())
+        self.assertEqual(self.top(), ['index.html', 'index.html', 'family-tree.html', 'map.html', 'moreau.html', 'ask.html'])
+
+    def test_two_story_pages_become_one_group_where_the_first_was(self):
+        self.add('immigration.html', 'The Immigration')
+        self.ok()
+        self.assertEqual(self.bar().count('data-nav-group="stories"'), 1)
+        self.assertIn('>Family Stories</span>', self.bar())
+        self.assertEqual(self.children(), ['moreau.html', 'immigration.html'])
+        self.assertEqual(self.top(), ['index.html', 'index.html', 'family-tree.html', 'map.html', 'ask.html'])
+        self.assertNotIn('>The Moreaus</a>', self.bar())
+        self.assertNotIn('>The Immigration</a>', self.bar())
+
+    def test_each_story_keeps_its_name_and_uses_the_pages_own_line(self):
+        self.add('immigration.html', 'The Immigration', html=(
+            '<html><head><title>The Immigration</title>'
+            '<meta name="description" content="How Arthur left Leeds, one March morning."></head>'
+            '<body><nav class="main-nav"></nav><h1>The Immigration</h1></body></html>'))
+        self.ok()
+        g = self.group()
+        self.assertIn('>The Moreaus</span>', g)
+        self.assertIn('>The Immigration</span>', g)
+        self.assertIn('>How Arthur left Leeds, one March morning.</span>', g)
+        self.assertEqual(g.count('class="nav-panel-icon"'), 2)
+        self.assertIn('class="nav-chevron"', g)
+        self.assertIn('aria-controls="navGroupStories"', g)
+        self.assertIn('id="navGroupStories"', g)
+
+    def test_a_heading_is_used_when_the_page_has_no_description(self):
+        self.add('immigration.html', 'The Immigration', html=(
+            '<html><head><title>The Immigration</title></head><body><nav class="main-nav"></nav>'
+            '<h1>San Bartolomeo to Mechanic Street</h1></body></html>'))
+        self.ok()
+        self.assertIn('>San Bartolomeo to Mechanic Street</span>', self.group())
+
+    def test_a_long_dash_in_the_pages_words_is_not_copied_into_the_bar(self):
+        self.add('immigration.html', 'The Immigration', html=(
+            '<html><head><title>The Immigration</title></head><body><nav class="main-nav"></nav>'
+            '<h1>How they crossed\u2014one morning</h1></body></html>'))
+        self.ok()
+        self.assertIn('>How they crossed, one morning</span>', self.group())
+        self.assertNotIn('\u2014', self.bar())
+
+    def test_the_button_is_a_disclosure(self):
+        self.add('immigration.html', 'The Immigration')
+        self.ok()
+        g = self.group()
+        self.assertIn('<button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="navGroupStories">', g)
+        self.assertIn('role="group" aria-label="Family Stories"', g)
+
+    def test_the_page_you_are_on_is_marked_and_so_is_a_page_it_matches(self):
+        self.add('immigration.html', 'The Immigration', match=['notes.html'])
+        self.site.write('notes.html', '<html><head><title>Notes</title></head><body><nav class="main-nav"></nav><h1>Notes</h1></body></html>')
+        self.ok()
+        bar = self.bar('immigration.html')
+        self.assertIn('data-nav-group="stories"', bar)
+        self.assertIn('class="nav-group has-active"', bar)
+        self.assertIn('<a class="nav-panel-link active" href="immigration.html" aria-current="page">', bar)
+        notes = self.bar('notes.html')
+        self.assertIn('<a class="nav-panel-link active" href="immigration.html" aria-current="page">', notes)
+        self.assertIn('class="nav-group-toggle active"', notes)
+        self.assertNotIn('nav-panel-link active', self.bar('index.html'))
+
+    def test_the_addresses_are_kept(self):
+        self.site.write('moreau.html', read(self.site.dir, 'moreau.html').replace('</body>', '<a href="immigration.html#town">town</a></body>'))
+        self.add('immigration.html', 'The Immigration')
+        self.ok()
+        self.assertIn('<a href="immigration.html#town">town</a>', self.site.text('moreau.html'))
+        self.assertTrue(self.site.has('immigration.html'))
+        self.assertEqual(self.children('immigration.html'), ['moreau.html', 'immigration.html'])
+
+    def test_story_false_keeps_a_page_in_the_bar(self):
+        self.add('immigration.html', 'The Immigration')
+        self.add('wedding.html', 'The Wedding')
+        self.site.config(lambda c: next(it for it in c['nav'] if it.get('href') == 'moreau.html').update(story=False))
+        self.ok()
+        self.assertEqual(self.children(), ['immigration.html', 'wedding.html'])
+        self.assertIn('<a href="moreau.html">The Moreaus</a>', self.bar())
+
+    def test_story_nav_names_the_pages_and_an_empty_list_means_no_menu(self):
+        self.add('immigration.html', 'The Immigration')
+        self.add('wedding.html', 'The Wedding')
+        self.site.config(lambda c: c.update(storyNav=['wedding.html', 'immigration.html']))
+        self.ok()
+        self.assertEqual(self.children(), ['wedding.html', 'immigration.html'])
+        self.assertIn('<a href="moreau.html">The Moreaus</a>', self.bar())
+        self.site.config(lambda c: c.update(storyNav=[]))
+        self.ok()
+        self.assertNotIn('data-nav-group="stories"', self.bar())
+        self.assertIn('<a href="immigration.html">The Immigration</a>', self.bar())
+        self.assertIn('<a href="moreau.html">The Moreaus</a>', self.bar())
+
+    def test_a_story_nav_entry_that_is_not_a_link_stops_the_build(self):
+        self.site.config(lambda c: c.update(storyNav=['missing.html']))
+        code, log = self.site.build()
+        self.assertNotEqual(code, 0)
+        self.assertIn('storyNav[0] (missing.html) is not a link in nav', log)
+
+    def test_a_standard_page_cannot_be_moved_into_the_menu(self):
+        self.site.config(lambda c: c.update(storyNav=['map.html']))
+        code, log = self.site.build()
+        self.assertNotEqual(code, 0)
+        self.assertIn('storyNav[0] (map.html) is a standard page', log)
+
+    def test_the_stories_list_joins_the_other_story_pages(self):
+        self.site.story('one', title='One')
+        self.ok()
+        self.assertEqual(self.children(), ['moreau.html', 'stories.html'])
+        self.assertIn('>Stories, articles and essays about the family.</span>', self.group())
+
+    def test_research_and_stories_are_two_groups_and_the_research_pages_stay_put(self):
+        self.add('immigration.html', 'The Immigration')
+        self.site.pages(records=True, discoveries=True)
+        self.ok()
+        bar = self.bar()
+        self.assertEqual(bar.count('data-nav-group'), 2)
+        self.assertIn('>Family Stories</span>', bar)
+        self.assertIn('>Research &amp; Discoveries</span>', bar)
+        self.assertEqual(self.children(), ['moreau.html', 'immigration.html'])
+        research = re.search(r'<div class="nav-group[^"]*" data-nav-group>.*?</div>\s*</div>\s*</div>', bar, re.S).group(0)
+        self.assertEqual(re.findall(r'href="([^"]+)"', research), ['discoveries.html', 'records.html'])
+        self.assertIn('id="navGroupResearch"', research)
+
+    def test_the_group_has_the_words_of_every_language_the_site_offers(self):
+        self.add('immigration.html', 'The Immigration', summary='How they left.', summary_de='Wie sie gingen.', label_de='Die Einwanderung')
+        self.site.config(lambda c: c.update(language={'default': 'en', 'available': ['en', 'de']}))
+        self.ok()
+        g = self.group()
+        self.assertIn('data-label-de="Familiengeschichten"', g)
+        self.assertIn('data-aria-label-de="Familiengeschichten"', g)
+        self.assertIn('data-label-de="Die Einwanderung"', g)
+        self.assertIn('data-label-de="Wie sie gingen."', g)
+
+    def test_a_summary_on_the_link_wins_over_the_page(self):
+        self.add('immigration.html', 'The Immigration', summary='The crossing.', html=(
+            '<html><head><meta name="description" content="Not this."><title>The Immigration</title></head>'
+            '<body><nav class="main-nav"></nav><h1>Not this either</h1></body></html>'))
+        self.ok()
+        self.assertIn('>The crossing.</span>', self.group())
+        self.assertNotIn('Not this', self.group())
 
 
 # ---------------------------------------------------------------------------------------------- records and research

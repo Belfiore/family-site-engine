@@ -21,7 +21,7 @@ What follows from that:
 
 ## What is translated
 
-All of the engine's own interface text: the navigation bar and page names (Home, Family Tree Canvas, Family Map, Ask Stuart, and the Research & Discoveries group), every label, button and message on the tree, the map, the Discovery Timeline, Stuart's page and button, the password entrance page, and "Who are you?". Months, weekdays, dates, numbers, lists and plurals follow the language too: `12 March 1891` becomes `12. März 1891`, `12,345` becomes `12.345`.
+All of the engine's own interface text: the navigation bar and page names (Home, Family Tree Canvas, Family Map, Ask Stuart, Family Stories, and the Research & Discoveries group), every label, button and message on the tree, the map, the Discovery Timeline, Stuart's page and button, the password entrance page, and "Who are you?". Months, weekdays, dates, numbers, lists and plurals follow the language too: `12 March 1891` becomes `12. März 1891`, `12,345` becomes `12.345`.
 
 The words are in `engine/i18n/en.json` and `engine/i18n/de.json`, one flat list of keys. The build writes the words a script needs into that script, so a page does no extra request and the dictionaries are not published as files. The German addresses the visitor as Sie.
 

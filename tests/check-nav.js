@@ -1,4 +1,4 @@
-/* Research & Discoveries in the navigation bar, in a browser.
+/* Research & Discoveries, and Family Stories, in the navigation bar, in a browser.
  *
  *   node tests/check-nav.js                 builds a made-up site (the sample, with the Research Archive and the Discovery Timeline on) and checks it
  *   DIST=path/to/_site node tests/check-nav.js   checks a build that is already made (a real site's), skipping the checks that need the sample's pages
@@ -234,6 +234,79 @@ function buildSite(tmp) {
         const m = await page.locator('.nav-links').boundingBox();
         check(m.y + m.height <= 360 + 1, 'the open menu never runs below the screen (it scrolls)', JSON.stringify(m));
         await ctx.close();
+    }
+
+    // ------------------------------------------------------------------ Family Stories
+    // A second made-up site: two story pages plus the research group, so both dropdowns are on the bar.
+    section('Family Stories');
+    {
+        const tmp2 = tmpdir('engine-nav-stories-');
+        const site = path.join(tmp2, 'site'), out = path.join(tmp2, 'out');
+        cp.execFileSync('cp', ['-r', path.join(ROOT, 'sample'), site]);
+        const f = path.join(site, 'site.config.json');
+        const cfg = JSON.parse(fs.readFileSync(f, 'utf8'));
+        cfg.pages.records = true; cfg.pages.discoveries = true;
+        cfg.nav.splice(3, 0, { href: 'immigration.html', label: 'The Immigration', summary: 'How the family left.' });
+        cfg.nav.splice(4, 0, { href: 'records.html', label: 'Records' });
+        fs.writeFileSync(f, JSON.stringify(cfg, null, 1));
+        fs.writeFileSync(path.join(site, 'immigration.html'), '<html><head><title>The Immigration</title><meta name="description" content="How the family left."></head><body><nav class="main-nav"></nav><h1>The Immigration</h1></body></html>');
+        cp.execFileSync('python3', [path.join(ROOT, 'build', 'build_site.py'), '--site', site, '--out', out, '--previous', 'none'], { stdio: 'pipe' });
+        const srv2 = await serveStatic(out);
+        const open2 = async (ctxOpts, file) => {
+            const ctx = await browser.newContext(ctxOpts);
+            await ctx.addInitScript(() => { const g = Storage.prototype.getItem; Storage.prototype.getItem = function (k) { return String(k).indexOf('fs.visitor.v1:') === 0 ? JSON.stringify({ v: 1, id: null, skipped: true }) : g.call(this, k); }; });
+            const page = await ctx.newPage();
+            await page.route(/^(?!http:\/\/127\.0\.0\.1)/, r => r.abort());
+            await page.goto(srv2.url + '/' + file, { waitUntil: 'load' });
+            await page.waitForSelector('[data-nav-group="stories"]', { state: 'attached' });
+            return { ctx, page };
+        };
+        const storiesOpen = page => page.evaluate(() => { const p = document.querySelector('#navGroupStories'); const s = getComputedStyle(p); return s.visibility === 'visible' && +s.opacity > 0.5; });
+        for (const w of [1280, 1440]) {
+            const { ctx, page } = await open2({ viewport: { width: w, height: 900 } }, 'index.html');
+            const sw = await page.evaluate(() => document.documentElement.scrollWidth);
+            check(sw <= w, w + ' wide: the bar does not overflow', String(sw));
+            const mids = await page.evaluate(() => [...document.querySelectorAll('.nav-links > a, .nav-group-toggle')].map(el => { const r = el.getBoundingClientRect(); return (r.top + r.bottom) / 2; }));
+            const spread = Math.max(...mids) - Math.min(...mids);
+            check(mids.length >= 4 && spread < 8, w + ' wide: the links stay on one line', spread.toFixed(1));
+            const t = await page.locator('[data-nav-group="stories"] .nav-group-toggle').boundingBox();
+            await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2);
+            await sleep(450);
+            check(await storiesOpen(page), w + ' wide: Family Stories opens on hover');
+            const pb = await page.locator('#navGroupStories').boundingBox();
+            check(pb.x >= 0 && pb.x + pb.width <= w, w + ' wide: the panel stays inside the window', JSON.stringify(pb));
+            if (w === 1440) await shot(page, 'desktop-1440-family-stories');
+            await ctx.close();
+        }
+        {
+            const { ctx, page } = await open2({ viewport: { width: 1440, height: 900 } }, 'index.html');
+            const rt = await page.locator('.nav-group:not([data-nav-group="stories"]) .nav-group-toggle').boundingBox();
+            await page.mouse.move(rt.x + 20, rt.y + 10); await sleep(450);
+            check(await page.evaluate(() => document.querySelector('.nav-group:not([data-nav-group="stories"])').classList.contains('is-open')), 'Research opens');
+            const st = await page.locator('[data-nav-group="stories"] .nav-group-toggle').boundingBox();
+            await page.mouse.move(st.x + st.width / 2, st.y + st.height / 2); await sleep(450);
+            check(await storiesOpen(page), 'Family Stories opens');
+            check(await page.evaluate(() => !document.querySelector('.nav-group:not([data-nav-group="stories"])').classList.contains('is-open')), 'opening Family Stories closes Research');
+            await page.keyboard.press('Escape'); await sleep(300);
+            check(!(await storiesOpen(page)), 'Escape closes Family Stories');
+            check(await page.evaluate(() => document.activeElement.classList.contains('nav-group-toggle')), 'Escape returns to the Family Stories button');
+            await ctx.close();
+        }
+        {
+            const { ctx, page } = await open2({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }, 'index.html');
+            await page.evaluate(() => document.querySelector('.nav-toggle').click());
+            await sleep(200);
+            check(await page.locator('[data-nav-group="stories"] .nav-group-toggle').isVisible(), 'the phone menu shows Family Stories');
+            check(!(await page.locator('#navGroupStories .nav-panel-link').first().isVisible()), 'the group starts collapsed');
+            await page.evaluate(() => document.querySelector('[data-nav-group="stories"] .nav-group-toggle').click());
+            await sleep(450);
+            check(await page.locator('#navGroupStories .nav-panel-link').nth(1).isVisible(), 'a tap expands Family Stories');
+            const m = await page.locator('.nav-links').boundingBox();
+            check(m.x >= 0 && m.x + m.width <= 390 && m.y + m.height <= 844, 'the menu fits a 390 screen', JSON.stringify(m));
+            await shot(page, 'mobile-390-family-stories');
+            await ctx.close();
+        }
+        await srv2.close();
     }
 
     await browser.close();

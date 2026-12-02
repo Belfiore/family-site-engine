@@ -38,7 +38,7 @@ The Markdown the page understands is headings, paragraphs, bold, italic, links, 
 
 - `stories.html`: the list.
 - `story-<file name>.html`: one page per story, with newer and older links. `the-crossing.md` becomes `story-the-crossing.html`.
-- An entry called "Stories" at the end of the navigation bar, unless `nav` already links to `stories.html`.
+- An entry called "Stories" at the end of the navigation bar, unless `nav` already links to `stories.html`. When the site also has other story pages, that entry sits inside Family Stories (see [site settings](site-config.md#family-stories)). On its own it stays a plain link.
 
 The Markdown files themselves are never published; only the pages made from them. Two files that would make the same page, a missing title, a date that is not a date, or a person who is not in `people.json` stop the build with the file named. A cover or picture that is missing from the site is a warning.
 

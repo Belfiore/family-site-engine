@@ -41,7 +41,7 @@
         if (open && t) { set(parts(t), false); t.focus(); }
     });
 
-    // ---------------------------------------------------------------- groups: Research & Discoveries
+    // ---------------------------------------------------------------- groups: Family Stories, and Research & Discoveries
     // A group is a button and a panel of links (a disclosure, not an ARIA menu). On a wide bar the panel opens when the pointer rests on it
     // or when the keyboard reaches it, and closes a moment after the pointer leaves, so crossing the gap does not lose it. In the
     // menu (the narrow bar) hover does nothing: a tap opens the group in place. The panel never leaves the bar's width.

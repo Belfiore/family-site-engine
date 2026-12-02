@@ -322,6 +322,14 @@
          "type": "string"
         },
         "description": "Other pages that light up this link (story pages under Branches, say)."
+       },
+       "story": {
+        "type": "boolean",
+        "description": "true: this page is a Family Story. false: keep it as its own link. Leave it out and the engine decides (a custom page joins Family Stories when the site has two or more)."
+       },
+       "summary": {
+        "type": "string",
+        "description": "The short line under this page in the Family Stories panel. Without it, the page's own description or heading is used."
        }
       },
       "additionalProperties": false,
@@ -343,6 +351,13 @@
       ]
      }
     ]
+   }
+  },
+  "storyNav": {
+   "type": "array",
+   "description": "Optional. The pages in Family Stories, in order. Each entry is a nav href. When this is set, only these pages are stories (an empty list means no Family Stories menu). Leave it out and the engine groups the site's own custom pages. A single page stays a plain link either way.",
+   "items": {
+    "type": "string"
    }
   },
   "head": {
