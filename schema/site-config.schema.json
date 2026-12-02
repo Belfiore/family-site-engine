@@ -244,10 +244,10 @@
         }
        },
        "additionalProperties": false,
-       "description": "The Records and Research page."
+       "description": "The Research Archive page."
       }
      ],
-     "description": "Records and Research: the records the site relies on, from data/sources.json. true or a settings object turns it on; false turns it off. Missing means off, so a site that already has its own page for its sources is not changed."
+     "description": "Research Archive: the records the site relies on, from data/sources.json. true or a settings object turns it on; false turns it off. Missing means off, so a site that already has its own page for its sources is not changed."
     },
     "discoveries": {
      "type": "boolean",

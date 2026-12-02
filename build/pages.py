@@ -44,7 +44,7 @@ PAGE_ASSETS = {
     'timeline': {'css': ['timeline.css'], 'js': ['timeline.js'],
                  'viewport': 'width=device-width, initial-scale=1.0, viewport-fit=cover',
                  'widget': {'compact': True}},
-    # Stories and Records and Research: pages made from the site's own files, with no script of their own
+    # Stories and the Research Archive: pages made from the site's own files, with no script of their own
     'stories': {'css': ['content-pages.css'], 'js': [], 'viewport': 'width=device-width, initial-scale=1.0, viewport-fit=cover',
                 'widget': {'compact': True}},
     'records': {'css': ['content-pages.css'], 'js': [], 'viewport': 'width=device-width, initial-scale=1.0, viewport-fit=cover',
@@ -110,6 +110,107 @@ def html_words(cfg, obj, field):
     return shown, attrs
 
 
+# ------------------------------------------------------------------ Research & Discoveries
+# The Discovery Timeline and the research page are one dropdown in the bar ("Research & Discoveries"). The site's own "nav" list is not
+# changed: the bar is worked out from it here, so a site that has only one of the two pages gets that page as a plain link, and every
+# link keeps its file name.
+ARCHIVE_STEMS = {'research', 'records', 'sources', 'research-archive', 'research-and-records', 'records-and-research'}
+NAV_GROUP = 'nav.researchDiscoveries'
+NAV_TIMELINE = {'title': 'nav.discoveryTimeline', 'desc': 'nav.discoveryTimelineDesc', 'icon': 'timeline'}
+NAV_ARCHIVE = {'title': 'nav.researchArchive', 'desc': 'nav.researchArchiveDesc', 'icon': 'archive'}
+NAV_ICONS = {
+    # a vertical line with three dots: the timeline
+    'timeline': '<path d="M6 3v18"/><circle cx="6" cy="6" r="1.8"/><circle cx="6" cy="12" r="1.8"/><circle cx="6" cy="18" r="1.8"/><path d="M11 6h8M11 12h6M11 18h8"/>',
+    # a box with a lid: the archive
+    'archive': '<rect x="3" y="4" width="18" height="4.5" rx="1"/><path d="M5 8.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.5"/><path d="M9.5 12.5h5"/>',
+}
+
+
+def archive_item(cfg, items):
+    """The bar's link to the research page: the page the build makes (pages.records), else the site's own research page."""
+    made = cfg['_pages'].get('records')
+    for it in items:
+        if made and it.get('href') == made: return it
+    for it in items:
+        href = (it.get('href') or '').split('#')[0].split('?')[0]
+        if href.endswith('.html') and '/' not in href and href[:-5].lower() in ARCHIVE_STEMS: return it
+    return None
+
+
+def own_words(it, spec):
+    """A copy of a bar item that says the engine's name for the page, in every language the engine has."""
+    out = dict(it)
+    for l in i18n.languages():
+        out['label_' + l] = i18n.raw(l, spec['title'])
+    out['label'] = i18n.raw('en', spec['title'])
+    return out
+
+
+def nav_entries(cfg):
+    """What the bar shows, in order: ('link', item), ('comment', item) or ('group', [(item, spec), ...]).
+
+    The Discovery Timeline and the research page become one group, where the first of the two was. Either one alone is a plain link."""
+    items = nav_items(cfg)
+    links = [i for i in items if 'comment' not in i]
+    tl_file = cfg['_pages'].get('timeline')
+    tl = next((i for i in links if tl_file and i.get('href') == tl_file), None)
+    ar = archive_item(cfg, links)
+    if ar is tl: ar = None
+    out, placed = [], False
+    for it in items:
+        if 'comment' in it:
+            out.append(('comment', it))
+        elif it is tl or it is ar:
+            if tl and ar:
+                if not placed:
+                    out.append(('group', [(tl, NAV_TIMELINE), (ar, NAV_ARCHIVE)]))
+                    placed = True
+            else:
+                out.append(('link', own_words(it, NAV_TIMELINE if it is tl else NAV_ARCHIVE)))
+        else:
+            out.append(('link', it))
+    return out
+
+
+def dict_words(cfg, key):
+    """The engine's own words for a key: (words in the site's default language, the attributes that give the other languages)."""
+    st = i18n.settings(cfg)
+    shown = i18n.raw(st['default'], key)
+    attrs = ''
+    if st['switcher'] or st['default'] != 'en':
+        for l in st['available']:
+            if l == st['default']: continue
+            v = i18n.raw(l, key)
+            if v != shown: attrs += ' data-label-%s="%s"' % (l, esc(v))
+    return shown, attrs
+
+
+def group_html(cfg, children, active):
+    group, group_attrs = dict_words(cfg, NAV_GROUP)
+    current = any(c[0].get('href') == active for c in children)
+    ident = 'navGroupResearch'
+    lines = ['            <div class="nav-group%s" data-nav-group>' % (' has-active' if current else ''),
+             '                <button type="button" class="nav-group-toggle%s" aria-expanded="false" aria-controls="%s">' % (' active' if current else '', ident),
+             '                    <span class="nav-group-label"%s>%s</span>' % (group_attrs, esc(group)),
+             '                    <svg class="nav-chevron" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>',
+             '                </button>',
+             '                <div class="nav-panel" id="%s" role="group" aria-label="%s"%s>' % (ident, esc(group), group_attrs.replace('data-label-', 'data-aria-label-')),
+             '                    <div class="nav-panel-inner">']
+    for it, spec in children:
+        on = it.get('href') == active
+        title, t_attrs = dict_words(cfg, spec['title'])
+        desc, d_attrs = dict_words(cfg, spec['desc'])
+        lines += ['                        <a class="nav-panel-link%s" href="%s"%s>' % (' active' if on else '', esc(it.get('href') or ''), ' aria-current="page"' if on else ''),
+                  '                            <svg class="nav-panel-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">%s</svg>' % NAV_ICONS[spec['icon']],
+                  '                            <span class="nav-panel-text">',
+                  '                                <span class="nav-panel-title"%s>%s</span>' % (t_attrs, esc(title)),
+                  '                                <span class="nav-panel-desc"%s>%s</span>' % (d_attrs, esc(desc)),
+                  '                            </span>',
+                  '                        </a>']
+    lines += ['                    </div>', '                </div>', '            </div>']
+    return lines
+
+
 def nav_html(cfg, active):
     lang = i18n.settings(cfg)['default']
     site = cfg.get('site') or {}
@@ -120,14 +221,16 @@ def nav_html(cfg, active):
              '    <div class="nav-inner">',
              '        <a href="%s" class="nav-logo"%s>%s</a>' % (esc(home), name_attrs, esc(name)),
              '        <div class="nav-links" id="navLinks">']
-    for it in nav_items(cfg):
-        if 'comment' in it:
+    for kind, it in nav_entries(cfg):
+        if kind == 'comment':
             lines.append('            <!-- %s -->' % str(it['comment']).replace('--', '-'))
-            continue
-        href = it.get('href') or ''
-        on = href == active
-        label, attrs = words(cfg, it, 'label')
-        lines.append('            <a href="%s"%s%s>%s</a>' % (esc(href), ' class="active" aria-current="page"' if on else '', attrs, esc(label)))
+        elif kind == 'group':
+            lines += group_html(cfg, it, active)
+        else:
+            href = it.get('href') or ''
+            on = href == active
+            label, attrs = words(cfg, it, 'label')
+            lines.append('            <a href="%s"%s%s>%s</a>' % (esc(href), ' class="active" aria-current="page"' if on else '', attrs, esc(label)))
     lines += ['        </div>',
               '        <button class="nav-toggle" id="navToggle" aria-label="%s" aria-expanded="false" aria-controls="navLinks">' % esc(i18n.t(lang, 'nav.openMenu')),
               '            <span></span><span></span><span></span>',

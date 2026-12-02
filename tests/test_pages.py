@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Page toggles, the Stories and Records and Research pages, the settings page at /admin/ and the pages schema.
+"""Page toggles, the Stories and Research Archive pages, the bar's Research & Discoveries group, the settings page at /admin/ and the pages schema.
 
     python3 tests/test_pages.py          (needs only Python 3.9 or later)
 
@@ -75,7 +75,7 @@ class Case(unittest.TestCase):
         return log
 
     def nav_links(self, page='index.html'):
-        nav = re.search(r'<div class="nav-links".*?</div>', self.site.text(page), re.S).group(0)
+        nav = re.search(r'<div class="nav-links".*?</nav>', self.site.text(page), re.S).group(0)
         return re.findall(r'<a href="([^"]+)"', nav)
 
 
@@ -375,6 +375,169 @@ class TestStories(Case):
         self.assertIn('class="cp-newer"', self.site.text('story-one.html'))
 
 
+# ---------------------------------------------------------------------------------------------- Research & Discoveries in the bar
+class TestResearchNav(Case):
+    """The Discovery Timeline and the research page are one dropdown in the bar (build/pages.py, engine/nav.css, engine/nav.js)."""
+    def bar(self, page='index.html'):
+        return re.search(r'<nav class="main-nav".*?</nav>', self.site.text(page), re.S).group(0)
+
+    def group(self, page='index.html'):
+        m = re.search(r'<div class="nav-group.*?</nav>', self.bar(page), re.S)
+        return m.group(0) if m else ''
+
+    def children(self, page='index.html'):
+        return re.findall(r'<a class="nav-panel-link[^"]*" href="([^"]+)"', self.bar(page))
+
+    def links_outside_the_group(self, page='index.html'):
+        bar = self.bar(page)
+        return re.findall(r'<a href="([^"]+)"', re.sub(r'<div class="nav-group.*?<button class="nav-toggle"', '', bar, flags=re.S))
+
+    def both(self):
+        self.site.pages(records=True, discoveries=True)
+        self.ok()
+
+    def test_both_pages_are_one_group_with_the_two_links_in_order(self):
+        self.both()
+        bar = self.bar()
+        self.assertEqual(bar.count('data-nav-group'), 1)
+        self.assertIn('>Research &amp; Discoveries</span>', bar)
+        self.assertEqual(self.children(), ['discoveries.html', 'records.html'])
+        # the two original entries are gone from the bar itself, and the other links are where they were
+        self.assertEqual(self.links_outside_the_group(), ['index.html', 'index.html', 'family-tree.html', 'map.html', 'moreau.html', 'ask.html'])
+        self.assertNotIn('>Discoveries</a>', bar)
+        self.assertNotIn('>Records</a>', bar)
+        self.assertNotIn('Records and Research', bar)
+
+    def test_each_destination_has_its_name_icon_and_short_description(self):
+        self.both()
+        g = self.group()
+        for words in ('Discovery Timeline', 'Follow the latest family discoveries.', 'Research Archive', 'Explore historical documents, sources and records.'):
+            self.assertIn('>%s</span>' % words, g)
+        self.assertEqual(g.count('class="nav-panel-icon"'), 2)
+        self.assertIn('class="nav-chevron"', g)
+
+    def test_the_button_is_a_disclosure_that_controls_its_panel(self):
+        self.both()
+        g = self.group()
+        panel = re.search(r'class="nav-panel" id="([^"]+)"', g).group(1)
+        self.assertIn('<button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="%s">' % panel, g)
+        self.assertEqual(self.bar().count('id="%s"' % panel), 1)
+        self.assertIn('role="group" aria-label="Research &amp; Discoveries"', g)
+
+    def flat_bar(self, page='index.html'):
+        return [a or b for a, b in re.findall(r'<a href="([^"]+)"[^>]*>[^<]*</a>|(data-nav-group)', self.bar(page))]
+
+    def test_the_group_sits_where_the_first_of_the_two_pages_was(self):
+        # both pages are added by the build, after Ask Stuart: the group takes that place
+        self.both()
+        flat = self.flat_bar()
+        self.assertEqual(flat[-1], 'data-nav-group')
+        self.assertEqual(flat.count('data-nav-group'), 1)
+
+    def test_a_research_page_the_site_placed_itself_keeps_its_place(self):
+        self.site.pages(discoveries=True)
+        self.site.write('sources.html', '<html><head><title>Sources</title></head><body><nav class="main-nav"></nav><h1>Sources</h1></body></html>')
+        self.site.config(lambda c: c['nav'].insert(3, {'href': 'sources.html', 'label': 'Sources'}))
+        self.ok()
+        self.assertEqual(self.flat_bar(), ['index.html', 'index.html', 'family-tree.html', 'map.html', 'data-nav-group', 'moreau.html', 'ask.html'])
+
+    def test_the_page_you_are_on_is_marked_and_so_is_the_group(self):
+        self.both()
+        for page in ('records.html', 'discoveries.html'):
+            bar = self.bar(page)
+            self.assertIn('class="nav-group has-active"', bar)
+            self.assertIn('class="nav-group-toggle active"', bar)
+            lit = re.findall(r'<a class="nav-panel-link active" href="([^"]+)" aria-current="page">', bar)
+            self.assertEqual(lit, [page])
+            self.assertEqual(bar.count('aria-current="page"'), 1)
+        other = self.bar('index.html')
+        self.assertIn('class="nav-group"', other)
+        self.assertNotIn('nav-panel-link active', other)
+        self.assertNotIn('nav-group-toggle active', other)
+
+    def test_a_page_the_site_lists_as_belonging_to_the_research_page_lights_it(self):
+        self.site.pages(discoveries=True)
+        self.site.write('sources.html', '<html><head><title>Sources</title></head><body><nav class="main-nav"></nav><h1>Sources</h1></body></html>')
+        self.site.write('research-notes.html', '<html><head><title>Notes</title></head><body><nav class="main-nav"></nav><h1>Notes</h1></body></html>')
+        self.site.config(lambda c: c['nav'].insert(4, {'href': 'sources.html', 'label': 'Sources', 'match': ['research-notes.html']}))
+        self.ok()
+        self.assertEqual(self.children(), ['discoveries.html', 'sources.html'])
+        bar = self.bar('research-notes.html')
+        self.assertIn('<a class="nav-panel-link active" href="sources.html" aria-current="page">', bar)
+        self.assertIn('class="nav-group-toggle active"', bar)
+
+    def test_a_link_the_site_wrote_for_the_discoveries_page_joins_the_group_too(self):
+        self.site.pages(records=True, discoveries=True)
+        self.site.config(lambda c: c['nav'].insert(3, {'href': 'discoveries.html', 'label': 'Funde'}))
+        self.ok()
+        self.assertEqual(self.children(), ['discoveries.html', 'records.html'])
+        self.assertNotIn('Funde', self.bar())
+
+    def test_deep_links_and_page_addresses_are_kept(self):
+        self.site.write('moreau.html', read(self.site.dir, 'moreau.html').replace('</body>', '<a href="records.html#open-questions">q</a></body>'))
+        self.both()
+        self.assertTrue(self.site.has('records.html'))
+        self.assertTrue(self.site.has('discoveries.html'))
+        for page in ('index.html', 'records.html', 'discoveries.html', 'family-tree.html', 'map.html', 'ask.html', 'moreau.html'):
+            self.assertEqual(self.children(page), ['discoveries.html', 'records.html'], page)
+        # the site's own links to a page, with an anchor, are not touched
+        self.assertIn('<a href="records.html#open-questions">q</a>', self.site.text('moreau.html'))
+
+    def test_the_research_page_is_called_the_research_archive(self):
+        self.both()
+        page = self.site.text('records.html')
+        self.assertIn('<title>Research Archive</title>', page)
+        self.assertIn('<h1>Research Archive</h1>', page)
+        self.assertIn('class="nav-panel-link active" href="records.html"', page)
+
+    def test_the_research_page_alone_is_a_plain_link_called_the_research_archive(self):
+        self.site.pages(records=True)
+        self.ok()
+        self.assertNotIn('nav-group', self.bar('records.html'))
+        self.assertIn('<a href="records.html" class="active" aria-current="page">Research Archive</a>', self.bar('records.html'))
+        self.assertIn('<a href="records.html">Research Archive</a>', self.bar('index.html'))
+
+    def test_the_timeline_alone_is_a_plain_link_called_the_discovery_timeline(self):
+        self.site.pages(discoveries=True)
+        self.ok()
+        self.assertNotIn('nav-group', self.bar())
+        self.assertIn('<a href="discoveries.html">Discovery Timeline</a>', self.bar())
+        self.assertIn('<a href="discoveries.html" class="active" aria-current="page">Discovery Timeline</a>', self.bar('discoveries.html'))
+
+    def test_a_site_with_neither_page_gets_the_bar_it_always_had(self):
+        self.ok()
+        bar = self.bar()
+        self.assertNotIn('nav-group', bar)
+        self.assertNotIn('nav-panel', bar)
+        self.assertEqual(self.nav_links(), ['index.html', 'family-tree.html', 'map.html', 'moreau.html', 'ask.html'])
+
+    def test_a_page_that_is_switched_off_leaves_no_link(self):
+        self.site.pages(records=False, discoveries=True)
+        self.ok()
+        self.assertNotIn('nav-group', self.bar())
+        self.assertNotIn('records.html', self.bar())
+
+    def test_the_group_has_the_words_of_every_language_the_site_offers(self):
+        self.site.config(lambda c: c.update(language={'default': 'en', 'available': ['en', 'de']}))
+        self.both()
+        g = self.group()
+        self.assertIn('data-label-de="Forschung &amp; Entdeckungen"', g)
+        self.assertIn('data-label-de="Forschungsarchiv"', g)
+        self.assertIn('data-aria-label-de="Forschung &amp; Entdeckungen"', g)
+
+    def test_the_script_and_the_styles_are_sent_with_the_bar(self):
+        self.both()
+        page = self.site.text('records.html')
+        self.assertIn('nav.css', page)
+        self.assertIn('nav.js', page)
+        css = read(ROOT, 'engine', 'nav.css')
+        for rule in ('.nav-panel', 'prefers-reduced-motion', '.nav-group.is-open'):
+            self.assertIn(rule, css)
+        js = read(ROOT, 'engine', 'nav.js')
+        for word in ("'Escape'", 'aria-expanded', 'pointerenter', 'focusin', '--nav-panel-x'):
+            self.assertIn(word, js)
+
+
 # ---------------------------------------------------------------------------------------------- records and research
 class TestRecords(Case):
     def test_sources_are_listed_by_kind_with_where_they_are_kept(self):
@@ -386,7 +549,7 @@ class TestRecords(Case):
         for s in src[:3]:
             self.assertIn(s['title'], page.replace('&amp;', '&'))
         self.assertIn('Census', page)
-        self.assertIn('class="active" aria-current="page">Records', page)
+        self.assertIn('class="active" aria-current="page">Research Archive', page)
 
     def test_open_questions_are_listed_for_people_the_site_shows(self):
         self.site.pages(records=True)
@@ -623,7 +786,7 @@ class TestHousekeeping(unittest.TestCase):
 
     def test_the_new_engine_files_have_no_long_dashes(self):
         bad = []
-        for rel in ('engine/admin.js', 'engine/admin.css', 'engine/content-pages.css', 'templates/admin.html', 'templates/stories.html', 'templates/records.html',
+        for rel in ('engine/nav.js', 'engine/nav.css', 'engine/admin.js', 'engine/admin.css', 'engine/content-pages.css', 'templates/admin.html', 'templates/stories.html', 'templates/records.html',
                     'build/markdown.py', 'build/stories.py', 'build/records_page.py', 'build/admin_page.py', 'schema/pages.schema.json'):
             if re.search('[' + chr(0x2013) + chr(0x2014) + ']', read(ROOT, rel)): bad.append(rel)
         self.assertEqual(bad, [])

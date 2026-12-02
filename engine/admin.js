@@ -229,7 +229,7 @@
     }
 
     function pageLabel(key) {
-        return { home: 'Home', stories: 'Stories', tree: 'Family Tree', map: 'Family Map', records: 'Records and Research', discoveries: 'Discoveries', ask: 'Ask Stuart' }[key];
+        return { home: 'Home', stories: 'Stories', tree: 'Family Tree', map: 'Family Map', records: 'Research Archive', discoveries: 'Discoveries', ask: 'Ask Stuart' }[key];
     }
 
     function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }

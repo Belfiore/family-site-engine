@@ -712,8 +712,8 @@ class TestPage(Chain):
         page = self.page('v7')
         self.assertIn('<title>Discovery Timeline</title>', page)
         self.assertEqual(page.count('class="main-nav"'), 1)
-        self.assertIn('<a href="discoveries.html" class="active" aria-current="page">Discoveries</a>', page)
-        self.assertIn('<a href="discoveries.html">Discoveries</a>', read(os.path.join(self.out['v7'], 'index.html')))
+        self.assertIn('<a href="discoveries.html" class="active" aria-current="page">Discovery Timeline</a>', page)
+        self.assertIn('<a href="discoveries.html">Discovery Timeline</a>', read(os.path.join(self.out['v7'], 'index.html')))
         self.assertTrue(os.path.exists(os.path.join(self.out['v7'], 'engine', jload(os.path.join(self.out['v7'], 'engine-build.json'))['engine'], 'timeline.js')))
 
     def test_days_run_newest_first_with_the_long_date_and_a_summary(self):
