@@ -41,6 +41,10 @@ Four family sites build with this engine. Each one follows a channel in [`sites.
 
 FitzMaurice tries releases first (canary). The other three stay on stable. All four have the family tree, the family map and the Discovery Timeline. FitzMaurice also has Ask Stuart. The pictures above are pages from those sites.
 
+### Demo
+
+[belfiore.github.io/family-site-engine](https://belfiore.github.io/family-site-engine/) is this repository's sample: the made-up Hartley and Moreau family in [`sample/`](sample/). A push to `main` builds it with `python3 build/build_site.py --site sample --out _site` and GitHub Pages publishes that build ([Demo site](.github/workflows/demo-site.yml)). It is not listed in [`sites.json`](sites.json), so a release does not rebuild it or move a channel for it.
+
 ## Pages
 
 ### Home
@@ -259,7 +263,7 @@ engine/            tree, map, Stuart, navigation, record viewer, visitor identit
 templates/         tree.html, map.html, ask.html, timeline.html, gate-worker.js, gate.html, gate.js
 build/             build_site.py, validate.py, access.py, and the Discovery Timeline
 schema/            family-data.schema.json, site-config.schema.json
-sample/            a made-up family, used by the tests and as a starter site
+sample/            a made-up family, used by the tests, as a starter site, and as the published demo
 tests/             build tests and browser checks
 tools/             map fonts, map styles, the automatic release, backfill-discoveries.py
 docs/              adding a site, the data format, settings, releases, Stuart, the map

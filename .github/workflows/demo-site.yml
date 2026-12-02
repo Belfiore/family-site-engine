@@ -1,0 +1,68 @@
+# Publishes the sample site (sample/, the made-up Hartley and Moreau family) to GitHub Pages
+# for this repository: https://belfiore.github.io/family-site-engine/
+#
+# It builds with this checkout, the same command used locally:
+#
+#   python3 build/build_site.py --site sample --out _site
+#
+# The reusable workflow build-site.yml is for a family site's own repository. It checks out a
+# released engine tag from channels.json. This demo has to be the sample built with the engine
+# on this commit, so it does not call that workflow. It does not read or write channels.json
+# or sites.json, and it does not tell the family sites to rebuild.
+#
+# The automatic release's own commits carry [skip ci], so GitHub does not run this workflow
+# for them. A release and this demo do not wait on each other (different concurrency groups).
+#
+# If the build fails, the artifact is not uploaded and the live demo stays as it was.
+#
+# Before the first run, Pages has to be turned on for this repository:
+# Settings, Pages, Build and deployment, Source: GitHub Actions.
+name: Demo site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: read
+
+# Separate from the auto-release group, so a demo publish cannot cancel or queue a release.
+concurrency:
+  group: demo-site
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Build the sample site
+        run: python3 build/build_site.py --site sample --out _site
+
+      - name: Set up Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload the built site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
