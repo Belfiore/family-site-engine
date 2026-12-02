@@ -1,4 +1,8 @@
+/* A picture in a.record-link opens large. On a site with the archival viewer on (media.viewer), media-viewer.js handles
+ * the click first and this file does nothing: it stays as the way in for a site that has not turned the viewer on, and
+ * keeps the a.record-link contract (href is the full picture, the img inside is the thumbnail). */
 document.addEventListener('click', function (event) {
+    if (window.FamilyMediaViewer && window.FamilyMediaViewer.wired) return;
     var link = event.target.closest('a.record-link');
     if (!link) return;
     // a middle click, or a click with a modifier key, keeps its normal meaning: open the picture in a new tab

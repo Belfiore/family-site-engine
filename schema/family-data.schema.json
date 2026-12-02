@@ -1867,6 +1867,251 @@
     "discoveries"
    ],
    "additionalProperties": false
+  },
+  "highlight": {
+   "type": "object",
+   "description": "A region on an asset's clean image that shows a piece of evidence. Numbers are fractions (0 to 1) of asset.file, from the top left. Only verified highlights are drawn for visitors.",
+   "required": [
+    "id",
+    "region"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "label": {
+     "type": "string",
+     "description": "What the region shows, as a visitor reads it: \"Antonio Belfiore, line 12\"."
+    },
+    "region": {
+     "type": "object",
+     "required": [
+      "type"
+     ],
+     "properties": {
+      "type": {
+       "type": "string",
+       "enum": [
+        "rect",
+        "polygon"
+       ]
+      },
+      "x": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "y": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "w": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "h": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "points": {
+       "type": "array",
+       "items": {
+        "type": "array",
+        "items": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1
+        },
+        "minItems": 2,
+        "maxItems": 2
+       },
+       "minItems": 3
+      }
+     },
+     "additionalProperties": false
+    },
+    "supports": {
+     "type": "object",
+     "properties": {
+      "personId": {
+       "type": "string"
+      },
+      "field": {
+       "type": "string"
+      },
+      "claim": {
+       "type": "string"
+      },
+      "sourceId": {
+       "type": "string"
+      }
+     },
+     "additionalProperties": false
+    },
+    "transcription": {
+     "type": "string",
+     "description": "The words in the region, as written."
+    },
+    "verification": {
+     "type": "string",
+     "enum": [
+      "unchecked",
+      "verified",
+      "disputed"
+     ],
+     "description": "Only verified highlights are drawn. Default unchecked."
+    },
+    "locatedBy": {
+     "type": "string",
+     "enum": [
+      "stuart",
+      "owner",
+      "suggestion"
+     ]
+    },
+    "verifiedBy": {
+     "type": "string"
+    },
+    "method": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    }
+   },
+   "additionalProperties": false
+  },
+  "asset": {
+   "type": "object",
+   "description": "One archival picture, keyed by its clean file. Every field but id and file is optional; anything left out is taken from people.json media and sources.json, or left off.",
+   "required": [
+    "id",
+    "file"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z0-9][a-z0-9-]*$",
+     "description": "Lower case, digits and hyphens. Never renamed once live."
+    },
+    "file": {
+     "type": "string",
+     "description": "The clean image every coordinate is measured on."
+    },
+    "thumb": {
+     "type": "string"
+    },
+    "original": {
+     "type": "string"
+    },
+    "pdf": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "type": {
+     "type": "string",
+     "enum": [
+      "photo",
+      "document",
+      "clipping",
+      "map",
+      "other"
+     ]
+    },
+    "title": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string",
+     "description": "What it shows, plainly."
+    },
+    "date": {
+     "type": "string",
+     "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$"
+    },
+    "dateDisplay": {
+     "type": "string"
+    },
+    "place": {
+     "type": "string"
+    },
+    "placeId": {
+     "type": "string"
+    },
+    "language": {
+     "type": "string"
+    },
+    "transcription": {
+     "type": "string"
+    },
+    "translation": {
+     "type": "string"
+    },
+    "sourceIds": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "originalUrl": {
+     "type": "string",
+     "pattern": "^https?://"
+    },
+    "personIds": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "establishes": {
+     "type": "string",
+     "description": "What this record proves, in words Stuart can defend."
+    },
+    "significance": {
+     "type": "string"
+    },
+    "bakedHighlight": {
+     "type": "boolean",
+     "description": "true when the pixels already have boxes drawn on them."
+    },
+    "collections": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "highlights": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/highlight"
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  "assetsFile": {
+   "type": "object",
+   "required": [
+    "assets"
+   ],
+   "properties": {
+    "$comment": {
+     "type": "string"
+    },
+    "assets": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/asset"
+     }
+    }
+   },
+   "additionalProperties": false
   }
  }
 }

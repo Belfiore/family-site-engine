@@ -1,0 +1,7 @@
+{
+ "$comment": "The one list of what makes a picture on a page archival, read by build/media.py and build/pages.py and passed to engine/media-viewer.js. See docs/archival-media.md. A picture is archival when it sits in one of the containers, carries data-archival, or its file is an asset in the table; data-archival=\"false\" opts it out; pictures in the bar, in a button, on the family tree page (which opens its own documents), in a link to another page of the site, and icons are never touched.",
+ "containers": ["a.record-link", "figure.record", ".document-image", "figure.figure", ".gallery-link", ".tl-thumb-link", ".cp-text"],
+ "images": ["img[data-archival]:not([data-archival=\"false\"])"],
+ "never": [".main-nav", "[data-archival=\"false\"]", "button", ".canvas-body", ".fs-card", ".st-launch", "#lightbox", ".mv-root"],
+ "minSize": 96
+}

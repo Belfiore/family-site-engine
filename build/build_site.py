@@ -28,7 +28,7 @@ import argparse, datetime, fnmatch, hashlib, json, os, shutil, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE_ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import access, admin_page, archive, heritage, i18n, pages, records_page, sitecfg, stories, timeline, validate  # noqa: E402
+import access, admin_page, archive, heritage, i18n, media, pages, records_page, sitecfg, stories, timeline, validate  # noqa: E402
 
 ALWAYS_SKIP = {'.git', '.github', 'node_modules', '.DS_Store', '_site', 'site.config.json', '__pycache__'}
 
@@ -87,6 +87,8 @@ def browser_settings(cfg, version, base, data_urls, kb_url):
         out['visitor'] = access.browser_visitor(cfg['_visitor'])
     if cfg.get('_access'):
         out['access'] = {'logout': '/__gate/logout'}
+    if cfg.get('_media'):           # only a site with the archival viewer on (media.viewer) has this key
+        out['media'] = cfg['_media']
     lang = i18n.settings(cfg)
     if lang['active']:      # likewise only a site that sets a language other than English, or more than one
         out['language'] = {'default': lang['default'], 'available': lang['available']}
@@ -138,6 +140,7 @@ def main(argv=None):
     # the Markdown of the stories (and any draft) is read here and published as pages, never as the files themselves
     exclude.append(sitecfg.STORIES_DIR.replace(os.sep, '/'))
     exclude.append('occupations.suggestions.json')     # a researcher's list written by tools/backfill-occupations.py; never published
+    exclude.append('highlights.suggestions.json')      # likewise tools/suggest-highlights.py
     if tl_on:      # the researcher's notes and the backfill script's suggestions are read here, never published as they are
         exclude += [os.path.relpath(timeline.curated_path(site, cfg), site), 'discoveries.suggestions.json']
     n = copy_site(site, out, exclude)
@@ -152,6 +155,7 @@ def main(argv=None):
     if not cfg.get('_admin'): not_sent += ['admin.js', 'admin.css']
     # (the occupation files go only to a site that has an occupation to show, and has not turned them off)
     if not cfg.get('_occupations'): not_sent += ['occupations.js', 'occupations.css']
+    not_sent.append('media-selectors.json')      # read by the build; the browser gets the list in site-config.js
     # (the heritage styles, their fonts and heritage.js go only to a site that applied a style or has the settings page)
     if not heritage.wanted(cfg): not_sent.append('heritage.js')
     if not cfg.get('_admin'): not_sent.append('themes')       # a site with only a style gets just that style's files, below
@@ -175,6 +179,18 @@ def main(argv=None):
     kb_url, counts = None, None
     if cfg['_pages'].get('ask'):
         kb_url, counts, size = archive.build_archive(site, cfg, out)
+
+    # 5b. archival media: the asset table for the browser, only for a site with the viewer on; the review report always
+    media_report = None
+    if media.settings(cfg):
+        name, media_report = media.write(site, out, cfg)
+        cfg['_media'] = {'assets': '%s?v=%s' % (name, short_hash(os.path.join(out, name))), 'selectors': media.selectors()}
+        cfg['_media_index'] = media.index(site, cfg)
+    else:
+        try: media_report = media.public(site, cfg)[1] if os.path.exists(os.path.join(site, (cfg.get('data') or {}).get('dir') or 'data', 'assets.json')) else None
+        except (OSError, ValueError): media_report = None
+    for line in media.report_lines(media_report) if media_report else []:
+        print('note: ' + line)
 
     # 6. settings for the browser, and the theme
     ddir = (cfg.get('data') or {}).get('dir') or 'data'

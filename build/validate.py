@@ -227,6 +227,10 @@ def validate_site(site, cfg):
             for e in pl.get('events') or []:
                 for o in e.get('personIds') or []:
                     if o not in by: errors.append('places.json %s: event %s names %s, who is not in people.json' % (pl.get('id'), e.get('id'), o))
+    import media                  # data/assets.json, only for a site that has one
+    me, mw = media.check(site, cfg, by, sources, places if ldoc is not None else None)
+    errors += me
+    warnings += mw
     e2, w2 = check_settings_refs(site, cfg, by)
     e3, w3 = check_timeline(site, cfg, ddir, pdoc, ldoc)
     e4, w4 = check_content_pages(site, cfg, by)
