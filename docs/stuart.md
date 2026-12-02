@@ -67,6 +67,7 @@ Living people (`isLiving`) are answered like anyone else, from whatever their re
 | --- | --- |
 | `engine/stuart.js` | Stuart himself: one chat component used on his page and in the window and drawer; the name finder; storage; links that scroll and highlight; the button, explanation, window and drawer |
 | `engine/stuart.css` | Stuart's look, for the page and the button, including phones and reduced motion |
+| `engine/img/stuart-portrait.webp` | Stuart's photograph on the button (the engine's own file, used by every site) |
 | `engine/archive-core.js` | Reads questions, reads them from the visitor's place, routes them, runs the tools and numbers the sources. Also keeps the prompt builder and the checks for written answers, unused for now |
 | `engine/archive-kin.js` | The genealogy engine: parents, children, partners, siblings and half-siblings, ancestors and descendants, any named relation, the exact relationship between two people with the same labels as the tree, the shortest path, common ancestors |
 | `engine/archive-dates.js` | Date ranges and ages. "about 1866" is kept as a range, and every age is worked out from both ends of both ranges, so Stuart says "between 59 and 63" rather than a number the records cannot support |
@@ -99,6 +100,18 @@ Turning them on would mean a server-side function calling a model, with a spendi
 ## The button on a page
 
 The build adds the button to every site page except Stuart's own (`widget` in the settings). On pages that fill the screen with their own controls, `compact` shows only the seal and `avoid` lists the controls to keep clear of: Stuart moves the button just above whichever of those is showing, or to the left of a narrow panel down the right-hand side. Links that point to the page being read scroll to that section and highlight it; links to another page go there, and Stuart opens again on arrival with the conversation where it was.
+
+### How the button looks
+
+A midnight pill with Stuart's photograph (`engine/img/stuart-portrait.webp`, a square crop of the family photograph) in a gold ring on the scalloped red wax seal, and a metallic gold edge. It is all CSS in `engine/stuart.css`, so there is nothing to set and no site needs a change.
+
+- **The light.** A narrow, soft highlight travels once round the gold edge about every 13 seconds (the first after 2.5 seconds). It stays on the edge.
+- **Hover or keyboard focus.** The photograph fades and scales into a gold question mark on the same red seal (about 350 ms), the light quickens and brightens, and the button lifts a little. Nothing changes size. Leaving, even half-way through, reverses smoothly.
+- **Touch screens** (no hover) keep the photograph and the slow light. **Reduced motion** turns off the travelling light, the lift and the scaling; the question mark still replaces the photograph at once on hover or focus.
+- **A browser without registered custom properties** (older than Chrome 85, Safari 16.4 and Firefox 128) keeps the still gold edge and the rest.
+- Colours can be changed with `--st-launch-bg` (the midnight background, default `#121a2f`) on any ancestor of the button.
+
+`tests/check-stuart-button.js` checks all of this in a browser.
 
 Buttons elsewhere can open Stuart with `data-stuart-open`, and ask a question at the same time with `data-stuart-ask="..."`.
 
