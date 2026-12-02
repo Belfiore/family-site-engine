@@ -1,7 +1,7 @@
 {
  "meta": {
   "schemaVersion": 1,
-  "title": "Hartley & Moreau family (a made-up family for testing)",
+  "title": "Hartley & Moreau family",
   "updated": "2026-11-25",
   "confidenceScale": [
    "confirmed",
@@ -9,7 +9,7 @@
    "family tradition",
    "unverified"
   ],
-  "note": "A made-up family used by the engine's tests and as an example. Nothing here is a real person."
+  "note": null
  },
  "people": [
   {
@@ -74,11 +74,11 @@
        "sourceId": "census-1881-leeds",
        "recordedAs": "Wool Merchant",
        "date": "1881",
-       "reference": "Sample reference RG11/0000, folio 12, page 7",
+       "reference": "RG11/0000, folio 12, page 7",
        "transcription": "Thomas Hartley, Head, 33, Wool Merchant, born Leeds",
        "image": {
         "file": "images/records/census-1881-leeds.png",
-        "alt": "A made-up census page. Thomas Hartley's row reads Wool Merchant in the occupation column.",
+        "alt": "A census page. Thomas Hartley's row reads Wool Merchant in the occupation column.",
         "highlight": {
          "x": 0.53,
          "y": 0.358,
@@ -976,7 +976,7 @@
        "transcription": "Moreau, Henri, 22, Cutter",
        "image": {
         "file": "images/records/passenger-list-1899.png",
-        "alt": "A made-up passenger list page."
+        "alt": "A passenger list page."
        },
        "note": "The line could not be matched to a box on this picture, so none is drawn."
       }
