@@ -1,4 +1,4 @@
-/* "Who are you?" and the small control in the navigation bar. Loaded only when a site turns visitor.enabled on.
+/* "Who are you?": the question on the first visit (changed later on the Settings page). Loaded only when a site turns visitor.enabled on.
    Uses the site's own colours and type (tokens.css names, with fallbacks for pages that do not load tokens.css). */
 html.fv-pending body > *:not(.fv-root) { visibility: hidden; }
 
@@ -68,37 +68,7 @@ html.fv-pending body > *:not(.fv-root) { visibility: hidden; }
 .fv-mark circle { fill: var(--fv-gold); stroke: none; opacity: 0; animation: fv-in .6s ease forwards; }
 @keyframes fv-draw { to { stroke-dashoffset: 0; } }
 
-/* the control in the navigation bar: quiet until it is wanted */
-.fv-wrap { position: relative; display: inline-flex; align-items: center; margin-left: auto; margin-right: 8px; }
-.fv-chip { display: inline-flex; align-items: center; gap: 7px; font: inherit; font-size: 13px; padding: 6px 10px; min-height: 32px; max-width: 150px; cursor: pointer; background: none; color: var(--h-paper-2, #f5efe3); border: 1px solid rgba(var(--h-paper-rgb, 245, 239, 227), .5); border-radius: 999px; opacity: .85; transition: opacity .2s ease; }
-.fv-chip { -webkit-tap-highlight-color: transparent; }
-.fv-chip:hover, .fv-chip:focus-visible, .fv-chip[aria-expanded="true"] { opacity: 1; }
-.fv-chip.is-quiet { border-color: transparent; opacity: .7; text-decoration: underline; text-underline-offset: 3px; }
-.fv-chip-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--gold, var(--h-line-strong, #b8924a)); }
-.fv-chip.is-quiet .fv-chip-dot { display: none; }
-/* a control that looks like one: filled, with a chevron that turns when the menu is open */
-.fv-chip { background: rgba(var(--h-paper-rgb, 245, 239, 227), .1); border-color: rgba(var(--h-paper-rgb, 245, 239, 227), .6); opacity: 1; padding-right: 9px; transition: background .2s ease, border-color .2s ease; }
-.fv-chip:hover, .fv-chip[aria-expanded="true"] { background: rgba(var(--h-paper-rgb, 245, 239, 227), .2); border-color: var(--gold, var(--h-line-strong, #b8924a)); }
-.fv-chip:focus-visible { outline: 2px solid var(--gold, var(--h-line-strong, #b8924a)); outline-offset: 2px; }
-.fv-chip-caret { flex: none; width: 6px; height: 6px; margin: -3px 1px 0 0; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg); transition: transform .2s ease, margin .2s ease; }
-.fv-chip[aria-expanded="true"] .fv-chip-caret { transform: rotate(-135deg); margin-top: 3px; }
-.fv-chip.is-quiet { background: rgba(var(--h-paper-rgb, 245, 239, 227), .1); border-color: rgba(var(--h-paper-rgb, 245, 239, 227), .6); opacity: 1; text-decoration: none; }
-.fv-chip.is-quiet .fv-chip-dot { display: inline-block; }
-.fv-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fv-menu { position: fixed; z-index: 2147482000; width: 270px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 14px; text-align: left; font-size: 14px; line-height: 1.45;
-    color: var(--h-paper-2, #f5efe3); background: var(--h-ink-deep, #1c1814); border: 1px solid rgba(var(--h-paper-rgb, 245, 239, 227), .2); border-radius: 4px; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
-.fv-menu[hidden] { display: none; }
-.fv-menu-line { margin: 0 0 12px; }
-.fv-menu-btn { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; box-sizing: border-box; padding: 10px 12px; min-height: 42px; margin: 0 0 8px; font: inherit; text-align: left; color: inherit; background: rgba(var(--h-paper-rgb, 245, 239, 227), .06); border: 1px solid rgba(var(--h-paper-rgb, 245, 239, 227), .3); border-radius: 6px; cursor: pointer; transition: background .15s ease, border-color .15s ease; }
-.fv-menu-btn::after { content: ''; flex: none; width: 7px; height: 7px; border-top: 1.6px solid var(--gold, var(--h-line-strong, #b8924a)); border-right: 1.6px solid var(--gold, var(--h-line-strong, #b8924a)); transform: rotate(45deg); }
-.fv-menu-btn[hidden] { display: none; }
-.fv-menu-btn:hover, .fv-menu-btn:focus-visible { background: rgba(var(--h-paper-rgb, 245, 239, 227), .16); border-color: var(--gold, var(--h-line-strong, #b8924a)); outline: none; }
-.fv-menu-btn:focus-visible { box-shadow: 0 0 0 2px var(--gold, var(--h-line-strong, #b8924a)); }
-.fv-menu-fine { margin: 10px 0 0; font-size: 12px; opacity: .6; }
-
 @media (max-width: 640px) {
-    .fv-wrap { margin-right: 4px; }
-    .fv-chip { max-width: 112px; }
     .fv-list { max-height: 40vh; }
     .fv-input { font-size: 18px; }
 }

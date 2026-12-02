@@ -36,7 +36,7 @@
 
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function str(v) { return typeof v === 'string' ? v.trim() : v == null ? '' : String(v).trim(); }
-    function reduced() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+    function reduced() { return (window.FamilyPrefs ? window.FamilyPrefs.reduceMotion() : !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)); }
     function years(v) {
         var out = [], m, s = String(v == null ? '' : v);
         YEAR.lastIndex = 0;

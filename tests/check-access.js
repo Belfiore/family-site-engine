@@ -125,7 +125,8 @@ const KEY = 'fs.visitor.v1:/';
         await page.waitForSelector('.fv-root', { state: 'detached', timeout: 8000 });
         check(JSON.parse(await page.evaluate(k => localStorage.getItem(k), KEY)).id === 'kate-hartley', 'the visitor chose who they are after getting in');
         // forgetting who you are does not lock the device
-        await page.locator('.fv-chip').click(); await page.getByRole('button', { name: 'Forget me on this device' }).click();
+        await page.goto(g.url + '/settings.html'); await page.waitForSelector('.stg-who-actions');
+        await page.getByRole('button', { name: 'Forget me on this device' }).click();
         check((await cookieNames(c)).length === 1 && await page.evaluate(k => localStorage.getItem(k), KEY) === null, '"Forget me" clears the identity and keeps the access');
         const still = await c.newPage(); check((await still.goto(g.url + '/data/people.json')).status() === 200, 'the data is still open to this device'); await still.close();
         // choose again, then lock: the identity stays, the access goes
@@ -133,8 +134,8 @@ const KEY = 'fs.visitor.v1:/';
         await page.fill('#fv-input', 'susan'); await page.locator('.fv-opt').first().click();
         await page.getByRole('button', { name: 'Yes, that is me' }).click();
         await page.waitForSelector('.fv-root', { state: 'detached', timeout: 8000 });
-        await page.locator('.fv-chip').click();
-        check(await page.getByRole('button', { name: 'Lock this device' }).isVisible(), 'the menu offers "Lock this device" on a protected site');
+        await page.goto(g.url + '/settings.html'); await page.waitForSelector('.stg-who-actions');
+        check(await page.getByRole('button', { name: 'Lock this device' }).isVisible(), 'Settings offers "Lock this device" on a protected site');
         await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'Lock this device' }).click()]);
         check(await page.locator('form input[type=password]').count() === 1 && !(await cookieNames(c)).length, 'locking clears the access: the entrance is back');
         check(await page.evaluate(k => localStorage.getItem(k), KEY) !== null, 'and leaves the identity alone: they are different things');

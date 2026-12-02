@@ -33,15 +33,17 @@ PAGE_DEFAULTS = {
 TIMELINE_PAGE = {'file': 'discoveries.html', 'title': 'Discovery Timeline',
                  'description': 'What the family has newly learned about its history, newest finds first.', 'label': 'Discoveries'}
 # Stories and the Research Archive: pages of the site's own words and sources, made from files in the site's repository
-STORIES_PAGE = {'file': 'stories.html', 'title': 'Stories', 'label': 'Stories',
-                'description': 'Stories, articles and essays about the family.'}
+STORIES_PAGE = {'file': 'stories.html', 'title': 'Family Stories', 'label': 'Family Stories',
+                'description': 'Stories from the family\'s history, in the order the events happened.'}
 RECORDS_PAGE = {'file': 'records.html', 'title': 'Research Archive', 'label': 'Research Archive',
                 'description': 'The records this site relies on, and where each one is kept.'}
 STORIES_DIR = os.path.join('content', 'stories')
+# the visitor's own settings (text size, motion, language, who they are): on every site, behind the gear in the bar
+SETTINGS_PAGE = {'file': 'settings.html', 'title': 'Settings', 'description': 'Your settings for this site, kept on this device.'}
 
 # the standard pages, in the order the admin page shows them. Home cannot be turned off.
 STANDARD_PAGES = ('home', 'stories', 'tree', 'map', 'records', 'discoveries', 'ask')
-PAGE_LABELS = {'home': 'Home', 'stories': 'Stories', 'tree': 'Family Tree Canvas', 'map': 'Family Map',
+PAGE_LABELS = {'home': 'Home', 'stories': 'Family Stories', 'tree': 'Family Tree Canvas', 'map': 'Family Map',
                'records': 'Research Archive', 'discoveries': 'Discoveries', 'ask': 'Ask Stuart'}
 
 
@@ -108,21 +110,34 @@ def load(site_dir):
     if pages.get('ask'):
         added.append((pages['ask']['file'], PAGE_LABELS['ask']))
 
-    # Stories and the Research Archive: not mentioned means "not switched off". Stories then appears as soon as the
-    # site has a story in content/stories/; the Research Archive appears only when the site turns it on, because
-    # every site has sources and some already have a page of their own for them.
+    # Family Stories and the Research Archive: not mentioned means "not switched off". Family Stories then appears as
+    # soon as the site has a story: a Markdown file in content/stories/, or one of its own pages marked "section":
+    # "stories" in nav. It is not an entry of the bar but a dropdown, made by pages.nav_entries(). The Research Archive
+    # appears only when the site turns it on, because every site has sources and some already have a page of their own.
+    marked = any(isinstance(i, dict) and i.get('section') == 'stories' for i in cfg.get('nav') or [])
     for k, default, kind in (('stories', STORIES_PAGE, 'stories'), ('records', RECORDS_PAGE, 'records')):
         v = rp.get(k)
         st = page_state(v)
         if st == 'none': st = 'unset'
         page = merge({x: y for x, y in default.items() if x != 'label'}, page_object(v))
         if st == 'off': off_files[page['file']] = k
-        made = st == 'on' or (st == 'unset' and k == 'stories' and stories_present(site_dir))
+        made = st == 'on' or (st == 'unset' and k == 'stories' and (stories_present(site_dir) or marked))
         toggles[k] = {'on': st == 'on' or (st == 'unset' and k == 'stories'), 'state': st, 'made': made, 'file': page['file']}
         if made:
             pages[kind] = page
             cfg['_pages'][kind] = page['file']
-            added.append((page['file'], default['label']))
+            if k != 'stories': added.append((page['file'], default['label']))
+
+    # Settings: on unless the site says false. A file name or an object can rename the page.
+    sv = rp.get('settings')
+    sstate = page_state(sv)
+    spage = merge(SETTINGS_PAGE, page_object(sv))
+    toggles['settings'] = {'on': sstate != 'off', 'state': sstate if sstate != 'none' else 'unset', 'made': sstate != 'off', 'file': spage['file']}
+    if sstate == 'off':
+        off_files[spage['file']] = 'settings'
+    else:
+        pages['settings'] = spage
+        cfg['_pages']['settings'] = spage['file']
 
     # the Discovery Timeline: pages.discoveries decides; if the site does not say, timeline.enabled does (as before).
     tl = cfg.get('timeline') or {}
@@ -189,4 +204,5 @@ def load(site_dir):
                          'configPath': ad.get('configPath') or 'site.config.json'}
     cfg['_off_files'] = off_files
     cfg['_raw'] = raw
+    cfg['_site_dir'] = site_dir
     return cfg

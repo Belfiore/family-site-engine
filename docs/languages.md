@@ -17,7 +17,7 @@ What follows from that:
 
 - No `language` block, or `available` holding only `en` with `default` `en`: English only. The pages, `site-config.js` and the data are byte for byte what they were. Only the engine's own files under `engine/<version>/` change, because they now carry the English words inside them.
 - `default: "de"` and nothing else available: a German site. No switcher. `<html lang="de">`.
-- More than one language available: the navigation bar shows a small `EN | DE` switcher. The choice is kept in the visitor's browser (`localStorage`, key `fse-language`), overrides the default, and sets `<html lang>` to match. Nothing is sent anywhere and nothing goes in a cookie or a URL. A saved choice for a language the site does not offer is ignored.
+- More than one language available: the visitor chooses on the [Settings](settings.md) page, behind the gear in the bar (until engine 2.0.0 the bar had a small `EN | DE` switcher). The choice is kept in the visitor's browser for this site only (`localStorage`, key `fse-language:<path of the site>`, so two sites at one address keep their own; a choice saved under the older key `fse-language` is still honoured until the visitor chooses again), overrides the default, and sets `<html lang>` to match. Nothing is sent anywhere and nothing goes in a cookie or a URL. A saved choice for a language the site does not offer is ignored.
 
 ## What is translated
 
@@ -67,4 +67,4 @@ Copy `engine/i18n/en.json` to `engine/i18n/<code>.json` and translate every valu
 ## Checks
 
 - `python3 tests/test_i18n.py`: both dictionaries have the same keys, no empty German string, the same `{values}`, no long dashes, every key the code asks for exists, the templates and `en.json` agree, a site without `language` builds the same with or without the block, and the settings are checked.
-- `node tests/check-i18n.js`: the switcher, the saved choice, `<html lang>`, German dates, `story_de` and its fallback, the map, Stuart's page, "Who are you?" and the Discovery Timeline in German. `SHOTS=dir` saves screenshots.
+- `node tests/check-i18n.js`: the choice on the Settings page, the saved choice, `<html lang>`, German dates, `story_de` and its fallback, the map, Stuart's page, "Who are you?" and the Discovery Timeline in German. `SHOTS=dir` saves screenshots.

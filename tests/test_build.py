@@ -79,7 +79,7 @@ class TestBuiltSample(unittest.TestCase):
             self.assertTrue(os.path.exists(os.path.join(self.out, BASE, f)), f)
         info = jload(os.path.join(self.out, 'engine-build.json'))
         self.assertEqual(info['engine'], VERSION)
-        self.assertEqual(sorted(info['enginePages']), ['ask.html', 'family-tree.html', 'map.html'])
+        self.assertEqual(sorted(info['enginePages']), ['ask.html', 'family-tree.html', 'map.html', 'settings.html'])
         self.assertEqual(sorted(info['sitePages']), ['index.html', 'moreau.html'])
         js = read(os.path.join(self.out, 'site-config.js'))
         settings = json.loads(js[js.index('=') + 1:].strip().rstrip(';'))
@@ -98,8 +98,9 @@ class TestBuiltSample(unittest.TestCase):
             navs = NAV_RE.findall(html)
             self.assertEqual(len(navs), 1, '%s has %d navigation bars' % (name, len(navs)))
             lit = re.findall(r'<a href="([^"]+)" class="active" aria-current="page">', navs[0])
+            lit += re.findall(r'<a class="nav-settings active" href="([^"]+)" aria-current="page">', navs[0])     # the gear lights on Settings
             self.assertEqual(lit, [name], '%s lights %s' % (name, lit))
-            bars[name] = navs[0].replace(' class="active" aria-current="page"', '')
+            bars[name] = navs[0].replace(' class="active" aria-current="page"', '').replace('nav-settings active" href="settings.html" aria-current="page"', 'nav-settings" href="settings.html"')
         self.assertEqual(len(set(bars.values())), 1, 'the bar differs between pages')
         self.assertIn('aria-controls="navLinks"', next(iter(bars.values())))
 

@@ -53,9 +53,13 @@ FitzMaurice tries releases first (canary). The other three stay on stable. All f
 
 The family's own front page (`index.html`). The engine gives it one navigation bar, and the Ask Stuart button when that page is turned on.
 
-### Stories
+### Family Stories and Branches
 
-Coming soon. The engine does not yet have a Stories page, a blank canvas set aside for a family's own stories. A site can already write story pages as ordinary HTML. Stuart reads the ones named in `stuart.pages`.
+Every story on the site in one place (`stories.html`): a few stories told large, picture beside words, and from four on a grid, grouped by century once there are many. Oldest events first. The same list is the Family Stories dropdown in the bar. A story is a Markdown file in `content/stories/`, or one of the site's own pages marked `"section": "stories"` in `nav`; its card takes the picture, opening lines and reading time from the story itself, and the dates and places the site gives. The family's lines go in a second dropdown, Branches (`"section": "branches"`). See [Family Stories](docs/stories.md).
+
+### Settings
+
+Behind a gear at the far right of the bar, on every site (`settings.html`): text size, reduced motion, the language (on a site with more than one) and "Who are you?" (on a site with visitor identity), each saved as it is changed and kept in the visitor's browser for this site. See [Settings](docs/settings.md).
 
 ### Family Tree
 
@@ -94,7 +98,7 @@ What a site can set today is [`site.config.json`](docs/site-config.md), checked 
 | `pages.home`, `pages.tree`, `pages.map`, `pages.ask` | The file name of that page, or `null` to leave it out. A page left out loses every link to it. |
 | `timeline.enabled` | The Discovery Timeline. Off unless set to true. `timeline.file` names the page (default `discoveries.html`). |
 | `access.enabled` | A family password in front of the whole site. Off unless set to true. Needs a private repository and Cloudflare Pages. See [Private access](docs/access.md). |
-| `language` | English and German. The site picks a default language and which ones visitors can switch between (a small EN and DE switcher in the header). Research text takes `story_de` style translations. Without it the site is English only and builds as before. See [Languages](docs/languages.md). |
+| `language` | English and German. The site picks a default language and which ones visitors can choose between (on the Settings page, behind the gear in the bar). Research text takes `story_de` style translations. Without it the site is English only and builds as before. See [Languages](docs/languages.md). |
 | `style.heritage` | A heritage style for the whole site (fonts, colours, ornaments, the map's colours): english, german, italian, irish, scottish, french, spanish, polish, scandinavian, jewish, or the Classic Archive (the default, today's look). The settings page suggests one from the family's own places and lets you try it before saving. See [Heritage styles](docs/themes.md). |
 | `visitor.enabled` | "Who are you?": the visitor says who they are and the tree opens from their place. Off unless set to true. See [Visitor identity](docs/visitor.md). |
 | `nav` | The shared navigation bar, in order. |

@@ -26,7 +26,7 @@
     var PAGES = SITE.pages || { home: 'index.html', tree: 'family-tree.html', map: 'map.html', ask: 'ask.html' };
     var FAMILY = (SITE.site && I.pick(SITE.site, 'familyName')) || I.t('stuart.family');
     var ENGINE = ['archive-kin.js', 'archive-dates.js', 'archive-search.js', 'archive-core.js'].map(function (f) { return BASE + f; });
-    var REDUCE = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    var REDUCE = (window.FamilyPrefs ? window.FamilyPrefs.reduceMotion() : !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches));
     var HERE = decodeURIComponent(location.pathname.split('/').pop() || PAGES.home || 'index.html');
     var uid = 0;
 

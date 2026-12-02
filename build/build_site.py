@@ -28,7 +28,7 @@ import argparse, datetime, fnmatch, hashlib, json, os, shutil, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE_ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import access, admin_page, archive, heritage, i18n, media, pages, records_page, sitecfg, stories, timeline, validate  # noqa: E402
+import access, admin_page, archive, heritage, i18n, media, pages, records_page, settings_page, sitecfg, stories, timeline, validate  # noqa: E402
 
 ALWAYS_SKIP = {'.git', '.github', 'node_modules', '.DS_Store', '_site', 'site.config.json', '__pycache__'}
 
@@ -153,6 +153,7 @@ def main(argv=None):
     # (the files of the Stories and Records pages and of the settings page go only to a site that has that page)
     if not (cfg['pages'].get('stories') or cfg['pages'].get('records')): not_sent.append('content-pages.css')
     if not cfg.get('_admin'): not_sent += ['admin.js', 'admin.css']
+    if not cfg['_pages'].get('settings'): not_sent += ['settings.js', 'settings.css', 'prefs.js']
     # (the occupation files go only to a site that has an occupation to show, and has not turned them off)
     if not cfg.get('_occupations'): not_sent += ['occupations.js', 'occupations.css']
     not_sent.append('media-selectors.json')      # read by the build; the browser gets the list in site-config.js
@@ -212,7 +213,7 @@ def main(argv=None):
 
     # 7. the engine's pages
     made = []
-    for kind in ('tree', 'map', 'ask', 'timeline', 'stories', 'records'):
+    for kind in ('tree', 'map', 'ask', 'timeline', 'stories', 'records', 'settings'):
         page = cfg['pages'].get(kind)
         if not page: continue
         with open(os.path.join(ENGINE_ROOT, 'templates', kind + '.html'), encoding='utf-8') as f:
@@ -220,7 +221,8 @@ def main(argv=None):
         if kind == 'stories':          # the list and one page for each story
             made += stories.build(site, out, cfg, ctx, tpl, pages.render_engine_page)
             continue
-        extra = {'timelineBody': tl_body} if kind == 'timeline' else {'pageBody': records_page.body(site, cfg)} if kind == 'records' else None
+        extra = ({'timelineBody': tl_body} if kind == 'timeline' else {'pageBody': records_page.body(site, cfg)} if kind == 'records'
+                 else {'pageBody': settings_page.body(cfg)} if kind == 'settings' else None)
         with open(os.path.join(out, page['file']), 'w', encoding='utf-8') as f:
             f.write(pages.render_engine_page(kind, tpl, cfg, ctx, extra))
         made.append(page['file'])

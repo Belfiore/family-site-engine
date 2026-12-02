@@ -172,7 +172,7 @@ const KEY = root => 'fs.visitor.v1:' + root;
         check(v.viewpoint === 'kate-hartley' && await page.locator('.card.is-viewpoint[data-id="kate-hartley"] .c-you').innerText() === 'YOU', 'the visitor is the viewpoint, marked "YOU"', JSON.stringify(v));
         check(await page.locator('#viewpoint').inputValue() === 'kate-hartley', 'the viewpoint list shows the visitor');
         check(await page.locator('.card').count() === await page.evaluate(() => __tree.D.people.length), 'the whole tree is still there (nothing is hidden)');
-        check(await page.locator('.fv-chip-text').innerText() === 'Kate', 'a small control in the navigation bar says who the visitor is', await page.locator('.fv-chip-text').innerText());
+        check(await page.locator('.fv-chip, .lang-switch').count() === 0 && await page.locator('.main-nav .nav-settings[href="settings.html"]').count() === 1, 'the bar has no control of its own for it, only the gear to Settings');
         await page.waitForTimeout(5500);
         if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'visitor-3-personalised-tree-desktop.png') });
 
@@ -189,7 +189,7 @@ const KEY = root => 'fs.visitor.v1:' + root;
         const again = await H.cardAt(page, 'kate-hartley');
         check(again && Math.abs(again.x - 0.5) < 0.12 && Math.abs(again.y - 0.5) < 0.2, 'back again: the tree opens on the visitor straight away', JSON.stringify(again));
         const p2 = await c.newPage(); await p2.goto(srv.visitor.url + '/index.html');
-        check(await p2.locator('.fv-root').count() === 0 && await p2.locator('.fv-chip-text').innerText() === 'Kate', 'another page on the same device knows too');
+        check(await p2.locator('.fv-root').count() === 0 && await p2.evaluate(() => FamilyVisitor.id()) === 'kate-hartley', 'another page on the same device knows too');
         check(await p2.evaluate(() => FamilyVisitor.id()) === 'kate-hartley' && await p2.evaluate(() => FamilyVisitor.status()) === 'identified', 'other scripts can read it (FamilyVisitor.id and status)');
         check((await p2.evaluate(() => FamilyVisitor.ready)).displayName === 'Kate Hartley', 'and ask for the person\'s record (FamilyVisitor.ready)');
         await p2.close();
@@ -207,32 +207,34 @@ const KEY = root => 'fs.visitor.v1:' + root;
         await ps.waitForFunction(() => /Asking as Kate Hartley/.test(document.body.innerText), null, { timeout: 8000 }).then(() => check(true, 'Stuart answers as the same person'), () => check(false, 'Stuart answers as the same person'));
         await ps.close();
 
-        // change
-        await page.locator('.fv-chip').click();
-        check(await page.locator('.fv-menu').isVisible() && /Viewing the family as Kate Hartley/.test(await page.locator('.fv-menu-line').innerText()), 'the control opens a small menu that says who is being shown');
-        check(/not a login/i.test(await page.locator('.fv-menu-fine').innerText()), 'and says plainly that it is not a login');
-        if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'visitor-5-menu-desktop.png') });
-        await page.getByRole('button', { name: /Choose someone else/ }).click();
-        await page.waitForSelector('.fv-root');
-        check(await page.getByRole('button', { name: 'Cancel' }).isVisible(), 'changing can be cancelled');
-        await page.keyboard.press('Escape');
-        await page.waitForSelector('.fv-root', { state: 'detached' });
-        check(JSON.parse(await stored(page, KEY('/'))).id === 'kate-hartley', 'cancelling keeps the old choice');
-        await page.locator('.fv-chip').click(); await page.getByRole('button', { name: /Choose someone else/ }).click();
-        await page.waitForSelector('.fv-root');
-        await choose(page, 'dan', 'Daniel Hartley', "Peter and Janet");
-        await page.waitForTimeout(900);
+        // change, on the Settings page
+        const st = await c.newPage(); await st.goto(srv.visitor.url + '/settings.html', { waitUntil: 'load' });
+        await st.waitForSelector('.stg-who-name');
+        check(await st.locator('.stg-who-name').innerText() === 'Kate Hartley' && /Viewing the family as/.test(await st.locator('.stg-who').innerText()), 'Settings says who is being shown');
+        check(/not a login/i.test(await st.locator('#who .stg-desc').innerText()), 'and says plainly that it is not a login');
+        if (SHOTS) await st.screenshot({ path: path.join(SHOTS, 'visitor-5-settings-desktop.png') });
+        await st.getByRole('button', { name: /Choose someone else/ }).click();
+        await st.waitForSelector('.fv-root');
+        check(await st.getByRole('button', { name: 'Cancel' }).isVisible(), 'changing can be cancelled');
+        await st.keyboard.press('Escape');
+        await st.waitForSelector('.fv-root', { state: 'detached' });
+        check(JSON.parse(await stored(st, KEY('/'))).id === 'kate-hartley', 'cancelling keeps the old choice');
+        await st.getByRole('button', { name: /Choose someone else/ }).click();
+        await st.waitForSelector('.fv-root');
+        await choose(st, 'dan', 'Daniel Hartley', "Peter and Janet");
+        await st.waitForSelector('.fv-root', { state: 'detached', timeout: 8000 });
+        await st.waitForFunction(() => /Daniel Hartley/.test((document.querySelector('.stg-who-name') || {}).textContent || ''));
+        check(true, 'and Settings follows');
+        await page.reload({ waitUntil: 'load' }); await treeReady(page); await page.waitForTimeout(900);
         const d = await H.cardAt(page, 'daniel-hartley');
         check(JSON.parse(await stored(page, KEY('/'))).id === 'daniel-hartley' && d && Math.abs(d.x - 0.5) < 0.12 && Math.abs(d.y - 0.5) < 0.2, 'choosing someone else moves the tree to them', JSON.stringify(d));
-        check(await page.locator('.fv-chip-text').innerText() === 'Daniel', 'and the control follows');
 
         // forget
-        await page.locator('.fv-chip').click();
-        await page.getByRole('button', { name: 'Forget me on this device' }).click();
-        check((await stored(page, KEY('/'))) === null && await page.locator('.fv-chip-text').innerText() === 'Who are you?', 'forgetting clears the device');
-        await page.waitForTimeout(700);
-        const f = await H.treeView(page);
-        check(f.tx === defaultView.tx && f.ty === defaultView.ty && f.s === defaultView.s, 'and the tree goes back to its usual opening view', JSON.stringify([f, defaultView]));
+        await st.getByRole('button', { name: 'Forget me on this device' }).click();
+        check((await stored(st, KEY('/'))) === null, 'forgetting clears the device');
+        await st.waitForFunction(() => /You have not said who you are/.test(document.querySelector('.stg-who').textContent));
+        check(await st.getByRole('button', { name: 'Choose who you are' }).isVisible(), 'and Settings offers to choose again');
+        await st.close();
         await page.reload({ waitUntil: 'load' });
         check(await page.locator('.fv-root').count() === 1, 'the question is asked again next time');
         await c.close();
@@ -252,11 +254,11 @@ const KEY = root => 'fs.visitor.v1:' + root;
         const v = await H.treeView(page);
         check(v.tx === defaultView.tx && v.ty === defaultView.ty && v.s === defaultView.s && v.viewpoint === 'daniel-hartley', 'the tree opens as it always did', JSON.stringify([v, defaultView]));
         check(await page.locator('.card.is-viewpoint .c-you').innerText() === 'VIEWPOINT', 'the badge keeps its usual word');
-        check(await page.locator('.fv-chip-text').innerText() === 'Who are you?', 'a quiet "Who are you?" stays in the navigation bar');
         await page.reload({ waitUntil: 'load' });
         check(await page.locator('.fv-root').count() === 0, 'not asked again');
-        await page.locator('.fv-chip').click();
-        check(await page.getByRole('button', { name: 'Choose who you are' }).isVisible(), 'they can still choose later');
+        await page.goto(srv.visitor.url + '/settings.html', { waitUntil: 'load' });
+        await page.waitForSelector('.stg-who-actions');
+        check(/chose not to say/.test(await page.locator('.stg-who').innerText()) && await page.getByRole('button', { name: 'Choose who you are' }).isVisible(), 'they can still choose later, on the Settings page');
         await c.close();
 
         // a remembered person who is no longer in the data is treated as not chosen
@@ -321,12 +323,11 @@ const KEY = root => 'fs.visitor.v1:' + root;
         check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the personalised tree does not scroll sideways');
         await page.waitForTimeout(5500);
         if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'visitor-3-personalised-tree-mobile.png') });
-        const chip = await page.locator('.fv-chip').boundingBox();
-        check(chip && chip.x >= 0 && chip.x + chip.width <= 390, 'the control fits in the phone\'s navigation bar', JSON.stringify(chip));
-        await page.locator('.fv-chip').tap();
-        const menu = await page.locator('.fv-menu').boundingBox();
-        check(menu && menu.x >= 0 && menu.x + menu.width <= 390, 'and its menu fits on the screen', JSON.stringify(menu));
-        if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'visitor-5-menu-mobile.png') });
+        await page.goto(page.url().replace(/\/[^/]*$/, '/settings.html'), { waitUntil: 'load' });
+        await page.waitForSelector('.stg-who-name');
+        const box = await page.locator('.stg-who').boundingBox();
+        check(box && box.x >= 0 && box.x + box.width <= 390 && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Settings fits on the phone', JSON.stringify(box));
+        if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'visitor-5-settings-mobile.png') });
         await c.close();
     }
 

@@ -152,7 +152,7 @@
         var day = card.closest('.tl-day');
         if (card.hidden) { filters.line = filters.type = ''; resetChips(); apply(); }
         if (card.classList.contains('is-folded')) { expanded[day.getAttribute('data-date')] = true; apply(); }
-        var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var reduce = (window.FamilyPrefs ? window.FamilyPrefs.reduceMotion() : !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches));
         card.setAttribute('tabindex', '-1');
         card.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
         card.focus({ preventScroll: true });
