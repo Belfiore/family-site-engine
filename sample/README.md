@@ -13,4 +13,6 @@ Build it with:
 python3 build/build_site.py --site sample --out _site
 ```
 
-This file is not published (`publish.exclude` in `site.config.json`).
+The same command publishes it. A push to `main` of the engine repository builds the sample and GitHub Pages serves that build at <https://belfiore.github.io/family-site-engine/>. The workflow is `.github/workflows/demo-site.yml`. It can also be run by hand from the Actions tab.
+
+This file is not published (`publish.exclude` in `site.config.json`). The build tests check that the exclude is honoured, so the setting stays. The demo is the built site, not this file.

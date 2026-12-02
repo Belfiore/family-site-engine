@@ -30,7 +30,6 @@ a:focus-visible { outline: 2px solid var(--gold-dark, #6b5022); outline-offset: 
 }
 .hero h1 { font-size: clamp(2rem, 5vw, 3rem); margin: 0.2em 0; }
 .hero-lede { font-size: 1.3rem; margin: 0 0 1.2rem; }
-.hero-note { font-style: italic; color: #6a5a48; margin: 0; }
 .hero-actions { display: flex; gap: 1.5rem; flex-wrap: wrap; }
 
 .page {
