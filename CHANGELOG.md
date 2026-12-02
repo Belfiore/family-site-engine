@@ -2,6 +2,10 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 1.10.1
+
+- Changes pushed directly to main. See the commit history.
+
 ## 1.10.0
 
 - Point the channels back at v1.9.0 after the Vigliotti canvas test fix (#32) by @Belfiore
