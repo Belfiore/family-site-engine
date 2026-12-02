@@ -169,7 +169,22 @@
     function visiblePlaceEvents(pid, opts) {
         return (DATA.placeEvents[pid] || []).filter(function (e) { return eventPasses(e, opts); });
     }
-    FM.filters = { eventPasses: eventPasses, scopeIds: scopeIds, state: S };
+    // "Follow a person": with a person followed, only the events of the people in the chosen scope are shown on the map
+    // (the pins, the counts on the chips, the list and the tray). Other people's pins are not drawn, not even faded.
+    function inScope(e, scope) {
+        if (scope === undefined) scope = scopeIds();
+        return !scope || e.personIds.some(function (id) { return scope[id]; });
+    }
+    // the events a place shows on the map: every other filter, then the followed people
+    function shownPlaceEvents(pid, opts) {
+        var scope = scopeIds();
+        return visiblePlaceEvents(pid, opts).filter(function (e) { return inScope(e, scope); });
+    }
+    function shownUnplaced() {
+        var scope = scopeIds();
+        return DATA.unplaced.filter(function (u) { return eventPasses(u) && inScope(u, scope); });
+    }
+    FM.filters = { eventPasses: eventPasses, scopeIds: scopeIds, inScope: inScope, state: S };
 
     // ================================================================== map styles
     // A heritage style (docs/themes.md) recolours the Atlas look's land, water and roads. With none, the style is left exactly as it is.
@@ -371,15 +386,14 @@
         return { place: pl, events: evs, head: head, conf: confName, orkney: !!pl.noProvenLink || evs.every(function (e) { return e.orkney; }), associate: !!evs.length && evs.every(function (e) { return e.associate; }), types: Object.keys(types) };
     }
     function currentItems() {
-        var scope = scopeIds(), items = [];
+        var items = [];
         Object.keys(DATA.places).forEach(function (pid) {
             var pl = DATA.places[pid];
             if (pl.lat == null) return;
-            var evs = visiblePlaceEvents(pid);
+            var evs = shownPlaceEvents(pid);
             if (FM.timelineFilter && S.mode === 'timeline') evs = FM.timelineFilter(evs, pid);
             if (!evs.length) return;
             var sm = placeSummary(pid, evs);
-            sm.faded = !!scope && !evs.some(function (e) { return e.personIds.some(function (id) { return scope[id]; }); });
             if (FM.timelineState && S.mode === 'timeline') { var ts = FM.timelineState(pid, evs); sm.tl = ts; }
             items.push(sm);
         });
@@ -409,6 +423,8 @@
         setData('fm-halos', { type: 'FeatureCollection', features: halos });
     }
     FM.refresh = function () { refreshOverlays(); renderKey(); renderChips(); };
+    // the ids of the places the map is drawing now (used by the browser checks)
+    FM.shownPlaceIds = function () { return lastItems.map(function (it) { return it.place.id; }); };
     // "Relationships to" changed: the words on pins, the open panel, the list and the cards. Nothing moves and focus stays where it is.
     window.addEventListener('fm:viewpoint', function () {
         if (!DATA) return;
@@ -684,6 +700,7 @@
         S.place = null;
         if (!opts.keepPerson) { S.person = null; clearPersonPath(); }
         refreshOverlays();
+        renderChips();
         if (!opts.silent) writeURL(true);
         if (panelOpener && document.contains(panelOpener)) panelOpener.focus();
         panelOpener = null;
@@ -844,10 +861,17 @@
         openPanel(html, p.displayName, [{ label: I.t('map.crumbMap'), act: 'map' }, { label: p.displayName, act: 'person', id: id }]);
         drawPersonPath(id, placed);
         refreshOverlays();
+        renderChips();
         writeURL(opts.push !== false);
         announce(I.t('map.showingPerson', { name: p.displayName, events: I.n('map.eventsOnMap', placed.length) }));
     }
     FM.openPerson = openPerson;
+    // after the scope widens or narrows, bring the pins that are now shown into view
+    function frameShown() {
+        var b = null;
+        lastItems.forEach(function (it) { var ll = placeLL(it.place); if (!b) b = new maplibregl.LngLatBounds(ll, ll); else b.extend(ll); });
+        if (b) fitTo(b, cameraPadding(70), { maxZoom: 12, duration: reduced() ? 0 : 900 });
+    }
     function clearPersonPath() {
         personStops.forEach(function (m) { m.remove(); }); personStops = [];
         setData('fm-path', { type: 'FeatureCollection', features: [] });
@@ -1018,14 +1042,14 @@
         announce(fam ? I.t('map.showingFam', { label: FAMILIES[fam].label }) : I.t('map.showingAll'));
     }
     function renderChips() {
-        var beyond = Object.keys(DATA.places).filter(function (pid) { var pl = DATA.places[pid]; return outsideHome(pl) && pl.lat != null && visiblePlaceEvents(pid).length; });
+        var beyond = Object.keys(DATA.places).filter(function (pid) { var pl = DATA.places[pid]; return outsideHome(pl) && pl.lat != null && shownPlaceEvents(pid).length; });
         var b = $('beyondBtn');
         b.hidden = !beyond.length || S.beyond;
         b.textContent = I.t('map.beyond', { home: HOME.name, places: I.n('map.nPlaces', beyond.length) });
         b._places = beyond;
         $('backEngland').hidden = !S.beyond;
         $('backEngland').textContent = MAPC.home && MAPC.home.name ? I.t('map.backTo', { place: MAPC.home.name }) : I.t('map.backHome');
-        var nUn = DATA.unplaced.filter(function (u) { return eventPasses(u); }).length;
+        var nUn = shownUnplaced().length;
         $('trayBtn').textContent = I.t('map.trayChip', { n: nUn });
         $('trayBtn').hidden = !nUn;
     }
@@ -1238,7 +1262,7 @@
     function openList() { buildList(); showSheet('listView', $('listOpen')); }
     function openListQuiet() { var b = $('listBody'), top = b.scrollTop; buildList(); b.scrollTop = top; }
     function buildList() {
-        var placesSorted = Object.keys(DATA.places).map(function (pid) { return { pl: DATA.places[pid], evs: visiblePlaceEvents(pid) }; })
+        var placesSorted = Object.keys(DATA.places).map(function (pid) { return { pl: DATA.places[pid], evs: shownPlaceEvents(pid) }; })
             .filter(function (x) { return x.evs.length; })
             .sort(function (a, b) { return (a.evs[0].dateStart || '9') < (b.evs[0].dateStart || '9') ? -1 : 1; });
         $('listBody').innerHTML = '<ol class="lv">' + placesSorted.map(function (x) {
@@ -1248,7 +1272,7 @@
         }).join('') + '</ol>';
     }
     function openTray() {
-        var items = DATA.unplaced.filter(function (u) { return eventPasses(u); }).sort(FM.data.byDate);
+        var items = shownUnplaced().sort(FM.data.byDate);
         $('trayList').innerHTML = items.map(function (u) {
             var p = DATA.people[u.personIds[0]];
             return '<li><span class="ev-gl">' + glyph(u.type) + '</span><div><p class="ev-date">' + esc(dateLabel(u)) + '</p><p class="ev-text">' + esc(p.displayName) + ': ' + esc(u.summary) + '</p><p class="ev-note">' + esc(I.t('map.whatWouldPlace', { what: u.what })) + '</p></div></li>';
@@ -1425,7 +1449,8 @@
         $('personClear').addEventListener('click', clearAll);
         $('scopes').addEventListener('click', function (e) {
             var b = e.target.closest('[data-scope]'); if (!b) return;
-            S.scope = b.dataset.scope; renderPersonBox(); refreshOverlays();
+            S.scope = b.dataset.scope; renderPersonBox(); refreshOverlays(); renderChips();
+            if (S.mode === 'explore') frameShown();
             if (FM.onFiltersChanged) FM.onFiltersChanged();
             writeURL();
             var ids = scopeIds(); announce(I.t('map.showingPeople', { people: I.n('map.nPeople', Object.keys(ids || {}).length) }));

@@ -108,6 +108,8 @@ python3 tools/build-styles.py /path/to/positron.json                   # writes 
 
 ## Relationships to
 
+**Follow a person.** Pick a person in the left panel and the map shows only the places of the people in the scope you choose: "Just them", "With spouse", "Parents and children", "All ancestors" or "All descendants". Other people's pins are not drawn. The "Beyond" and "Not yet on the map" chips, the cluster counts and "View as list" count the same set, and every other filter (the family, the key rows, the years, Explore or Timeline) still applies on top. The x clears the person and brings every pin back.
+
 The key has a "Relationships to" list at the top, the same choice the family tree page has ("Relationships to" in its header). Choose a person and every name on the map is followed by what that person is to the one chosen ("your great-grandaunt"): the name chips in a place's panel, the cards in Timeline mode, the hover card on a pin, the pin's label for screen readers, and "View as list". Choose "No one" and the page is as it was.
 
 - **One calculation.** `engine/kinship.js` works out the words. The tree page and the map call it with the same people (including the tree's rule for hidden regions), so the same pair gets the same words on both pages, in English and in German. Nothing else in the engine works out a relationship. Do not write a second one.
