@@ -1,0 +1,20 @@
+--- a/styles.css
++++ b/styles.css
+@@ -70,6 +70,17 @@
+     .with-record.stack { grid-template-columns: 1fr; }
+ }
+ .with-record h2 { margin-top: 0; }
++/* The records beside a story: a compact set, so the column is about as tall as the words next to it. The first record
++   keeps the full width; the rest sit two to a row with their captions shortened to three lines. Each still opens whole,
++   with its full caption, in the engine's archival viewer. */
++@media (min-width: 800px) {
++    .with-record > div + div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; align-content: start; }
++    .with-record.stack > div + div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
++    .with-record > div + div > .record { margin: 0; }
++    .with-record > div + div > .record:first-child { grid-column: 1 / -1; }
++    .with-record > div + div > .record:not(:first-child) img { aspect-ratio: 4 / 3; object-fit: cover; object-position: top center; }
++    .with-record > div + div > .record:not(:first-child) figcaption { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 0.88rem; }
++}
+ 
+ .record { margin: 0 0 1rem; background: #fffdf8; border: 1px solid var(--pc-rule, #d9cbb6); }
+ .record a { display: block; }

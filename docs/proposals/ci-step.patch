@@ -1,0 +1,17 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index c45fc7f..a15c0fa 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -90,3 +90,12 @@ jobs:
+ 
+       - name: The Ask Stuart button in a browser
+         run: node tests/check-stuart-button.js
++
++      - name: Archival media, the data
++        run: python3 tests/test_media.py
++
++      - name: The archival viewer in a browser
++        run: node tests/check-media.js
++
++      - name: Every archival picture is wired
++        run: node tests/check-archival-wiring.js

@@ -1117,6 +1117,17 @@
    },
    "additionalProperties": false,
    "description": "Optional (engine 1.8.0). Occupations on the tree and the map."
+  },
+  "media": {
+   "type": "object",
+   "description": "Archival media: the one viewer for every archival picture on the site's pages, the map, the timeline and stories. See docs/archival-media.md.",
+   "properties": {
+    "viewer": {
+     "type": "boolean",
+     "description": "true wires every archival picture on every page to the viewer, with its asset's details and verified highlights. Missing or false: the site builds as before (the family tree uses the viewer either way)."
+    }
+   },
+   "additionalProperties": false
   }
  }
 }

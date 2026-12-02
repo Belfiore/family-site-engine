@@ -1,0 +1,329 @@
+"""Archival media: one table of the site's archival pictures, and the rules for highlights.
+
+Every archival picture (a census page, a certificate, a passenger list, a clipping, a letter, a map, a portrait) is one
+asset, keyed by its file path. The table is built here, at build time, from what the site's data already holds:
+
+    people.json   person.media[]                       (the same file on several people is one asset)
+                  person.voyages[].recordCrops         (images/records/<name>)
+                  person.occupations[].evidence[].image (its file only; its highlight stays with the occupation)
+    sources.json  a source's file
+    assets.json   optional: one entry per asset, every field but id and file optional, highlights
+
+A field in assets.json wins over what is derived. A picture with no entry in assets.json still has an asset, made from
+what exists, so nothing has to be migrated. Nothing is made up: a field with no value is left out.
+
+Highlights: a region on the clean file (asset.file), in fractions of its width and height. Only highlights marked
+"verified" are drawn for visitors; unchecked and disputed ones are listed in the build's review report, never drawn.
+A highlight that supports a living person, or a person the tree does not show, is held back too. The original scan is
+never changed: highlights are data, drawn over the picture.
+
+The same rules, for the browser, are in engine/media-viewer.js (it only draws what the build passes on). The list of
+page patterns that make a picture archival is engine/media-selectors.json, read here and by the browser script.
+See docs/archival-media.md. No dependencies.
+"""
+import json, os, re
+from urllib.parse import unquote
+
+ID = re.compile(r'^[a-z0-9][a-z0-9-]*$')
+DATE = re.compile(r'^\d{4}(-\d{2}(-\d{2})?)?$')
+TYPES = ('photo', 'document', 'clipping', 'map', 'other')
+VERIFICATION = ('unchecked', 'verified', 'disputed')
+BAKED_NAME = re.compile(r'highlight', re.I)
+HERE = os.path.dirname(os.path.abspath(__file__))
+SELECTORS_FILE = os.path.join(os.path.dirname(HERE), 'engine', 'media-selectors.json')
+# the fields an assets.json entry, a media entry and the browser share; _de and the like ride along with each
+TEXT = ('title', 'description', 'dateDisplay', 'place', 'transcription', 'translation', 'establishes', 'significance', 'alt', 'caption')
+
+
+def norm(path):
+    """The key of an asset: the path as the site writes it, without ./, a query or a fragment, and decoded."""
+    p = unquote(str(path or '').split('#')[0].split('?')[0]).strip().replace('\\', '/')
+    while p.startswith('./'): p = p[2:]
+    return p
+
+
+def selectors():
+    """The page patterns that make a picture archival (engine/media-selectors.json): the one list."""
+    with open(SELECTORS_FILE, encoding='utf-8') as f:
+        return {k: v for k, v in json.load(f).items() if not k.startswith('$')}
+
+
+def settings(cfg):
+    """True when the site has turned the viewer on (media.viewer). Off unless set."""
+    return bool(((cfg or {}).get('media') or {}).get('viewer') is True)
+
+
+def _load(site, cfg, name):
+    p = os.path.join(site, (cfg.get('data') or {}).get('dir') or 'data', name)
+    if not os.path.exists(p): return None
+    with open(p, encoding='utf-8') as f:
+        return json.load(f)
+
+
+def _shown(person, cfg):
+    """Whether the tree shows this person (the same rule the tree, stories and the visitor picker use)."""
+    tree = cfg.get('tree') or {}
+    hidden, keep = set(tree.get('hiddenRegions') or []), tree.get('suspectedRelatives') or {}
+    if not person or person.get('placeholder'): return False
+    return person.get('region') not in hidden or person.get('id') in keep
+
+
+def _lang_fields(src, dst, field):
+    """Copy field and its language variants (field_de) from src to dst where dst has none."""
+    for k, v in src.items():
+        if (k == field or k.startswith(field + '_')) and v not in (None, '', []) and k not in dst:
+            dst[k] = v
+
+
+def derive(site, cfg, people=None, sources=None, assets_doc=None):
+    """The asset table: {key: asset}, in the order the assets were first met. Reads the data files when not given."""
+    people = people if people is not None else ((_load(site, cfg, 'people.json') or {}).get('people') or [])
+    sources = sources if sources is not None else ((_load(site, cfg, 'sources.json') or {}).get('sources') or [])
+    if assets_doc is None:
+        try: assets_doc = _load(site, cfg, 'assets.json')
+        except ValueError: assets_doc = None
+    table = {}
+
+    def asset(f):
+        k = norm(f)
+        if not k: return None
+        if k not in table:
+            table[k] = {'file': k, 'personIds': [], 'sourceIds': []}
+        return table[k]
+
+    def add_unique(a, key, v):
+        if v and v not in a[key]: a[key].append(v)
+
+    for p in people:
+        if not isinstance(p, dict) or not p.get('id'): continue
+        for m in p.get('media') or []:
+            if not isinstance(m, dict) or not m.get('file'): continue
+            a = asset(m['file'])
+            add_unique(a, 'personIds', p['id'])
+            add_unique(a, 'sourceIds', m.get('sourceId'))
+            for k in ('thumb', 'original', 'pdf'):
+                if m.get(k) and k not in a: a[k] = norm(m[k])
+            mt = {'portrait': 'photo'}.get(m.get('type'), m.get('type'))      # a portrait is a photograph: no highlights on it
+            if mt in TYPES and 'type' not in a: a['type'] = mt
+            # a media entry's caption is the title a visitor reads, its summary is what it shows
+            for src, dst in (('caption', 'title'), ('summary', 'description'), ('alt', 'alt'), ('transcription', 'transcription'), ('translation', 'translation')):
+                for k, v in m.items():
+                    if (k == src or k.startswith(src + '_')) and isinstance(v, str) and v.strip():
+                        dk = dst + k[len(src):]
+                        if dk not in a: a[dk] = v
+        for v in p.get('voyages') or []:
+            for c in (v or {}).get('recordCrops') or []:
+                name = c if isinstance(c, str) else (c or {}).get('file')
+                if not name: continue
+                a = asset(name if '/' in name else 'images/records/' + name)
+                add_unique(a, 'personIds', p['id'])
+                add_unique(a, 'sourceIds', (v or {}).get('sourceId'))
+                a.setdefault('type', 'document')
+        for o in p.get('occupations') or []:
+            for e in (o or {}).get('evidence') or []:
+                im = (e or {}).get('image') or {}
+                if not im.get('file'): continue
+                a = asset(im['file'])
+                add_unique(a, 'personIds', p['id'])
+                add_unique(a, 'sourceIds', e.get('sourceId'))
+                if im.get('alt') and 'alt' not in a: a['alt'] = im['alt']
+    for s in sources:
+        if not isinstance(s, dict) or not s.get('file') or not s.get('id'): continue
+        if re.match(r'^[a-z]+:', s['file'], re.I): continue
+        a = asset(s['file'])
+        add_unique(a, 'sourceIds', s['id'])
+        if s.get('title') and 'title' not in a: a['title'] = s['title']
+        if s.get('date') and 'date' not in a and DATE.match(str(s['date'])): a['date'] = s['date']
+    # what the site wrote about an asset wins
+    for e in (assets_doc or {}).get('assets') or []:
+        if not isinstance(e, dict) or not e.get('file'): continue
+        a = asset(e['file'])
+        for k, v in e.items():
+            if k in ('personIds', 'sourceIds'):
+                for x in v or []: add_unique(a, k, x)
+            elif k == 'file':
+                continue
+            elif v not in (None, ''):
+                a[k] = v
+    for k, a in table.items():
+        if 'bakedHighlight' not in a and BAKED_NAME.search(os.path.basename(k)):
+            a['bakedHighlight'] = True          # the name says the boxes are in the pixels; assets.json can say false
+        if not a.get('id'):
+            a['id'] = re.sub(r'-+', '-', re.sub(r'[^a-z0-9]+', '-', os.path.splitext(k)[0].lower())).strip('-')[:80] or 'asset'
+    return table
+
+
+def check(site, cfg, by_person=None, source_ids=None, places=None):
+    """(errors, warnings) for data/assets.json. A site without one has nothing to check."""
+    errors, warnings = [], []
+    try:
+        doc = _load(site, cfg, 'assets.json')
+    except ValueError as e:
+        return ['data/assets.json is not valid JSON: %s' % e], []
+    if doc is None: return errors, warnings
+    import validate
+    root = validate.schema('family-data.schema.json')
+    c = validate.Checker(root)
+    c.check(doc, root['$defs']['assetsFile'], 'assets.json')
+    errors += c.errors
+    warnings += c.warnings
+    seen_ids, seen_files = {}, {}
+    for i, a in enumerate(doc.get('assets') or []):
+        if not isinstance(a, dict): continue
+        where = 'assets.json %s' % (a.get('id') or '[%d]' % i)
+        if a.get('id'):
+            if a['id'] in seen_ids: errors.append('%s: the id is used twice' % where)
+            seen_ids[a['id']] = True
+        f = norm(a.get('file'))
+        hs = a.get('highlights') or []
+        if not f:
+            if hs: errors.append('%s: has highlights but no file to measure them on' % where)
+            continue
+        if f in seen_files: errors.append('%s: %s is already the file of %s' % (where, f, seen_files[f]))
+        seen_files[f] = a.get('id')
+        on_disk = re.match(r'^https?://', f) or os.path.exists(os.path.join(site, f))
+        if not on_disk:
+            (errors if hs else warnings).append('%s: %s is not in the site%s' % (where, f, ' (its highlights have nothing to sit on)' if hs else ''))
+        for k in ('thumb', 'original', 'pdf'):
+            if a.get(k) and not re.match(r'^https?://', a[k]) and not os.path.exists(os.path.join(site, norm(a[k]))):
+                warnings.append('%s.%s: %s is not in the site' % (where, k, a[k]))
+        for pid in a.get('personIds') or []:
+            if by_person is not None and pid not in by_person: errors.append('%s.personIds: no one with the id %s' % (where, pid))
+        for sid in a.get('sourceIds') or []:
+            if source_ids is not None and sid not in source_ids: errors.append('%s.sourceIds: %s is not in sources.json' % (where, sid))
+        if a.get('placeId') and places is not None and a['placeId'] not in places:
+            warnings.append('%s.placeId: %s is not in places.json' % (where, a['placeId']))
+        if a.get('bakedHighlight') and hs:
+            warnings.append('%s: the boxes are already in the pixels (bakedHighlight), so its overlay highlights would be drawn twice; they are not drawn' % where)
+        hids = set()
+        for j, h in enumerate(hs):
+            if not isinstance(h, dict): continue
+            hw = '%s.highlights.%s' % (where, h.get('id') or j)
+            if h.get('id') in hids: errors.append('%s: the highlight id is used twice' % hw)
+            hids.add(h.get('id'))
+            msg = region_problem(h.get('region'))
+            if msg: errors.append('%s.region: %s' % (hw, msg))
+            sup = h.get('supports') or {}
+            if sup.get('personId') and by_person is not None and sup['personId'] not in by_person:
+                errors.append('%s.supports.personId: no one with the id %s' % (hw, sup['personId']))
+            if sup.get('sourceId') and source_ids is not None and sup['sourceId'] not in source_ids:
+                errors.append('%s.supports.sourceId: %s is not in sources.json' % (hw, sup['sourceId']))
+            if h.get('verification') == 'verified' and not (str(h.get('verifiedBy') or '').strip() and str(h.get('method') or '').strip()):
+                errors.append('%s: verified needs verifiedBy and method (who checked it, and how)' % hw)
+    return errors, warnings
+
+
+def region_problem(r):
+    """Why a region is not usable, or None."""
+    if not isinstance(r, dict): return 'missing'
+    if r.get('type') == 'rect':
+        vals = [r.get(k) for k in ('x', 'y', 'w', 'h')]
+        if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in vals): return 'a rect needs x, y, w and h'
+        x, y, w, h = vals
+        if min(x, y) < 0 or w <= 0 or h <= 0: return 'x and y must be 0 or more, w and h more than 0'
+        if x + w > 1.0001 or y + h > 1.0001: return 'runs off the picture (x + w and y + h must be 1 or less)'
+        return None
+    if r.get('type') == 'polygon':
+        pts = r.get('points')
+        if not isinstance(pts, list) or len(pts) < 3: return 'a polygon needs at least three points'
+        for pt in pts:
+            if not (isinstance(pt, list) and len(pt) == 2 and all(isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 1 for v in pt)):
+                return 'every point must be [x, y], each between 0 and 1'
+        return None
+    return 'type must be rect or polygon'
+
+
+def index(site, cfg, table=None):
+    """{path: asset id} for every file, thumbnail and original in the table: how a page's picture is matched to its asset."""
+    table = table if table is not None else derive(site, cfg)
+    out = {k: a['id'] for k, a in table.items()}           # a file that is an asset of its own is that asset
+    for k, a in table.items():
+        for p in (a.get('thumb'), a.get('original')):
+            if p and norm(p) not in out: out[norm(p)] = a['id']
+    return out
+
+
+# ------------------------------------------------------------------ what the browser is given
+def _years(p):
+    """{born, died}: the four-digit years only, for a person who is not living."""
+    def year(ev):
+        m = re.search(r'\d{4}', str((ev or {}).get('date') or (ev or {}).get('display') or ''))
+        return m.group(0) if m else ''
+    return {k: v for k, v in (('born', year(p.get('birth'))), ('died', year(p.get('death')))) if v}
+
+
+def public(site, cfg, table=None):
+    """The table as the browser receives it (media-assets.json): only the people the tree shows (a living person by
+    name only), only verified highlights that support no living and no hidden person, and nothing for a baked image.
+    Returns (assets for the browser, report). The report lists what is held back, for the researcher."""
+    pdoc = _load(site, cfg, 'people.json') or {}
+    people = {p['id']: p for p in pdoc.get('people') or [] if isinstance(p, dict) and p.get('id')}
+    sdoc = _load(site, cfg, 'sources.json') or {}
+    sources = {s['id']: s for s in sdoc.get('sources') or [] if isinstance(s, dict) and s.get('id')}
+    table = table if table is not None else derive(site, cfg, list(people.values()), list(sources.values()))
+    tree = (cfg.get('pages') or {}).get('tree')
+    report = {'awaiting': [], 'withheld': [], 'baked': []}
+    out = {}
+    for k, a in table.items():
+        b = {x: v for x, v in a.items() if x not in ('personIds', 'highlights', 'collections') and v not in (None, '', [])}
+        folks = []
+        for pid in a.get('personIds') or []:
+            p = people.get(pid)
+            if not _shown(p, cfg): continue
+            entry = {'id': pid, 'name': p.get('displayName') or pid}
+            if p.get('isLiving'): entry['living'] = True          # a name and nothing else
+            else:
+                entry.update(_years(p))
+            if tree: entry['tree'] = True
+            folks.append(entry)
+        if folks: b['people'] = folks
+        if a.get('collections'): b['collections'] = list(a['collections'])
+        src = [sources[s] for s in a.get('sourceIds') or [] if s in sources]
+        if src:
+            s = src[0]
+            b['source'] = {x: s[x] for x in ('id', 'title', 'repository', 'date', 'url', 'file', 'note', 'type') if s.get(x)}
+        hs = []
+        for h in a.get('highlights') or []:
+            if not isinstance(h, dict): continue
+            state = h.get('verification') or 'unchecked'
+            item = {'asset': a.get('id'), 'file': k, 'highlight': h.get('id'), 'label': h.get('label') or '', 'verification': state}
+            if a.get('bakedHighlight'):
+                report['baked'].append(item); continue
+            if state != 'verified':
+                report['awaiting'].append(item); continue
+            sp = (h.get('supports') or {}).get('personId')
+            if sp and (not _shown(people.get(sp), cfg) or (people.get(sp) or {}).get('isLiving')):
+                report['withheld'].append(dict(item, reason='supports a person the site does not show in full')); continue
+            if region_problem(h.get('region')): continue
+            hs.append({x: h[x] for x in ('id', 'label', 'region', 'transcription', 'supports') if h.get(x) not in (None, '', {})})
+        if hs and a.get('type') != 'photo':
+            b['highlights'] = hs
+        out[k] = b
+    return out, report
+
+
+def report_lines(report):
+    """The build's notes about highlights, for the researcher: none for a site with no highlights."""
+    lines = []
+    if report['awaiting']:
+        lines.append('media: %d highlight%s awaiting review (not drawn until verified):' % (len(report['awaiting']), '' if len(report['awaiting']) == 1 else 's'))
+        for i in report['awaiting']:
+            lines.append('  %s %s: %s (%s)' % (i['asset'], i['highlight'], i['label'] or 'no label', i['verification']))
+    if report['withheld']:
+        lines.append('media: %d verified highlight%s held back, because %s a living person or one the tree does not show:' % (
+            len(report['withheld']), '' if len(report['withheld']) == 1 else 's', 'it supports' if len(report['withheld']) == 1 else 'they support'))
+        for i in report['withheld']:
+            lines.append('  %s %s: %s' % (i['asset'], i['highlight'], i['label'] or 'no label'))
+    if report['baked']:
+        lines.append('media: %d highlight%s on images whose boxes are already in the pixels; not drawn until a clean image is the file' % (
+            len(report['baked']), '' if len(report['baked']) == 1 else 's'))
+    return lines
+
+
+def write(site, out, cfg):
+    """media-assets.json for the browser, only for a site with the viewer on. Returns (file name, report)."""
+    assets, report = public(site, cfg)
+    name = 'media-assets.json'
+    with open(os.path.join(out, name), 'w', encoding='utf-8') as f:
+        json.dump({'version': 1, 'assets': assets}, f, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
+    return name, report

@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+"""Archival media: the asset table, data/assets.json and its checks, the highlight rules, privacy, the review report,
+the suggestion tool, the words, and "off means unchanged" (build/media.py, docs/archival-media.md).
+
+    python3 tests/test_media.py
+
+Made-up data only: the sample family (tests/media_fixtures.py).
+"""
+import filecmp, json, os, shutil, subprocess, sys, tempfile, unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, os.path.join(ROOT, 'build'))
+sys.path.insert(0, HERE)
+import media, sitecfg, validate  # noqa: E402
+import media_fixtures  # noqa: E402
+
+BUILD = os.path.join(ROOT, 'build', 'build_site.py')
+
+
+def build(site, out):
+    p = subprocess.run([sys.executable, BUILD, '--site', site, '--out', out, '--previous', 'none', '--now', '2026-12-02T00:00:00Z'], capture_output=True, text=True)
+    return p.returncode, p.stdout + p.stderr
+
+
+def read(*p):
+    with open(os.path.join(*p), encoding='utf-8') as f: return f.read()
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix='media-test-')
+        self.site = media_fixtures.make(os.path.join(self.tmp, 'site'))
+        self.out = os.path.join(self.tmp, 'out')
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def cfg(self):
+        return sitecfg.load(self.site)
+
+    def assets(self, fn):
+        p = os.path.join(self.site, 'data', 'assets.json')
+        with open(p, encoding='utf-8') as f: doc = json.load(f)
+        fn(doc)
+        with open(p, 'w', encoding='utf-8') as f: json.dump(doc, f)
+
+    def check(self):
+        cfg = self.cfg()
+        return validate.validate_site(self.site, cfg)
+
+
+# ---------------------------------------------------------------------------------------------- the table
+class TestTable(Case):
+    def test_one_asset_per_file_with_everyone_it_is_attached_to(self):
+        t = media.derive(self.site, self.cfg())
+        a = t['images/records/census-1881-leeds-large.png']
+        self.assertEqual(a['id'], 'census-1881-leeds-large')
+        for pid in ('thomas-hartley', 'mary-ann-briggs', 'susan-hartley'):
+            self.assertIn(pid, a['personIds'])
+        self.assertEqual(len(a['personIds']), len(set(a['personIds'])), 'the same file on three people is one asset with each person once')
+        self.assertEqual(sum(1 for k in t if k == 'images/records/census-1881-leeds-large.png'), 1)
+
+    def test_derived_from_what_exists_without_assets_json(self):
+        os.remove(os.path.join(self.site, 'data', 'assets.json'))
+        t = media.derive(self.site, self.cfg())
+        a = t['images/records/census-1881-leeds-large.png']
+        self.assertEqual(a['title'], '1881 census, Leeds, made up', 'the caption of the media entry')
+        self.assertIn('Thomas Hartley, head', a['transcription'])
+        self.assertEqual(a['sourceIds'], ['census-1881-leeds'])
+        self.assertNotIn('highlights', a)
+        self.assertNotIn('establishes', a, 'nothing is made up')
+        s = t['images/records/passenger-list-1899.png']
+        self.assertEqual(s['sourceIds'], ['passenger-list-1899'], 'a source with a file is an asset too')
+
+    def test_assets_json_wins(self):
+        a = media.derive(self.site, self.cfg())['images/records/census-1881-leeds-large.png']
+        self.assertEqual(a['title'], '1881 census, Leeds (made up)')
+        self.assertEqual(a['date'], '1881-04-03')
+        self.assertEqual(a['title_de'], 'Volkszählung 1881, Leeds (erfunden)')
+
+    def test_a_baked_file_is_known_by_its_name(self):
+        self.assets(lambda d: d['assets'].pop(1))
+        a = media.derive(self.site, self.cfg())['images/records/census-1881-leeds-large-highlighted.png'] if 'images/records/census-1881-leeds-large-highlighted.png' in media.derive(self.site, self.cfg()) else None
+        self.assertIsNone(a, 'a file in no data is not an asset')
+        self.assets(lambda d: d['assets'].append({'id': 'x', 'file': 'images/records/census-1881-leeds-large-highlighted.png'}))
+        a = media.derive(self.site, self.cfg())['images/records/census-1881-leeds-large-highlighted.png']
+        self.assertTrue(a['bakedHighlight'])
+
+
+# ---------------------------------------------------------------------------------------------- the checks
+class TestChecks(Case):
+    def test_the_fixture_is_clean_but_for_the_baked_warning(self):
+        r = self.check()
+        self.assertEqual([e for e in r['errors']], [])
+
+    def bad(self, fn, words):
+        self.assets(fn)
+        r = self.check()
+        self.assertTrue(any(words in e for e in r['errors']), (words, r['errors']))
+
+    def hl(self, d): return d['assets'][0]['highlights'][0]
+
+    def test_a_region_that_runs_off_the_picture(self):
+        self.bad(lambda d: self.hl(d)['region'].update(x=0.9, w=0.3), 'runs off the picture')
+
+    def test_a_polygon_point_outside(self):
+        self.bad(lambda d: d['assets'][0]['highlights'][1]['region'].update(points=[[0, 0], [1.2, 0], [1, 1]]), 'between 0 and 1')
+
+    def test_a_missing_file_with_highlights_stops_the_build(self):
+        self.bad(lambda d: d['assets'][0].update(file='images/records/nowhere.png'), 'is not in the site')
+
+    def test_a_missing_file_without_highlights_is_a_warning(self):
+        self.assets(lambda d: d['assets'].append({'id': 'gone', 'file': 'images/gone.png'}))
+        r = self.check()
+        self.assertEqual(r['errors'], [])
+        self.assertTrue(any('images/gone.png is not in the site' in w for w in r['warnings']))
+
+    def test_an_unknown_person(self):
+        self.bad(lambda d: d['assets'][0]['personIds'].append('nobody-at-all'), 'no one with the id nobody-at-all')
+
+    def test_an_unknown_person_in_a_highlight(self):
+        self.bad(lambda d: self.hl(d)['supports'].update(personId='nobody-at-all'), 'supports.personId')
+
+    def test_an_unknown_source(self):
+        self.bad(lambda d: d['assets'][0]['sourceIds'].append('no-such-source'), 'not in sources.json')
+
+    def test_verified_needs_who_and_how(self):
+        self.bad(lambda d: self.hl(d).pop('method'), 'verified needs verifiedBy and method')
+
+    def test_ids_are_unique(self):
+        self.bad(lambda d: d['assets'].append(dict(d['assets'][1], file='images/records/marriage-1874.png')), 'the id is used twice')
+
+    def test_a_highlight_needs_a_region_of_a_known_type(self):
+        self.bad(lambda d: self.hl(d).update(region={'type': 'circle'}), 'rect or polygon')
+
+    def test_baked_with_overlay_highlights_is_a_warning(self):
+        self.assets(lambda d: d['assets'][1].update(highlights=[{'id': 'h', 'region': {'type': 'rect', 'x': 0, 'y': 0, 'w': 0.5, 'h': 0.1}}]))
+        r = self.check()
+        self.assertEqual(r['errors'], [])
+        self.assertTrue(any('bakedHighlight' in w for w in r['warnings']))
+
+    def test_the_schema_is_checked(self):
+        self.bad(lambda d: d['assets'][0].update(type='painting'), 'type')
+
+
+# ---------------------------------------------------------------------------------------------- what the browser gets
+class TestPublic(Case):
+    def test_only_verified_highlights_and_never_on_a_living_person(self):
+        assets, report = media.public(self.site, self.cfg())
+        a = assets['images/records/census-1881-leeds-large.png']
+        self.assertEqual([h['id'] for h in a['highlights']], ['h-thomas', 'h-mary'])
+        self.assertEqual(sorted(i['highlight'] for i in report['awaiting']), ['h-disputed', 'h-unchecked'])
+        self.assertEqual([i['highlight'] for i in report['withheld']], ['h-living'])
+        for h in a['highlights']:
+            self.assertNotIn('verifiedBy', h)
+            self.assertNotIn('verification', h)
+
+    def test_a_living_person_by_name_only(self):
+        assets, _ = media.public(self.site, self.cfg())
+        people = {p['id']: p for p in assets['images/records/census-1881-leeds-large.png']['people']}
+        self.assertEqual(set(people['susan-hartley']), {'id', 'name', 'living', 'tree'})
+        self.assertIn('born', people['thomas-hartley'])
+
+    def test_a_hidden_person_is_not_named(self):
+        def fn(d): d['assets'][0]['personIds'].append('auguste-de-moreau')          # in the hidden "legend" region
+        self.assets(fn)
+        assets, _ = media.public(self.site, self.cfg())
+        self.assertNotIn('auguste-de-moreau', [p['id'] for p in assets['images/records/census-1881-leeds-large.png']['people']])
+
+    def test_no_highlights_on_a_baked_image_or_a_photograph(self):
+        self.assets(lambda d: d['assets'][1].update(highlights=[{'id': 'h', 'region': {'type': 'rect', 'x': 0, 'y': 0, 'w': 0.5, 'h': 0.1}, 'verification': 'verified', 'verifiedBy': 'a', 'method': 'b'}]))
+        assets, report = media.public(self.site, self.cfg())
+        self.assertNotIn('highlights', assets['images/records/census-1881-leeds-large-highlighted.png'])
+        self.assertEqual(len(report['baked']), 1)
+        self.assets(lambda d: d['assets'][0].update(type='photo'))
+        assets, _ = media.public(self.site, self.cfg())
+        self.assertNotIn('highlights', assets['images/records/census-1881-leeds-large.png'])
+
+    def test_the_review_report_is_in_the_build_log(self):
+        code, log = build(self.site, self.out)
+        self.assertEqual(code, 0, log)
+        self.assertIn('media: 2 highlights awaiting review', log)
+        self.assertIn('h-unchecked: A line not yet checked (unchecked)', log)
+        self.assertIn('h-living', log)
+
+
+# ---------------------------------------------------------------------------------------------- the build
+class TestBuild(Case):
+    def test_on_writes_the_table_the_settings_and_marks_the_pictures(self):
+        code, log = build(self.site, self.out)
+        self.assertEqual(code, 0, log)
+        doc = json.loads(read(self.out, 'media-assets.json'))
+        self.assertIn('images/records/census-1881-leeds-large.png', doc['assets'])
+        self.assertNotIn('h-unchecked', read(self.out, 'media-assets.json'))
+        self.assertNotIn('verifiedBy', read(self.out, 'media-assets.json'))
+        cfg = read(self.out, 'site-config.js')
+        self.assertIn('"media"', cfg)
+        self.assertIn('media-assets.json?v=', cfg)
+        page = read(self.out, 'archive.html')
+        self.assertIn('media-viewer.js', page)
+        self.assertIn('media-viewer.css', page)
+        self.assertIn('data-asset="census-1881-leeds-large"', page)
+        self.assertIn('media-viewer.js', read(self.out, 'map.html'))
+        self.assertIn('media-viewer.js', read(self.out, 'story-the-census.html'))
+        self.assertFalse(os.path.exists(os.path.join(self.out, 'engine', read(ROOT, 'VERSION').strip(), 'media-selectors.json')))
+
+    def test_off_means_unchanged(self):
+        """With media.viewer off, a site builds the same as with no media code at all: no table, no tag, no key.
+        Only the tree page loads the viewer (its documents open in it for every site)."""
+        off = media_fixtures.make(os.path.join(self.tmp, 'off'), on=False)
+        code, log = build(off, self.out)
+        self.assertEqual(code, 0, log)
+        self.assertFalse(os.path.exists(os.path.join(self.out, 'media-assets.json')))
+        self.assertNotIn('"media"', read(self.out, 'site-config.js'))
+        for name in ('archive.html', 'index.html', 'map.html', 'story-the-census.html', 'moreau.html'):
+            page = read(self.out, name)
+            self.assertNotIn('media-viewer', page, name)
+            self.assertNotIn('data-asset=', page, name)
+        tree = read(self.out, 'family-tree.html')
+        self.assertIn('media-viewer.js', tree)
+        self.assertNotIn('id="lightbox"', tree, 'the viewer makes its own markup')
+
+    def test_off_with_no_assets_json_is_the_same_as_the_sample_today(self):
+        """The sample site (no media key, no assets.json) builds every page but the tree byte for byte as the
+        sample with the media setting removed, so nothing but the tree changes for a site that has not opted in."""
+        a, b = os.path.join(self.tmp, 'a'), os.path.join(self.tmp, 'b')
+        code, log = build(os.path.join(ROOT, 'sample'), a)
+        self.assertEqual(code, 0, log)
+        s2 = os.path.join(self.tmp, 's2')
+        shutil.copytree(os.path.join(ROOT, 'sample'), s2)
+        p = os.path.join(s2, 'site.config.json')
+        c = json.load(open(p)); c['media'] = {'viewer': False}; json.dump(c, open(p, 'w'), indent=1)
+        code, log = build(s2, b)
+        self.assertEqual(code, 0, log)
+        diff = []
+        def walk(d):
+            cmp = filecmp.dircmp(os.path.join(a, d), os.path.join(b, d))
+            diff.extend(os.path.join(d, x) for x in cmp.diff_files + cmp.left_only + cmp.right_only)
+            for sub in cmp.common_dirs: walk(os.path.join(d, sub))
+        walk('')
+        self.assertEqual([x for x in diff if x not in ('engine-build.json',)], [])
+
+
+# ---------------------------------------------------------------------------------------------- the rest
+class TestRest(Case):
+    def test_the_selectors_are_one_list(self):
+        s = media.selectors()
+        for c in ('a.record-link', 'figure.record', '.document-image', 'figure.figure', '.gallery-link', '.tl-thumb-link', '.cp-text'):
+            self.assertIn(c, s['containers'])
+        self.assertTrue(any('data-archival' in x for x in s['images']))
+        self.assertIn('[data-archival="false"]', s['never'])
+        js = read(ROOT, 'engine', 'media-viewer.js')
+        self.assertNotIn('record-link', js.split('// ------------------------------------------------------------------ the site\'s pages')[1].split('function itemFrom')[0],
+                         'the browser takes the list from the build, it does not keep its own')
+
+    def test_every_viewer_word_in_english_and_german(self):
+        import re
+        en = json.load(open(os.path.join(ROOT, 'engine', 'i18n', 'en.json')))
+        de = json.load(open(os.path.join(ROOT, 'engine', 'i18n', 'de.json')))
+        used = set(re.findall(r"I\.t\('(media\.[a-zA-Z]+)'", read(ROOT, 'engine', 'media-viewer.js')))
+        self.assertTrue(used)
+        for k in used:
+            self.assertIn(k, en, k)
+            self.assertIn(k, de, k)
+        for k in [k for k in en if k.startswith('media.')]:
+            for d in (en, de):
+                self.assertNotIn(chr(0x2014), d[k]); self.assertNotIn(chr(0x2013), d[k])
+
+    def test_the_suggestion_tool_writes_only_its_file(self):
+        before = {f: read(self.site, 'data', f) for f in os.listdir(os.path.join(self.site, 'data'))}
+        out = os.path.join(self.tmp, 'suggest.json')
+        p = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'suggest-highlights.py'), '--site', self.site, '--out', out, '--no-ocr'], capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        after = {f: read(self.site, 'data', f) for f in os.listdir(os.path.join(self.site, 'data'))}
+        self.assertEqual(before, after, 'no data file is touched')
+        doc = json.load(open(out))
+        for s in doc['suggestions']:
+            self.assertNotIn('susan-hartley', s['people'], 'no living person')
+            for h in s['highlights']:
+                self.assertEqual(h['verification'], 'unchecked')
+        self.assertTrue(all(not s['highlights'] for s in doc['suggestions']), 'without OCR no box is guessed')
+
+    def test_the_suggestions_are_never_published(self):
+        with open(os.path.join(self.site, 'highlights.suggestions.json'), 'w') as f: f.write('{}')
+        code, log = build(self.site, self.out)
+        self.assertEqual(code, 0, log)
+        self.assertFalse(os.path.exists(os.path.join(self.out, 'highlights.suggestions.json')))
+
+
+if __name__ == '__main__':
+    unittest.main()

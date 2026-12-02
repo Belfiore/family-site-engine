@@ -131,7 +131,7 @@
         ['stage', 'viewport', 'world', 'bands', 'links', 'linksTop', 'cards', 'genrail', 'zoomOut', 'zoomIn', 'zoomPct', 'fit', 'centerSel',
          'keyToggle', 'legend', 'minimap', 'tip', 'live', 'search', 'searchResults', 'viewpoint', 'drawer', 'drawerBody', 'drawerClose',
          'relLayer', 'relGlow', 'relLine', 'relStart', 'relRing', 'relEnd', 'relGrad', 'relBubble', 'relPop', 'drPrev', 'drNext', 'drPrevName', 'drNextName', 'drPos', 'drExpand', 'drRead', 'drReadTxt', 'drEscTxt',
-         'lightbox', 'lbImg', 'lbStage', 'lbSide', 'lbStrip', 'lbTitle', 'lbIn', 'lbOut', 'lbReset', 'lbOpen', 'lbClose'].forEach(function (k) { el[k] = $(k); });
+        ].forEach(function (k) { el[k] = $(k); });
         el.app = $('app');
         Promise.all([fetch(DATA_URL.people).then(function (r) { return r.json(); }), fetch(DATA_URL.sources).then(function (r) { return r.json(); })])
             .then(function (res) { init(res[0], res[1]); })
@@ -1075,7 +1075,7 @@
     function bindKeys() {
         var map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
         document.addEventListener('keydown', function (e) {
-            if (!el.lightbox.hidden) return lbKeys(e);
+            if (window.FamilyMediaViewer && window.FamilyMediaViewer.isOpen()) return;      // the viewer has the keyboard
             var t = e.target, tag = (t.tagName || '').toLowerCase();
             if (tag === 'input' || tag === 'select' || tag === 'textarea' || t.isContentEditable) return;
             if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -1895,98 +1895,31 @@
                foot;
     }
 
-    // =================================================================== LIGHTBOX
-    var LB = { list: [], i: 0, s: 1, tx: 0, ty: 0, fit: 1, opener: null, tab: 'transcription' };
-    function bindLightbox() {
-        el.lbClose.addEventListener('click', closeLightbox);
-        el.lbIn.addEventListener('click', function () { lbZoom(1.3); });
-        el.lbOut.addEventListener('click', function () { lbZoom(1 / 1.3); });
-        el.lbReset.addEventListener('click', lbFit);
-        el.lbImg.addEventListener('load', lbFit);
-        var st = el.lbStage, ptrs = {}, start = null, pinch = null;
-        st.addEventListener('pointerdown', function (e) {
-            ptrs[e.pointerId] = { x: e.clientX, y: e.clientY }; st.setPointerCapture(e.pointerId);
-            var ids = Object.keys(ptrs);
-            if (ids.length === 1) { start = { x: e.clientX, y: e.clientY, tx: LB.tx, ty: LB.ty }; st.classList.add('is-panning'); }
-            else if (ids.length === 2) { var a = ptrs[ids[0]], b = ptrs[ids[1]]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: LB.s }; }
+    // =================================================================== THE VIEWER
+    // A person's documents and photographs open in the engine's one archival viewer (media-viewer.js). Each item says
+    // who else the same file is attached to; a living person by name only, and only people the tree shows.
+    function bindLightbox() {}
+    function mediaItems(p) {
+        var who = {};
+        D.people.forEach(function (q) { (q.media || []).forEach(function (m) { if (m && m.file) (who[m.file] = who[m.file] || []).push(q); }); });
+        return (p.media || []).map(function (m) {
+            var s = D.sources[m.sourceId] || null;
+            var item = { file: m.file, thumb: m.thumb, original: m.original, pdf: m.pdf, title: m.caption, caption: m.caption, alt: m.alt || m.caption,
+                         summary: m.summary, transcription: m.transcription, translation: m.translation, type: m.type };
+            if (s) item.source = { title: s.title, repository: s.repository, date: s.date, note: s.note, url: s.url, file: s.file };
+            var seen = {};
+            item.people = (who[m.file] || []).filter(function (q) { if (seen[q.id] || q.placeholder) return false; seen[q.id] = true; return true; })
+                .map(function (q) { if (q.isLiving) return { id: q.id, name: q.displayName, living: true }; var yy = yearsOf(q); return { id: q.id, name: q.displayName, born: yy.born, died: yy.died }; });
+            return item;
         });
-        st.addEventListener('pointermove', function (e) {
-            if (!ptrs[e.pointerId]) return; ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
-            var ids = Object.keys(ptrs);
-            if (ids.length >= 2 && pinch) { var a = ptrs[ids[0]], b = ptrs[ids[1]]; var r = st.getBoundingClientRect(); lbZoomAt((a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top, pinch.s * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, true); return; }
-            if (start) { LB.tx = start.tx + e.clientX - start.x; LB.ty = start.ty + e.clientY - start.y; lbApply(); }
-        });
-        function up(e) { delete ptrs[e.pointerId]; if (!Object.keys(ptrs).length) { start = null; pinch = null; st.classList.remove('is-panning'); } }
-        st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
-        st.addEventListener('wheel', function (e) { e.preventDefault(); var r = st.getBoundingClientRect(); lbZoomAt(e.clientX - r.left, e.clientY - r.top, LB.s * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0018))); }, { passive: false });
-        st.addEventListener('dblclick', function (e) { var r = st.getBoundingClientRect(); lbZoomAt(e.clientX - r.left, e.clientY - r.top, LB.s * 2); });
-        el.lbStrip.addEventListener('click', function (e) { var b = e.target.closest('[data-i]'); if (b) lbShow(+b.dataset.i); });
-        el.lbSide.addEventListener('click', function (e) {
-            var t = e.target.closest('[data-tab]'); if (!t) return; LB.tab = t.dataset.tab; lbSide();
-            var nt = el.lbSide.querySelector('[data-tab="' + LB.tab + '"]'); if (nt) nt.focus();
-        });
-        window.addEventListener('resize', function () { if (!el.lightbox.hidden) lbFit(); });
+    }
+    function yearsOf(q) {
+        var y = function (e) { var m = /\d{4}/.exec((e && (e.date || e.display)) || ''); return m ? m[0] : ''; };
+        return { born: y(q.birth), died: y(q.death) };
     }
     function openLightbox(personId, i, opener) {
-        var p = D.byId[personId]; if (!p || !p.media || !p.media.length) return;
-        LB.list = p.media; LB.opener = opener || document.activeElement; LB.tab = 'transcription';
-        el.lbStrip.innerHTML = LB.list.length > 1 ? LB.list.map(function (m, k) { return '<button type="button" data-i="' + k + '" aria-label="' + esc(m.caption) + '"><img src="' + esc(m.thumb) + '" alt=""></button>'; }).join('') : '';
-        el.lightbox.hidden = false; document.body.classList.add('lb-open');
-        lbShow(i || 0);
-        el.lbClose.focus();
-    }
-    function closeLightbox() {
-        el.lightbox.hidden = true; document.body.classList.remove('lb-open');
-        el.lbImg.removeAttribute('src');
-        if (LB.opener && LB.opener.focus) LB.opener.focus();
-    }
-    function lbShow(i) {
-        LB.i = (i + LB.list.length) % LB.list.length;
-        var m = LB.list[LB.i];
-        el.lbTitle.textContent = m.caption;
-        el.lbImg.alt = m.alt || m.caption;
-        el.lbImg.src = m.file;
-        el.lbOpen.href = encodeURI(m.pdf || m.original || m.file);
-        el.lbOpen.textContent = m.pdf ? I.t('tree.openPdf') : I.t('tree.openOriginal');
-        Array.prototype.forEach.call(el.lbStrip.children, function (b, k) { b.setAttribute('aria-current', k === LB.i ? 'true' : 'false'); });
-        if (!m.transcription && LB.tab !== 'summary') LB.tab = m.summary ? 'summary' : 'about';
-        if (m.transcription && LB.tab === 'summary') LB.tab = 'transcription';
-        lbSide();
-    }
-    function lbSide() {
-        var m = LB.list[LB.i], s = D.sources[m.sourceId] || {};
-        var tabs = [];
-        if (m.transcription) tabs.push(['transcription', m.translation ? I.t('tree.tabOriginal') : I.t('tree.tabTranscription')]);
-        if (m.translation) tabs.push(['translation', I.t('tree.tabTranslation')]);
-        if (m.summary) tabs.push(['summary', I.t('tree.tabSummary')]);
-        var body = LB.tab === 'translation' ? m.translation : LB.tab === 'summary' ? m.summary : LB.tab === 'transcription' ? m.transcription : '';
-        el.lbSide.innerHTML =
-            '<h3>' + I.t('tree.aboutItem') + '</h3><p>' + esc(m.caption) + '</p>' +
-            '<h3>' + I.t('tree.record') + '</h3><p class="rec">' + esc(s.title || '') + (s.repository ? '. ' + esc(s.repository) : '') + (s.date ? ' (' + esc(s.date) + ')' : '') + (s.note ? '. ' + esc(s.note) : '') + '</p>' +
-            (tabs.length ? '<div class="lb-tabs" role="tablist">' + tabs.map(function (t) { return '<button type="button" role="tab" data-tab="' + t[0] + '" aria-selected="' + (LB.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' +
-                '<div class="lb-text" role="tabpanel" tabindex="0">' + esc(body || '') + '</div>' +
-                (m.transcription ? '<p class="rec">' + I.t('tree.scanNote') + '</p>' : '')
-                : '<p class="rec">' + I.t('tree.noTranscription') + '</p>');
-    }
-    function lbFit() {
-        var r = el.lbStage.getBoundingClientRect(), iw = el.lbImg.naturalWidth || 1, ih = el.lbImg.naturalHeight || 1;
-        LB.fit = Math.min((r.width - 32) / iw, (r.height - 32) / ih, 1.5);
-        LB.s = LB.fit; LB.tx = (r.width - iw * LB.s) / 2; LB.ty = (r.height - ih * LB.s) / 2; lbApply();
-    }
-    function lbApply() { el.lbImg.style.transform = 'translate(' + LB.tx + 'px,' + LB.ty + 'px) scale(' + LB.s + ')'; }
-    function lbZoomAt(x, y, ns, abs) {
-        ns = clamp(ns, LB.fit * 0.5, 8);
-        var wx = (x - LB.tx) / LB.s, wy = (y - LB.ty) / LB.s;
-        LB.s = ns; LB.tx = x - wx * ns; LB.ty = y - wy * ns; lbApply();
-    }
-    function lbZoom(k) { var r = el.lbStage.getBoundingClientRect(); lbZoomAt(r.width / 2, r.height / 2, LB.s * k); }
-    function lbKeys(e) {
-        if (e.key === 'Escape') { e.preventDefault(); closeLightbox(); }
-        else if (e.key === 'ArrowRight' && !e.target.closest('.lb-text')) { lbShow(LB.i + 1); }
-        else if (e.key === 'ArrowLeft' && !e.target.closest('.lb-text')) { lbShow(LB.i - 1); }
-        else if (e.key === '+' || e.key === '=') lbZoom(1.3);
-        else if (e.key === '-') lbZoom(1 / 1.3);
-        else if (e.key === 'Tab') trapFocus(e, el.lightbox);
+        var p = D.byId[personId]; if (!p || !p.media || !p.media.length || !window.FamilyMediaViewer) return;
+        window.FamilyMediaViewer.open(mediaItems(p), i || 0, { opener: opener || document.activeElement, label: p.displayName });
     }
 
     // expose for tests

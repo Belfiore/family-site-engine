@@ -16,10 +16,10 @@ from urllib.parse import urlparse
 
 import heritage, i18n
 
-ENGINE_CSS_GONE = {'nav.css', 'stuart.css', 'tree-canvas.css', 'map.css', 'tokens.css', 'source-preview.css', 'occupations.css'}
+ENGINE_CSS_GONE = {'nav.css', 'stuart.css', 'tree-canvas.css', 'map.css', 'tokens.css', 'source-preview.css', 'occupations.css', 'media-viewer.css'}
 ENGINE_JS_GONE = {'stuart.js', 'nav.js', 'config.js', 'tree-canvas.js', 'map-data.js', 'map-ui.js', 'map-timeline.js',
                   'map-player.js', 'map-steps.js', 'map-glyphs.js', 'archive-core.js', 'archive-kin.js',
-                  'archive-dates.js', 'archive-search.js', 'site-config.js', 'kinship.js', 'map-viewpoint.js', 'source-preview.js', 'occupations.js'}
+                  'archive-dates.js', 'archive-search.js', 'site-config.js', 'kinship.js', 'map-viewpoint.js', 'source-preview.js', 'occupations.js', 'media-viewer.js'}
 ENGINE_SHARED = {'records.css', 'records.js'}
 
 # what each engine page loads, in order
@@ -30,7 +30,7 @@ OCCUPATION_ASSETS = {
 }
 
 PAGE_ASSETS = {
-    'tree': {'css': ['tree-canvas.css'], 'js': ['kinship.js', 'tree-canvas.js'],
+    'tree': {'css': ['tree-canvas.css', 'media-viewer.css'], 'js': ['kinship.js', 'media-viewer.js', 'tree-canvas.js'],
              'viewport': 'width=device-width, initial-scale=1.0, viewport-fit=cover',
              'widget': {'compact': True, 'avoid': '.tc-minimap, .tc-controls, .tc-legend, .dr-foot'}},
     'map': {'css': ['records.css', 'vendor/maplibre-gl-5.24.1/maplibre-gl.css', 'map.css', 'source-preview.css'],
@@ -277,6 +277,45 @@ def tail_css(cfg, ctx):
     return out
 
 
+def media_css(cfg, ctx):
+    """The archival viewer's stylesheet, on every page of a site with media.viewer on (the tree page has it anyway)."""
+    if not cfg.get('_media'): return []
+    return ['<link rel="stylesheet" href="%smedia-viewer.css">' % ctx['base']]
+
+
+def media_script(cfg, ctx):
+    if not cfg.get('_media'): return []
+    return ['<script src="%smedia-viewer.js" defer></script>' % ctx['base']]
+
+
+ARCH_IMG_RE = re.compile(r'<img\b[^>]*>', re.I)
+
+
+def mark_assets(src, cfg):
+    """data-asset="<id>" on each picture whose file is an asset in the table, so the viewer and the wiring check find
+    it by its data and not only by its place on the page. Only for a site with media.viewer on."""
+    index = cfg.get('_media_index') or {}
+    if not index: return src
+
+    def one(m):
+        tag = m.group(0)
+        if 'data-asset=' in tag: return tag
+        sm = re.search(r'\ssrc="([^"]+)"', tag)
+        if not sm: return tag
+        aid = index.get(norm_path(html.unescape(sm.group(1))))
+        if not aid: return tag
+        end = -2 if tag.endswith('/>') else -1
+        return tag[:end].rstrip() + ' data-asset="%s"' % esc(aid) + tag[end:]
+    return ARCH_IMG_RE.sub(one, src)
+
+
+def norm_path(p):
+    from urllib.parse import unquote
+    p = unquote(p.split('#')[0].split('?')[0]).strip()
+    while p.startswith('./'): p = p[2:]
+    return p
+
+
 def visitor_head(cfg, ctx):
     """The visitor files, in the head so the page can be held back until "Who are you?" is answered. Nothing for a site without visitor."""
     if not cfg.get('_visitor'): return []
@@ -332,9 +371,13 @@ def render_engine_page(kind, template, cfg, ctx, extra=None):
         at = js.index(extra_assets['before'])
         js = js[:at] + [j for j in extra_assets['js'] if j not in js] + js[at:]
     head += ['<link rel="stylesheet" href="%s%s">' % (ctx['base'], c) for c in css]
+    if cfg.get('_media') and 'media-viewer.css' not in css:
+        head += media_css(cfg, ctx)
     head += tail_css(cfg, ctx)
     head += visitor_head(cfg, ctx)
     scripts = settings_scripts(ctx) + ['<script src="%s%s"></script>' % (ctx['base'], j) for j in js]
+    if cfg.get('_media') and 'media-viewer.js' not in js:
+        scripts += media_script(cfg, ctx)
     if stuart_on(cfg) and cfg['widget'].get('enabled', True) and assets.get('widget'):
         scripts.append(widget_tag(ctx, assets['widget']))
     tree = cfg.get('tree') or {}
@@ -446,9 +489,10 @@ def process_site_page(src, filename, cfg, ctx, widget_opts):
     # the head ends with Stuart's stylesheet, the theme and nav.css
     i = src.lower().rfind('</head>')
     if i >= 0:
-        src = src[:i] + '\n'.join(tail_css(cfg, ctx) + visitor_head(cfg, ctx)) + '\n' + src[i:]
-    # the body ends with the settings, the menu script and Stuart's button
-    tail = settings_scripts(ctx)
+        src = src[:i] + '\n'.join(media_css(cfg, ctx) + tail_css(cfg, ctx) + visitor_head(cfg, ctx)) + '\n' + src[i:]
+    # the body ends with the settings, the menu script, the archival viewer and Stuart's button
+    tail = settings_scripts(ctx) + media_script(cfg, ctx)
+    src = mark_assets(src, cfg)
     if widget_opts is not None:
         opts = dict(widget_opts)
         if widget_attrs:

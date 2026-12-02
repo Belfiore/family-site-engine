@@ -15,9 +15,9 @@ The shared engine behind three public family history sites. Each site keeps its 
 
 | Path | What it is |
 | --- | --- |
-| `engine/` | Everything the browser runs (the words are in `engine/i18n/en.json` and `de.json`): `heritage.js` and `themes/` (the heritage styles: `base.css`, `registry.json`, one css file for each style, self-hosted `fonts/`), tree, map, Stuart, nav (`nav.js` and `nav.css`: the bar, the menu button and the Research & Discoveries dropdown), lightbox, default tokens, MapLibre, fonts, `kinship.js` (how two people are related: the only code that works it out), `map-viewpoint.js`, `source-preview.js` and `.css`, `occupations.js` and `.css` (the Occupation line, the map pin's work and the evidence panel; sent only when a person has an occupation), and `visitor.js`, `visitor-match.js`, `visitor.css` ("Who are you?", copied only when `visitor.enabled`) |
+| `engine/` | Everything the browser runs (the words are in `engine/i18n/en.json` and `de.json`): `heritage.js` and `themes/` (the heritage styles: `base.css`, `registry.json`, one css file for each style, self-hosted `fonts/`), tree, map, Stuart, nav (`nav.js` and `nav.css`: the bar, the menu button and the Research & Discoveries dropdown), the archival viewer (`media-viewer.js`, `media-viewer.css`, `media-selectors.json`; `records.js` is the plain lightbox for a site without it), default tokens, MapLibre, fonts, `kinship.js` (how two people are related: the only code that works it out), `map-viewpoint.js`, `source-preview.js` and `.css`, `occupations.js` and `.css` (the Occupation line, the map pin's work and the evidence panel; sent only when a person has an occupation), and `visitor.js`, `visitor-match.js`, `visitor.css` ("Who are you?", copied only when `visitor.enabled`) |
 | `templates/` | `tree.html`, `map.html`, `ask.html`, `timeline.html`, filled in from a site's settings; `gate-worker.js`, `gate.html`, `gate.js` (the password gate, built into `_worker.js` only when `access.enabled`) |
-| `build/` | `build_site.py` (the build), `i18n.py` (languages: the dictionaries written into the scripts, dates, plurals), `validate.py`, `migrate.py`, `archive.py`, `pages.py`, `sitecfg.py`, and the Discovery Timeline: `discoveries.py` (detection), `timeline.py` (history between builds), `timeline_page.py` (the page), `previous_site.py` (fetches the live history), and private access: `access.py` (settings checks for `access` and `visitor`, and the gate build), occupations: `occupations.py` (the one place that says what an occupation record means, and its data checks), and heritage styles: `heritage.py` (the setting, the files a site is sent, the suggestion from a family's data), `admin_page.py` (the settings page's data) |
+| `build/` | `build_site.py` (the build), `i18n.py` (languages: the dictionaries written into the scripts, dates, plurals), `validate.py`, `migrate.py`, `archive.py`, `pages.py`, `sitecfg.py`, and the Discovery Timeline: `discoveries.py` (detection), `timeline.py` (history between builds), `timeline_page.py` (the page), `previous_site.py` (fetches the live history), and private access: `access.py` (settings checks for `access` and `visitor`, and the gate build), occupations: `occupations.py` (the one place that says what an occupation record means, and its data checks), archival media: `media.py` (the asset table, `data/assets.json` checks, what the browser is given), and heritage styles: `heritage.py` (the setting, the files a site is sent, the suggestion from a family's data), `admin_page.py` (the settings page's data) |
 | `schema/` | `family-data.schema.json` and `site-config.schema.json` |
 | `sample/` | Made-up family used by tests and as a starter site |
 | `tests/` | `test_build.py` and `test_discoveries.py` (Python), `test_access.py` (Python), `test_i18n.py` (Python), `check-i18n.js` (Playwright, with `i18n_fixtures.py`), `check-sample.js`, `check-timeline.js`, `check-gate.js`, `check-visitor.js`, `check-access.js`, `check-map-relations.js` and `check-map-follow.js` (Playwright and Node), `timeline_fixtures.py` (seven made-up versions of a family), `access_fixtures.py` (the sample with access and visitor on, plus extra made-up people), `gate-server.js` (runs the real `_worker.js` locally), `helpers.js`, `test_themes.py` (heritage styles, with `themes_fixtures.py`), `check-themes.js`, `test_occupations.py`, `check-occupations.js` (with `occupation_fixtures.py`) |
@@ -88,6 +88,9 @@ python3 tests/test_themes.py            # heritage styles: files, tokens, WCAG A
 node tests/check-themes.js              # every page in every style, desktop and phone; SHOTS=dir for screenshots
 python3 tests/test_occupations.py       # occupations: the rules, the data checks, the browser script against the build, off means unchanged, Stuart, the timeline, the backfill
 node tests/check-occupations.js         # the Occupation line, the evidence panel, the map pin, German; SHOTS=dir for screenshots
+python3 tests/test_media.py             # archival media: the asset table, assets.json checks, highlights, privacy, off means unchanged
+node tests/check-media.js               # the archival viewer from every page; SHOTS=dir for screenshots
+node tests/check-archival-wiring.js     # every archival picture wired; DIST=path for a real site built with media.viewer on
 ```
 
 ## Previewing an engine change against a real site
@@ -208,6 +211,20 @@ Full design in `docs/occupations.md`. What to keep true:
 - **The panel is not hover only.** It opens on click, tap or Enter, closes with Escape, returns focus, is a bottom sheet on a phone and keeps 44 pixel targets. It reuses `FamilySourcePreview` for the full record.
 - **Backfill suggests, never edits.** `tools/backfill-occupations.py` writes `occupations.suggestions.json` (never published), skips living people, placeholders and hidden regions, and marks every suggestion `unverified`.
 - **Tests use made-up data only** (`tests/occupation_fixtures.py`, built from `sample/`).
+
+## Archival media
+
+Optional (`media.viewer`, default off; the family tree uses the viewer either way). Full design in `docs/archival-media.md`, what the sites show in `docs/archival-media-audit.md`. The rules, the same as in the doc:
+
+1. **Every meaningful archival image is wired to the one viewer through the shared selector list** (`engine/media-selectors.json`, read by `build/media.py` and passed to `engine/media-viewer.js`); a page generator may not bypass it.
+2. **Highlights come from data, only verified ones show, coordinates are fractions of the clean file, and the original scan is never modified.** `build/media.py` (`public`) is the one door: verified, not on a photo, not on a baked image, not supporting a living or hidden person.
+3. **A baked-in image is kept until a clean one exists.** Never remove the boxes from a picture, never recompress or overwrite one.
+4. **Every viewer string exists in English and German** (`media.*` in `engine/i18n/*.json`).
+5. **Living people are never more exposed in the viewer than in the tree**: by name only, no years, no highlight.
+6. **Locating a region is research work done in asset prep, never guessed in the browser or the build.** `tools/suggest-highlights.py` only writes its suggestions file, marks everything unchecked, and boxes nothing without OCR.
+7. **`tests/check-archival-wiring.js` must pass for every site build** (with `DIST=` a build made with the viewer on).
+
+Off means unchanged: with `media.viewer` off there is no `media-assets.json`, no `media` key in `site-config.js`, no viewer tag and no `data-asset` on any page but the tree page. `tests/test_media.py` checks it; also `diff -r` the real sites. Keep `#lightbox`, `#lbImg` and `.lb-text`: the sites' own tests read them. Tests use made-up data only (`tests/media_fixtures.py`).
 
 ## Style
 

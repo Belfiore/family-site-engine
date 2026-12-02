@@ -1,0 +1,153 @@
+# Archival media
+
+Every archival picture on a family site (a census page, a certificate, a passenger list, a clipping, a letter, a map, a portrait) opens in one viewer, the same on every page and every site. The viewer says what the item is, shows where the evidence sits on it, and lets a visitor zoom into small handwriting. The pictures themselves are never changed.
+
+What the five sites show today, and where, is in [the audit](archival-media-audit.md). Work for the site owners and for Stuart is in [the follow-ups](archival-media-followups.md).
+
+## The rules
+
+1. Every meaningful archival picture is wired to the one viewer through the shared selector list (`engine/media-selectors.json`); a page generator may not bypass it.
+2. Highlights come from data, only verified ones show, coordinates are fractions of the clean file, and the original scan is never modified.
+3. A picture with boxes drawn into its pixels is kept until a clean one exists.
+4. Every viewer string exists in English and German.
+5. Living people are never more exposed in the viewer than on the tree.
+6. Locating a region is research work done when the asset is prepared, never guessed in the browser or the build.
+7. `tests/check-archival-wiring.js` must pass for every site build.
+
+## Turning it on
+
+```json
+"media": { "viewer": true }
+```
+
+Off unless set. With it off, the site builds as before: no asset table, no `media` key in `site-config.js`, no extra tag on any page but the family tree's. The family tree uses the viewer for every site either way (its documents and photographs open in it, with previous and next, the count and the panel), because the viewer replaced the tree's own lightbox.
+
+With it on, the build also:
+
+- writes `media-assets.json`, the asset table for the browser (below), and its address in `site-config.js` (`media.assets`), with the selector list (`media.selectors`);
+- adds `media-viewer.css` and `media-viewer.js` to every page: the engine's pages (map, timeline, stories, Research Archive, Ask Stuart) and the site's own pages, in the same place it adds the bar and Stuart's button;
+- marks each picture whose file is an asset with `data-asset="<id>"` on the site's own pages.
+
+## What the viewer shows
+
+The picture in the middle, "About this item" on the right (a sheet at the bottom on a phone, folded away with one button, remembered for the visit), and along the foot the previous and next buttons with a filmstrip between them and a count ("3 of 12"). It stops at the first and the last item; it does not wrap round.
+
+The panel shows only what the data holds, in this order: what it shows, the people (each linked to the tree where the tree shows them; a living person by name only, with no years), the date, the place, what it establishes, why it matters, the language, the findings (the verified highlights, below), the transcription, translation and summary tabs, the record (from `sources.json`: title, repository, date, note, linked to the source's address), and the links: "Open the original record" (the asset's `originalUrl`, else the source's address, else an outside archive the page linked to), the PDF, and "Open the full scan". An empty field makes no row. Nothing is invented.
+
+**Zoom and pan.** The wheel and a trackpad pinch zoom toward the pointer; two fingers pinch on a touch screen; a double click or a double tap goes from fit to twice, to four times, and back to fit; the buttons zoom in and out, fit, and show the original size (1:1, when the picture is larger than the screen), with the percentage. Drag to pan when zoomed in; a swipe moves to the next item when not. The keyboard: + and - to zoom, 0 to fit, the arrows for previous and next, Escape to close. The picture can never be dragged out of view: when it is smaller than the screen it stays in the middle, and when it is larger no edge comes more than 48 pixels inside.
+
+**Loading.** The full picture loads only when it is opened, with its thumbnail shown softly while it comes. Only the next and the previous are fetched ahead. A page with 215 records does not load 215 scans. No tiles are made; if a scan proves too heavy, the proposal is a smaller display copy beside the original, never in its place.
+
+**Accessibility.** A modal dialog (`role="dialog"`, `aria-modal`), labelled controls, the focus kept inside, Escape returns the focus to what opened it and the page to where it was scrolled. Visible focus rings, 44 pixel controls on a phone, no sideways scroll at 390 pixels. With less motion asked for (by the device, or in a site's settings), nothing glides or fades. Opening and closing changes nothing on the tree (the person chosen, the pan, the zoom) or the map (its position).
+
+The markup keeps `#lightbox`, `#lbImg` and `.lb-text` from the tree's earlier viewer; the sites' own tests read them.
+
+## Which pictures are archival
+
+One list, `engine/media-selectors.json`, read by the build and handed to the browser:
+
+| | |
+| --- | --- |
+| Containers | `a.record-link`, `figure.record`, `.document-image`, `figure.figure`, `.gallery-link`, `.tl-thumb-link`, `.cp-text` (a Markdown story's text) |
+| Pictures | `img[data-archival]` |
+| By data | any picture whose file (or the full picture its link points to) is an asset in the table |
+| Never | the navigation bar, a button, the family tree page (it opens its own documents), Stuart's button, a picture in a link to another page of the site, a picture with `width` or `height` under 96, an SVG or icon outside a container, and anything marked `data-archival="false"` |
+
+On a page, an archival picture gets a zoom cursor, a soft change on hover, a focus ring, and while the pointer is on it a magnifier in its corner with its caption and source along its foot. All of this is drawn over the picture, so nothing on the page moves (`tests/check-media.js` compares every picture's position with the viewer on and off). Verified highlights show on the picture in the page too.
+
+A plain click opens the viewer with the pictures of the same part of the page (the nearest `section`, `article`, story text, map panel or map event; `data-collection` on any element makes its own collection). A click on a picture that links to an outside archive opens the viewer; the archive becomes "Open the original record". A click with a modifier key, or a middle click, keeps its usual meaning, and without JavaScript every link works as before. A picture the data does not know still opens, with what the page says (its alt text and caption); the wiring check lists it as "needs data".
+
+## The asset table
+
+The build (`build/media.py`) makes one table of the site's archival pictures, keyed by file path, from:
+
+- `people.json`: each person's `media` (the same file on several people is one asset, with each of them in `personIds`), each voyage's `recordCrops`, and the pictures of occupation evidence (their file only; an occupation's `image.highlight` stays with the occupation and keeps showing in its own panel as before);
+- `sources.json`: a source's `file`;
+- `data/assets.json`, optional, which wins over what is derived.
+
+A picture with no entry in `data/assets.json` still has an asset, made from what exists: the media entry's caption as its title, its summary as what it shows, its transcription and translation, its source. Nothing has to be migrated.
+
+`media-assets.json`, what the browser receives, holds only what may be shown: the people the tree shows (a living person by id and name only), the first source's citation, and only the highlights that are verified, are not on a photograph, are not on a picture with boxes in its pixels, and do not support a living person or one the tree does not show.
+
+## data/assets.json
+
+Optional. One entry per asset; every field but `id` and `file` is optional, and `_de` beside a text field gives the German.
+
+```json
+{
+  "assets": [{
+    "id": "census-1881-leeds",
+    "file": "images/census-1881-leeds.jpg",
+    "thumb": "images/thumbs/census-1881-leeds.jpg",
+    "type": "document",
+    "title": "1881 census, Leeds", "title_de": "Volkszählung 1881, Leeds",
+    "description": "What it shows, plainly.",
+    "date": "1881-04-03", "dateDisplay": "April 1881", "place": "Leeds, Yorkshire", "placeId": "leeds",
+    "language": "en", "transcription": "...", "translation": "...",
+    "sourceIds": ["census-1881-leeds"], "originalUrl": "https://...",
+    "personIds": ["thomas-hartley"],
+    "establishes": "What this record proves, in words Stuart can defend.", "significance": "...",
+    "bakedHighlight": false,
+    "collections": ["immigration"],
+    "highlights": [{
+      "id": "h1",
+      "label": "Thomas Hartley, line 12",
+      "region": { "type": "rect", "x": 0.12, "y": 0.31, "w": 0.62, "h": 0.035 },
+      "supports": { "personId": "thomas-hartley", "field": "name", "claim": "immigration.date", "sourceId": "census-1881-leeds" },
+      "transcription": "as written on the line",
+      "verification": "verified", "locatedBy": "stuart", "verifiedBy": "the site owner", "method": "read against the page", "note": ""
+    }]
+  }]
+}
+```
+
+The full list of fields is in [the data format](data-format.md#datassetsjson). A region is a `rect` (`x`, `y`, `w`, `h`) or a `polygon` (`points`, at least three `[x, y]`), every number a fraction from 0 to 1 of `file`, measured from its top left. `bakedHighlight` says the pixels already have boxes drawn on them; a file whose name contains `highlight` is taken to be baked unless the entry says `false`.
+
+**What the build checks** (`build/validate.py`, `media.check`): the schema; ids unique; a file used by one entry only; a file that is not in the site is a warning, and an error when the entry has highlights; every region inside the picture; `personIds`, `sourceIds` and `supports` name people and sources that exist; `verified` needs `verifiedBy` and `method`; overlay highlights on a baked picture are a warning (they are not drawn).
+
+**The review report.** Every build prints the highlights that are not drawn, for the researcher: "highlights awaiting review" (unchecked and disputed), verified ones held back because they support a living or hidden person, and those on baked pictures. A missing or unverified highlight is a research item that shows, not a silent gap.
+
+## Highlights: the rules for the researcher
+
+These are the same in spirit as the rules for occupations ([occupations](occupations.md)).
+
+- **Only verified highlights are drawn.** `unchecked` and `disputed` draw nothing. A highlight is `verified` when a person has looked at the region on the page and agrees it shows what the label says; `verifiedBy` says who and `method` how ("read against the page", "compared with the index").
+- **A region is measured on the clean file**, as fractions, so it stays on its words at every size. Never on a thumbnail or a crop.
+- **Never on an ordinary photograph** with no documentary evidence. A photograph's type is `photo`, and its highlights are not drawn.
+- **Never edit the scan.** No box is drawn into a picture, no picture is recompressed or overwritten. A picture with boxes in its pixels is kept until a clean one exists; the viewer shows it with the toggle off and a note.
+- **A region that cannot be placed with certainty is left out**, and noted in the asset's highlight `note` or in the research notes. A wrong box is worse than none.
+- **Living people.** A highlight that supports a living person is not drawn, whatever its verification. Their name may appear in the people list, as on the tree; nothing else.
+
+The viewer's Highlights toggle is on by default, works at once, and is remembered for the visit. On a baked picture it is switched off with a short note.
+
+## The handoff: what Stuart prepares for each new record
+
+Locating regions (reading the handwriting, the layout, OCR) is not done in the browser or in the build. It is part of preparing the asset, done by the research bot in the family's own site repository. For each new record Stuart produces:
+
+1. **The clean image** (`file`), as fetched, never marked up, and a thumbnail (`thumb`). A PDF (`pdf`) where the archive gives one.
+2. **The transcription** (as written) and, for a record in another language, **the translation**.
+3. **`personIds`** for everyone the record names who is on the tree, and **`sourceIds`** for its citation in `sources.json`.
+4. **What it shows, what it establishes, and why it matters**, in words he can defend from the record itself.
+5. **The regions**: a `rect` or `polygon` for each person's line or the fact that matters, with `"verification": "unchecked"` and `"locatedBy": "stuart"`, written into `data/assets.json`. The owner checks each against the page and marks it `verified` with `verifiedBy` and `method`.
+6. **What he could not place**, noted, and left out of `highlights`.
+
+`tools/suggest-highlights.py --site <site>` helps with step 5: it lists, for each document, the people to look for, and when OCR (`tesseract`) is installed it suggests a box where a surname appears. It writes `highlights.suggestions.json` only (never published), marks every suggestion `unchecked`, skips living people, photographs and baked pictures, and never edits a data file. Without OCR it suggests no boxes.
+
+## For other scripts
+
+```js
+FamilyMediaViewer.open(items, index, { opener, label })   // items: { file, thumb, title, ... } (see the top of media-viewer.js)
+FamilyMediaViewer.close()
+FamilyMediaViewer.isOpen()
+FamilyMediaViewer.asset(path)     // a promise of the asset the build made for a file, or null
+```
+
+`engine/records.js` keeps the `a.record-link` contract (the link's `href` is the full picture, the `img` inside is the thumbnail). On a site with the viewer on, the viewer takes the click; on any other site `records.js` opens its plain lightbox as before.
+
+## Files and tests
+
+`build/media.py` (the table, the checks, what the browser gets), `engine/media-selectors.json` (the one list), `engine/media-viewer.js` and `.css`, `schema/family-data.schema.json` (`asset`, `highlight`, `assetsFile`), `tools/suggest-highlights.py`.
+
+- `python3 tests/test_media.py`: the table, the checks, what is published, privacy, the review report, the suggestion tool, the words, and off means unchanged.
+- `node tests/check-media.js`: the viewer from the tree, the map, the timeline, a Markdown story and a page of the site's own; highlights, the toggle, alignment at 1, 2 and 4 times and after a pan, zoom at the pointer, the pan limit, previous and next, the keys, a swipe, the panel, Escape, a phone, less motion, German, a living person. Made-up data only (`tests/media_fixtures.py`).
+- `DIST=path node tests/check-archival-wiring.js`: every archival picture on a built site is wired (fails otherwise), and the ones that need data are listed. Without `DIST` it checks the made-up site.

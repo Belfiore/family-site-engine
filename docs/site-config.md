@@ -210,6 +210,14 @@ Stuart's button on the site's own pages (the engine's pages place it themselves)
 
 `compact` shows only Stuart's seal; `avoid` lists controls the button must keep clear of. There is no button when the site has no Stuart page.
 
+## media
+
+```json
+"media": { "viewer": true }
+```
+
+Optional. `viewer: true` wires every archival picture on every page (the map, the timeline, stories, the Research Archive and the site's own pages) to the engine's archival viewer, with the details and verified highlights from the site's asset table. Missing or `false`: the site builds as before; only the family tree uses the viewer, for its own documents. See [archival media](archival-media.md).
+
 ## occupations
 
 ```json

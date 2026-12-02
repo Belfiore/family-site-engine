@@ -254,6 +254,46 @@ Generated from the schema. A field the schema does not list is kept and passed t
 | `voyageId` | string or null |  |  |
 | `voyageEnd` | `departure`, `arrival` or null |  |  |
 
+## data/assets.json
+
+Optional. What a site knows about its archival pictures beyond `media`: a description, what a record establishes, the place, and highlights on the page. See [archival media](archival-media.md) for the rules; a picture with no entry here still works.
+
+```json
+{ "assets": [ { "id": "census-1881-leeds", "file": "images/records/census-1881-leeds.png", "highlights": [ ... ] } ] }
+```
+
+| Field | | |
+| --- | --- | --- |
+| `id` | Required | Lower case, digits and hyphens. Never renamed once live. |
+| `file` | Required | The clean image every coordinate is measured on. |
+| `thumb`, `original`, `pdf` | | A smaller copy, the original scan if `file` is a cleaned copy, a PDF. |
+| `type` | | `photo`, `document`, `clipping`, `map` or `other`. Highlights are not drawn on a `photo`. |
+| `title`, `description` | | The title, and what it shows, plainly. `_de` for German. |
+| `date`, `dateDisplay` | | `1900`, `1900-06` or `1900-06-12`, and the words to show instead, if any. |
+| `place`, `placeId` | | The place in words, and its id in `places.json`. |
+| `language` | | The record's language (`it`, `de`, `en`). |
+| `transcription`, `translation` | | As in `media`. |
+| `sourceIds`, `personIds` | | Ids in `sources.json` and `people.json`. Joined with what `media` already says. |
+| `originalUrl` | | The record at its archive (`https://`). |
+| `establishes`, `significance` | | What the record proves, in words Stuart can defend, and why it matters. |
+| `bakedHighlight` | | `true` when boxes are drawn into the pixels. A file whose name contains `highlight` is taken to be baked unless this says `false`. |
+| `collections` | | Names of groups this picture belongs to. |
+| `highlights` | | Regions on `file` (below). |
+
+A highlight:
+
+| Field | | |
+| --- | --- | --- |
+| `id` | Required | Unique within the asset. |
+| `region` | Required | `{ "type": "rect", "x", "y", "w", "h" }` or `{ "type": "polygon", "points": [[x, y], ...] }`, every number from 0 to 1 of `file`, from the top left. |
+| `label` | | What it shows, as a visitor reads it: "Thomas Hartley, line 5". |
+| `supports` | | `personId`, `field`, `claim`, `sourceId`: what the region is evidence for. |
+| `transcription` | | The words in the region, as written. |
+| `verification` | | `unchecked` (the default), `verified` or `disputed`. Only `verified` is drawn. |
+| `locatedBy` | | `stuart`, `owner` or `suggestion`. |
+| `verifiedBy`, `method` | | Who checked it and how. Both are required with `verified`. |
+| `note` | | Anything the researcher wants to keep. |
+
 ## Notes for the Discovery Timeline
 
 Every record below can carry an optional `discovery` object, in which a researcher says in their own words what was found, when, by whom and from what. The engine writes a plain headline from the data when there is no note. The notes are only read when the site turns on the [Discovery Timeline](discovery-timeline.md); otherwise they are ignored.
