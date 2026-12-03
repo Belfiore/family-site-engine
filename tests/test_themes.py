@@ -41,8 +41,11 @@ def files(root):
 
 def normalise(fs):
     fs = dict(fs)
+    # the time of the build is written in two places; two builds a second apart differ there and nowhere else
     if 'engine-build.json' in fs:
         d = json.loads(fs['engine-build.json']); d.pop('built', None); fs['engine-build.json'] = json.dumps(d, sort_keys=True).encode()
+    if 'discoveries/state.json' in fs:
+        d = json.loads(fs['discoveries/state.json']); d.pop('published', None); fs['discoveries/state.json'] = json.dumps(d, sort_keys=True).encode()
     return fs
 
 
