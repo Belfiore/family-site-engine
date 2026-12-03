@@ -2,6 +2,10 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 2.3.0
+
+- Findings grouped by source: one source, one parent discovery (#46) by @Belfiore
+
 ## 2.2.0
 
 - Settings gear as Edward's portrait, and dropdowns a site names itself (#45) by @Belfiore
