@@ -70,6 +70,25 @@ function build(name, flags) {
         await ctx.close();
     }
 
+    // ---------------------------------------------------------------- a wider style never puts the bar off the side, not for a moment
+    section('The bar on a style change');
+    {
+        const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+        await page.goto(srv.url + '/map.html');
+        await page.waitForTimeout(1500);
+        const off = [];
+        for (const id of IDS) {
+            // measured in a listener added after the page's own, so at the moment the new style is showing
+            const r = await page.evaluate(s => new Promise(res => {
+                document.addEventListener('heritage:change', () => res(document.documentElement.scrollWidth - document.documentElement.clientWidth), { once: true });
+                window.FamilyHeritage.show(s, { force: true });
+            }), id);
+            if (r > 1) off.push(id + ' ' + r + 'px');
+        }
+        check(off.length === 0, 'the map at 1280: no style runs off the side when it is chosen, before or after the bar is fitted', off.join(', '));
+        await page.context().close();
+    }
+
     // ---------------------------------------------------------------- the colours really change, and the map follows
     section('Colours and the map');
     {
