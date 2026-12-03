@@ -2,6 +2,10 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 2.0.0
+
+- Family Stories, Branches and a Settings page (major) (#37) by @Belfiore
+
 ## 1.11.1
 
 - Publish the sample site as a GitHub Pages demo (#36) by @Belfiore
