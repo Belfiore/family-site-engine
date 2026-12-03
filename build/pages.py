@@ -336,11 +336,11 @@ GEAR_SVG = '<svg class="nav-gear" viewBox="0 0 24 24" width="18" height="18" ari
 
 
 def avatar_setting(cfg):
-    """What pages.settings.avatar asks for: None (the plain gear), 'edward' (the engine's portrait, the default) or the address of a picture."""
+    """What pages.settings.avatar asks for: None (the plain gear, the default), 'edward' (the engine's portrait) or the address of a picture."""
     page = cfg['pages'].get('settings') or {}
     v = page.get('avatar') if isinstance(page, dict) else None
-    if v is None or v is True: return 'edward'
-    if v is False: return None
+    if v is None or v is False: return None
+    if v is True: return 'edward'
     v = str(v).strip()
     if v.lower() in ('', 'gear', 'none'): return None
     if v.lower() == 'edward': return 'edward'

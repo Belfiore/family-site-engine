@@ -186,11 +186,29 @@
                 if (!first) { var cancel = el('button', { type: 'button', class: 'fv-quiet', text: I.t('visitor.cancel') }); cancel.addEventListener('click', function () { close(); }); foot.appendChild(cancel); }
                 stage.appendChild(foot);
 
+                // An empty box lists everyone the picker can offer, A to Z, as soon as the box has the focus: the same people the tree
+                // already shows, so a visitor sees whose names are here before typing. Typing narrows it to the best matches.
+                var everyone = null, opened = false;
+                function alphabetical() {
+                    if (!everyone) {
+                        var lang = I.lang || 'en';
+                        everyone = people.slice().sort(function (a, b) {
+                            return String(a.displayName || '').localeCompare(String(b.displayName || ''), lang, { sensitivity: 'base' }) || (birthYear(a) || '').localeCompare(birthYear(b) || '');
+                        }).map(function (p) { return { person: p, score: 0, via: null }; });
+                    }
+                    return everyone;
+                }
+                function mark(scroll) {
+                    Array.prototype.forEach.call(list.children, function (li, i) { li.setAttribute('aria-selected', String(i === active)); });
+                    var cur = list.children[active];
+                    if (cur) { input.setAttribute('aria-activedescendant', cur.id); if (scroll && cur.scrollIntoView) { cur.scrollIntoView({ block: 'nearest' }); more(); } }
+                    else input.removeAttribute('aria-activedescendant');
+                }
                 function draw() {
                     var q = input.value;
-                    var rows = q.trim() ? M.search(people, q, 6) : [];
+                    var rows = q.trim() ? M.search(people, q, 6) : opened ? alphabetical() : [];
                     shown = rows;
-                    if (active >= rows.length) active = Math.max(0, rows.length - 1);
+                    if (active >= rows.length) active = rows.length - 1;
                     list.textContent = '';
                     rows.forEach(function (r, i) {
                         var p = r.person, photo = photoOf(p);
@@ -205,14 +223,22 @@
                         li.addEventListener('click', function () { confirm(p); });
                         list.appendChild(li);
                     });
-                    if (rows[active]) input.setAttribute('aria-activedescendant', 'fv-opt-' + active); else input.removeAttribute('aria-activedescendant');
+                    mark(false);
+                    more();
                     live.textContent = !q.trim() ? '' : rows.length ? I.n('visitor.match', rows.length) : I.t('visitor.none');
                     live.classList.toggle('is-none', !!q.trim() && !rows.length);
                 }
-                input.addEventListener('input', function () { active = 0; draw(); });
+                // a long list fades at the foot while there is more below, so it reads as a list to scroll
+                function more() { list.classList.toggle('fv-list--more', list.scrollHeight > list.clientHeight + 2 && list.scrollTop + list.clientHeight < list.scrollHeight - 2); }
+                list.addEventListener('scroll', more, { passive: true });
+                // nothing is picked out in the full list until an arrow key is pressed, so Enter on an empty box chooses nobody
+                input.addEventListener('input', function () { active = input.value.trim() ? 0 : -1; list.scrollTop = 0; draw(); });
+                function show() { if (opened) return; opened = true; active = input.value.trim() ? 0 : -1; draw(); }
+                input.addEventListener('focus', show);
+                input.addEventListener('click', show);
                 input.addEventListener('keydown', function (e) {
-                    if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(shown.length - 1, active + 1); draw(); }
-                    else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(0, active - 1); draw(); }
+                    if (e.key === 'ArrowDown') { e.preventDefault(); show(); active = Math.min(shown.length - 1, active + 1); mark(true); }
+                    else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(0, active - 1); mark(true); }
                     else if (e.key === 'Enter') { e.preventDefault(); if (shown[active]) confirm(shown[active].person); }
                 });
                 setTimeout(function () { try { input.focus({ preventScroll: true }); } catch (_) {} }, REDUCE ? 0 : 250);

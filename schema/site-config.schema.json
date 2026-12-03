@@ -330,7 +330,7 @@
           "string",
           "boolean"
          ],
-         "description": "The picture in the Settings link of the bar. Missing or \"edward\": Edward's portrait with a small gear badge. false or \"gear\": the plain gear. A file in the site (\"images/me.jpg\") or an https address: that picture, round, with the badge."
+         "description": "The picture in the Settings link of the bar. Missing, false or \"gear\": the plain gear icon. \"edward\" or true: Edward's portrait with a small gear badge. A file in the site (\"images/me.jpg\") or an https address: that picture, round, with the badge."
         }
        },
        "additionalProperties": false

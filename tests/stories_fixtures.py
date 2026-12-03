@@ -45,7 +45,7 @@ def page(n, title, year):
     return PAGE.format(title=title, picture=PICTURES[n % len(PICTURES)], alt='A record from the made-up family papers', lead=lead, more=more)
 
 
-def make(dest, stories=2, branches=False, german=False, visitor=False, markdown=False, explore=False):
+def make(dest, stories=2, branches=False, german=False, visitor=False, markdown=False, explore=False, avatar=None):
     if os.path.exists(dest): shutil.rmtree(dest)
     shutil.copytree(os.path.join(ROOT, 'sample'), dest)
     with open(os.path.join(dest, 'site.config.json'), encoding='utf-8') as f: cfg = json.load(f)
@@ -87,6 +87,7 @@ def make(dest, stories=2, branches=False, german=False, visitor=False, markdown=
     cfg['nav'] = nav + ask
     if german: cfg['language'] = {'default': 'en', 'available': ['en', 'de']}
     if visitor: cfg['visitor'] = {'enabled': True}
+    if avatar: cfg.setdefault('pages', {})['settings'] = {'avatar': avatar}
     with open(os.path.join(dest, 'site.config.json'), 'w', encoding='utf-8') as f: json.dump(cfg, f, indent=1, ensure_ascii=False)
     return dest
 
@@ -100,8 +101,9 @@ def main(argv=None):
     ap.add_argument('--visitor', action='store_true')
     ap.add_argument('--markdown', action='store_true')
     ap.add_argument('--explore', action='store_true')
+    ap.add_argument('--avatar', help='pages.settings.avatar, for example edward')
     a = ap.parse_args(argv)
-    make(a.dest, a.stories, a.branches, a.german, a.visitor, a.markdown, a.explore)
+    make(a.dest, a.stories, a.branches, a.german, a.visitor, a.markdown, a.explore, a.avatar)
     return 0
 
 

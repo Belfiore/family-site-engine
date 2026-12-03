@@ -31,6 +31,7 @@ function build(tmp, name, flags) {
         six: build(tmp, 'six', ['--stories', '5', '--markdown', '--branches', '--visitor', '--german']),
         twenty: build(tmp, 'twenty', ['--stories', '20']),
         explore: build(tmp, 'explore', ['--stories', '2', '--branches', '--german', '--explore']),
+        portrait: build(tmp, 'portrait', ['--stories', '2', '--visitor', '--avatar', 'edward']),
     };
     const srv = {};
     for (const k of Object.keys(sites)) srv[k] = await H.serveStatic(sites[k]);
@@ -180,9 +181,22 @@ function build(tmp, name, flags) {
     }
 
     // ---------------------------------------------------------------------------------------------
-    section('Settings: Edward\'s portrait on the gear');
+    section('Settings: a plain gear by default');
     {
         const page = await open('six', '/index.html');
+        const gear = page.locator('.main-nav .nav-settings');
+        check(await page.locator('.nav-settings .nav-avatar').count() === 0, 'no portrait of Stuart in the bar, beside his own button');
+        check(await page.locator('.main-nav .nav-settings > svg.nav-gear').isVisible(), 'just the gear icon');
+        check((await gear.evaluate(a => a.textContent.trim())) === 'Settings', 'screen readers hear "Settings"');
+        const gb = await gear.boundingBox(), lb = await page.locator('.nav-links').boundingBox();
+        check(gb && lb && Math.abs((gb.x + gb.width) - (lb.x + lb.width)) < 2, 'at the far right of the bar');
+        await shot(page, 'gear-plain');
+        await page.context().close();
+    }
+
+    section('Settings: Edward\'s portrait on the gear, when the site asks for it');
+    {
+        const page = await open('portrait', '/index.html');
         const gear = page.locator('.main-nav .nav-settings');
         const av = await page.locator('.nav-settings .nav-avatar').evaluate(e => { const c = getComputedStyle(e), r = e.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), radius: c.borderTopLeftRadius, bg: c.backgroundImage, ring: c.boxShadow }; });
         check(av.w === 32 && av.h === 32 && /50%|16px/.test(av.radius), 'a small round portrait', JSON.stringify(av));
@@ -201,7 +215,7 @@ function build(tmp, name, flags) {
         await page.context().close();
     }
     {
-        const page = await open('six', '/index.html', 'phone');
+        const page = await open('portrait', '/index.html', 'phone');
         await page.tap('.nav-toggle'); await page.waitForTimeout(250);
         const r = await page.evaluate(() => { const l = document.querySelector('.nav-links.open .nav-settings'), a = l.querySelector('.nav-avatar').getBoundingClientRect(), t = l.getBoundingClientRect(); return { aw: Math.round(a.width), th: Math.round(t.height), label: l.querySelector('.nav-settings-label').getBoundingClientRect().width > 0 }; });
         check(r.aw === 32 && r.th >= 44 && r.label, 'phone: the menu entry has the portrait, the word Settings and a touch-sized row', JSON.stringify(r));
