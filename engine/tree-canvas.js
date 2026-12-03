@@ -1868,8 +1868,9 @@
 
         // the family map, for anyone it has a place for
         var mapLink = PAGES.map && !p.placeholder && hasMapPlace(p) ? '<a href="' + esc(PAGES.map) + '?person=' + encodeURIComponent(p.id) + '" class="more-map">' + I.t('tree.showOnMap') + '<svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6"/></svg></a>' : '';
-        // Ask Stuart about this person, when the site has Stuart
-        var askLink = PAGES.ask && !p.placeholder ? '<a href="' + esc(PAGES.ask) + '?q=' + encodeURIComponent('Tell me about ' + p.displayName) + '" class="more-ask" data-stuart-open data-stuart-ask="' + esc('Tell me about ' + p.displayName) + '">' + esc(I.t('tree.askAbout', { name: p.displayName })) + '<svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6"/></svg></a>' : '';
+        // Ask Stuart about this person, when the site has Stuart: it opens a conversation, so it carries his portrait with
+        // the sparkle (the shared .st-av component in stuart.css)
+        var askLink = PAGES.ask && !p.placeholder ? '<a href="' + esc(PAGES.ask) + '?q=' + encodeURIComponent('Tell me about ' + p.displayName) + '" class="more-ask" data-stuart-open data-stuart-ask="' + esc('Tell me about ' + p.displayName) + '"><span class="st-av st-av--entry st-av--spark" aria-hidden="true"></span>' + esc(I.t('tree.askAbout', { name: p.displayName })) + '<svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6"/></svg></a>' : '';
         mapLink += askLink;
         if (mapLink || (p.relatedPages || []).length) secs.push(['pf-more', I.t('tree.secMore'), '<div class="more">' + mapLink + (p.relatedPages || []).map(function (r) {
             return '<a href="' + esc(r.url) + '">' + esc(r.title) + '<svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6"/></svg></a>';
