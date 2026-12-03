@@ -2,6 +2,13 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 2.0.1
+
+- Fit the bar as soon as a style is chosen (#39) by @Belfiore
+- Move the canary, beta and stable channels to 2.0.0 (#41) by @Belfiore
+- Heritage test: leave out the timeline build time (#42) by @Belfiore
+- Release guide: say what happens when a channel move lands during a release run (#43) by @Belfiore
+
 ## 2.0.0
 
 - Family Stories, Branches and a Settings page (major) (#37) by @Belfiore
