@@ -215,5 +215,6 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
     window.addEventListener('load', fit);
     if (window.FamilyPrefs) window.FamilyPrefs.on(function () { setTimeout(fit, 0); });
-    document.addEventListener('heritage:change', function () { setTimeout(fit, 50); });     // a style with wider type
+    // a style with wider type: its fonts are loaded before the event, so fit at once (no frame with the bar off the side), and again once it has settled
+    document.addEventListener('heritage:change', function () { fit(); setTimeout(fit, 50); });
 })();
