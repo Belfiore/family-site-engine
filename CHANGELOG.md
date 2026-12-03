@@ -2,6 +2,10 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 2.2.0
+
+- Settings gear as Edward's portrait, and dropdowns a site names itself (#45) by @Belfiore
+
 ## 2.1.0
 
 - Stuart's new portrait everywhere, with the sparkle only where he can be summoned (#44) by @Belfiore
