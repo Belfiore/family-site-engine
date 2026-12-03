@@ -50,7 +50,7 @@
         n.textContent = t; n.hidden = false;
         clearTimeout(note._t); note._t = setTimeout(function () { n.hidden = true; }, ms || 5200);
     }
-    function reduced() { return !!reducedMQ.matches; }
+    function reduced() { return window.FamilyPrefs ? window.FamilyPrefs.reduceMotion() : !!reducedMQ.matches; }
     function initials(p) { return String(p.displayName || '').split(/\s+/).filter(Boolean).map(function (w) { return w[0]; }).slice(0, 2).join('').toUpperCase(); }
     function avatar(p, cls) {
         var img = p.photo || p.portrait;

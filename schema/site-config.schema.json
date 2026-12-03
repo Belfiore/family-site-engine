@@ -112,13 +112,17 @@
          "items": {
           "type": "string"
          }
+        },
+        "lead": {
+         "type": "string",
+         "description": "The line under the heading of the Family Stories page, if not the engine's."
         }
        },
        "additionalProperties": false,
-       "description": "The Stories page."
+       "description": "The Family Stories page."
       }
      ],
-     "description": "Stories: Markdown files in content/stories/. true or a settings object turns the page on; false turns it off. Missing means on, and the page appears once the site has a story."
+     "description": "Family Stories: Markdown files in content/stories/ and the site's own pages marked \"section\": \"stories\" in nav. true or a settings object turns the page on; false turns it off. Missing means on, and the page and its dropdown appear once the site has a story."
     },
     "tree": {
      "anyOf": [
@@ -297,6 +301,35 @@
       }
      ],
      "description": "Stuart's page: true, a file name, an object, or false to turn it off. null or missing means no Stuart."
+    },
+    "settings": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "object",
+       "properties": {
+        "enabled": {
+         "type": "boolean"
+        },
+        "file": {
+         "type": "string"
+        },
+        "title": {
+         "type": "string"
+        },
+        "description": {
+         "type": "string"
+        }
+       },
+       "additionalProperties": false
+      }
+     ],
+     "description": "The visitor's Settings page and the gear in the bar (text size, motion, language, who they are). Missing means on; false turns it off."
     }
    },
    "additionalProperties": false,
@@ -322,6 +355,58 @@
          "type": "string"
         },
         "description": "Other pages that light up this link (story pages under Branches, say)."
+       },
+       "section": {
+        "type": "string",
+        "enum": [
+         "stories",
+         "branches"
+        ],
+        "description": "Puts this page in a dropdown of the bar: \"stories\" under Family Stories (and on the Family Stories page), \"branches\" under Branches. The page keeps its file name."
+       },
+       "overview": {
+        "type": "boolean",
+        "description": "With \"section\": \"branches\": this page is the overview of the branches. The name Branches links to it, and it is first in the dropdown."
+       },
+       "story": {
+        "type": "object",
+        "description": "With \"section\": \"stories\": what the Family Stories card and dropdown show. Anything left out is read from the page (the first picture, the first paragraph, the reading time) or left off; nothing is made up.",
+        "properties": {
+         "from": {
+          "type": "string",
+          "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$",
+          "description": "When the events of the story begin: 1890, 1890-12 or 1890-12-24. Stories are in this order."
+         },
+         "to": {
+          "type": "string",
+          "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$",
+          "description": "When they end."
+         },
+         "places": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "Where the story happens, as the card should show it."
+         },
+         "cover": {
+          "type": "string",
+          "description": "The card's picture: a path in the site or an https address. Without it, the page's first picture."
+         },
+         "coverAlt": {
+          "type": "string",
+          "description": "What the cover shows, for people who cannot see it."
+         },
+         "summary": {
+          "type": "string",
+          "description": "Two or three sentences for the card. Without it, the start of the page's first paragraph."
+         },
+         "order": {
+          "type": "number",
+          "description": "Puts the story before the dated ones, in this order, when a telling order makes more sense than the dates."
+         }
+        },
+        "additionalProperties": false
        }
       },
       "additionalProperties": false,

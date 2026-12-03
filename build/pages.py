@@ -14,7 +14,7 @@ On the site's own pages the build:
 import html, os, re
 from urllib.parse import urlparse
 
-import heritage, i18n
+import heritage, i18n, stories
 
 ENGINE_CSS_GONE = {'nav.css', 'stuart.css', 'tree-canvas.css', 'map.css', 'tokens.css', 'source-preview.css', 'occupations.css', 'media-viewer.css'}
 ENGINE_JS_GONE = {'stuart.js', 'nav.js', 'config.js', 'tree-canvas.js', 'map-data.js', 'map-ui.js', 'map-timeline.js',
@@ -49,6 +49,9 @@ PAGE_ASSETS = {
                 'widget': {'compact': True}},
     'records': {'css': ['content-pages.css'], 'js': [], 'viewport': 'width=device-width, initial-scale=1.0, viewport-fit=cover',
                 'widget': {'compact': True}},
+    # the visitor's settings: text size, motion, language, who they are
+    'settings': {'css': ['settings.css'], 'js': ['settings.js'], 'viewport': 'width=device-width, initial-scale=1.0, viewport-fit=cover',
+                 'widget': {'compact': True, 'avoid': '.stg-seg, .stg-who-actions, .stg-action, .stg-confirm'}},
 }
 
 
@@ -63,7 +66,8 @@ def nav_items(cfg):
 
 # the engine's own page names: a site that keeps one of these English names and gives no word of its own for a language
 # gets the dictionary's
-DEFAULT_NAMES = {'Home': 'nav.home', 'Family Tree': 'nav.tree', 'Family Tree Canvas': 'nav.tree', 'Family Map': 'nav.map', 'Ask Stuart': 'nav.ask', 'Discoveries': 'nav.discoveries'}
+DEFAULT_NAMES = {'Home': 'nav.home', 'Family Tree': 'nav.tree', 'Family Tree Canvas': 'nav.tree', 'Family Map': 'nav.map', 'Ask Stuart': 'nav.ask', 'Discoveries': 'nav.discoveries',
+                 'Family Stories': 'nav.familyStories', 'Settings': 'nav.settings'}
 
 
 def other_word(obj, field, lang, base):
@@ -146,20 +150,45 @@ def own_words(it, spec):
     return out
 
 
-def nav_entries(cfg):
-    """What the bar shows, in order: ('link', item), ('comment', item) or ('group', [(item, spec), ...]).
+def site_stories(cfg):
+    """The site's stories, oldest events first (stories.collect); empty for a site built without its folder."""
+    if '_stories' in cfg: return cfg['_stories']
+    if not cfg.get('_site_dir') or not cfg['pages'].get('stories'): return []
+    return stories.collect(cfg['_site_dir'], cfg)
 
-    The Discovery Timeline and the research page become one group, where the first of the two was. Either one alone is a plain link."""
+
+def nav_entries(cfg):
+    """What the bar shows, in order: ('link', item), ('comment', item), ('group', [(item, spec), ...]) for Research &
+    Discoveries, ('stories', {...}) for Family Stories and ('branches', {...}) for Branches.
+
+    The Discovery Timeline and the research page become one group, where the first of the two was. Either one alone is a plain link.
+    Family Stories takes the place of the first story page (or of a link to the Family Stories page), and lists every story in the
+    order of the events. Branches takes the place of its first page. A site that marks no page and has no story gets neither."""
     items = nav_items(cfg)
     links = [i for i in items if 'comment' not in i]
     tl_file = cfg['_pages'].get('timeline')
     tl = next((i for i in links if tl_file and i.get('href') == tl_file), None)
     ar = archive_item(cfg, links)
     if ar is tl: ar = None
-    out, placed = [], False
+    # Family Stories: only when there is a story to show
+    sf = cfg['_pages'].get('stories')
+    told = site_stories(cfg)
+    st_items = [i for i in links if sf and told and (i.get('section') == 'stories' or i.get('href') == sf)]
+    br = [i for i in links if i.get('section') == 'branches']
+    br_over = next((i for i in br if i.get('overview')), None)
+    br_spec = {'overview': br_over, 'items': [i for i in br if i is not br_over]}
+    out, placed, st_placed, br_placed = [], False, False, False
     for it in items:
         if 'comment' in it:
             out.append(('comment', it))
+        elif it in st_items:
+            if not st_placed:
+                out.append(('stories', {'file': sf, 'stories': told}))
+                st_placed = True
+        elif it in br and br_spec['items']:
+            if not br_placed:
+                out.append(('branches', br_spec))
+                br_placed = True
         elif it is tl or it is ar:
             if tl and ar:
                 if not placed:
@@ -169,6 +198,11 @@ def nav_entries(cfg):
                 out.append(('link', own_words(it, NAV_TIMELINE if it is tl else NAV_ARCHIVE)))
         else:
             out.append(('link', it))
+    if told and sf and not st_placed:
+        # only Markdown stories, and no link in nav: the dropdown goes before Ask Stuart, else at the end
+        ask = cfg['_pages'].get('ask')
+        at = next((n for n, e in enumerate(out) if e[0] == 'link' and ask and e[1].get('href') == ask), len(out))
+        out.insert(at, ('stories', {'file': sf, 'stories': told}))
     return out
 
 
@@ -211,6 +245,74 @@ def group_html(cfg, children, active):
     return lines
 
 
+# a gear: an eight-toothed cog around a small hole
+GEAR = ('<path d="M19.18 10.22 L21.50 10.65 L21.50 13.35 L19.18 13.78 L18.34 15.82 L19.68 17.76 L17.76 19.68 L15.82 18.34 L13.78 19.18 '
+        'L13.35 21.50 L10.65 21.50 L10.22 19.18 L8.18 18.34 L6.24 19.68 L4.32 17.76 L5.66 15.82 L4.82 13.78 L2.50 13.35 L2.50 10.65 L4.82 10.22 '
+        'L5.66 8.18 L4.32 6.24 L6.24 4.32 L8.18 5.66 L10.22 4.82 L10.65 2.50 L13.35 2.50 L13.78 4.82 L15.82 5.66 L17.76 4.32 L19.68 6.24 L18.34 8.18Z"/>'
+        '<circle cx="12" cy="12" r="3.1"/>')
+CHEVRON = '<svg class="nav-chevron" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>'
+
+
+def list_group_html(cfg, ident, kind, label_key, show_key, all_key, overview, entries, active):
+    """Family Stories or Branches: the name links to the overview page (when there is one) and a small button beside it
+    opens the list; without an overview the name itself is the button. entries: [(href, title markup, detail markup)]."""
+    label, l_attrs = dict_words(cfg, label_key)
+    current = active is not None and (active == overview or any(e[0] == active for e in entries))
+    lines = ['            <div class="nav-group nav-group--list nav-group--%s%s" data-nav-group>' % (kind, ' has-active' if current else '')]
+    if overview:
+        on = active == overview
+        show, s_attrs = dict_words(cfg, show_key)
+        lines += ['                <a class="nav-group-link%s" href="%s"%s><span%s>%s</span></a>' % (
+                      ' active' if current else '', esc(overview), ' aria-current="page"' if on else '', l_attrs, esc(label)),
+                  '                <button type="button" class="nav-group-toggle nav-group-toggle--split" aria-expanded="false" aria-controls="%s" aria-label="%s"%s>%s</button>' % (
+                      ident, esc(show), s_attrs.replace('data-label-', 'data-aria-label-'), CHEVRON)]
+    else:
+        lines += ['                <button type="button" class="nav-group-toggle%s" aria-expanded="false" aria-controls="%s">' % (' active' if current else '', ident),
+                  '                    <span class="nav-group-label"%s>%s</span>' % (l_attrs, esc(label)),
+                  '                    ' + CHEVRON,
+                  '                </button>']
+    lines += ['                <div class="nav-panel nav-panel--list" id="%s" role="group" aria-label="%s"%s>' % (ident, esc(label), l_attrs.replace('data-label-', 'data-aria-label-')),
+              '                    <div class="nav-panel-inner">']
+    if overview:
+        on = active == overview
+        all_text, a_attrs = dict_words(cfg, all_key)
+        lines.append('                        <a class="nav-panel-link nav-panel-all%s" href="%s"%s><span class="nav-panel-title"%s>%s</span></a>' % (
+            ' active' if on else '', esc(overview), ' aria-current="page"' if on else '', a_attrs, esc(all_text)))
+    lines.append('                        <ul class="nav-panel-list%s">' % (' nav-panel-list--wide' if len(entries) > 8 else ''))
+    for href, title, detail in entries:
+        on = href == active
+        lines.append('                            <li><a class="nav-panel-link%s" href="%s"%s><span class="nav-panel-text"><span class="nav-panel-title">%s</span>%s</span></a></li>' % (
+            ' active' if on else '', esc(href), ' aria-current="page"' if on else '', title, ('<span class="nav-panel-desc">%s</span>' % detail) if detail else ''))
+    lines += ['                        </ul>', '                    </div>', '                </div>', '            </div>']
+    return lines
+
+
+def stories_group_html(cfg, spec, active):
+    entries = []
+    for s in spec['stories']:
+        if s.get('titleObj'):
+            t, a = words(cfg, s['titleObj'], s.get('titleField') or 'label')
+            title = '<span%s>%s</span>' % (a, esc(t)) if a else esc(t)
+        else:
+            title = esc(s['title'])
+        fn = stories.period_fn(s)
+        entries.append((s['file'], title, stories.span(cfg, fn) if fn else ''))
+    return list_group_html(cfg, 'navGroupStories', 'stories', 'nav.familyStories', 'nav.showStories', 'nav.allStories', spec['file'], entries, active)
+
+
+def branches_group_html(cfg, spec, active):
+    entries = []
+    for it in spec['items']:
+        t, a = words(cfg, it, 'label')
+        entries.append((it.get('href') or '', '<span%s>%s</span>' % (a, esc(t)) if a else esc(t), ''))
+    over = spec['overview'].get('href') if spec['overview'] else None
+    if spec['overview']:
+        # a page lit through "match" (one of the branch pages the overview links to) lights the dropdown too
+        for m in spec['overview'].get('match') or []:
+            if m == active: active = over
+    return list_group_html(cfg, 'navGroupBranches', 'branches', 'nav.branches', 'nav.showBranches', 'nav.allBranches', over, entries, active)
+
+
 def nav_html(cfg, active):
     lang = i18n.settings(cfg)['default']
     site = cfg.get('site') or {}
@@ -226,11 +328,22 @@ def nav_html(cfg, active):
             lines.append('            <!-- %s -->' % str(it['comment']).replace('--', '-'))
         elif kind == 'group':
             lines += group_html(cfg, it, active)
+        elif kind == 'stories':
+            lines += stories_group_html(cfg, it, active)
+        elif kind == 'branches':
+            lines += branches_group_html(cfg, it, active)
         else:
             href = it.get('href') or ''
             on = href == active
             label, attrs = words(cfg, it, 'label')
             lines.append('            <a href="%s"%s%s>%s</a>' % (esc(href), ' class="active" aria-current="page"' if on else '', attrs, esc(label)))
+    sp = cfg['_pages'].get('settings')
+    if sp:
+        # the gear, at the far right: an icon with a tooltip on a wide bar, a labelled entry at the foot of the menu
+        on = active == sp
+        label, l_attrs = dict_words(cfg, 'nav.settings')
+        lines.append('            <a class="nav-settings%s" href="%s"%s><svg class="nav-gear" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">%s</svg>'
+                     '<span class="nav-settings-label"%s>%s</span></a>' % (' active' if on else '', esc(sp), ' aria-current="page"' if on else '', GEAR, l_attrs, esc(label)))
     lines += ['        </div>',
               '        <button class="nav-toggle" id="navToggle" aria-label="%s" aria-expanded="false" aria-controls="navLinks">' % esc(i18n.t(lang, 'nav.openMenu')),
               '            <span></span><span></span><span></span>',
@@ -242,6 +355,9 @@ def nav_html(cfg, active):
 
 def active_for(cfg, filename, nav_block=None):
     """Which nav link is lit on this page."""
+    # a page that has its own entry (a story or a branch in a dropdown, say) lights that entry, whatever its old bar marked
+    if filename and any(it.get('href') == filename for it in nav_items(cfg)):
+        return filename
     if nav_block:
         m = re.search(r'data-active="([^"]+)"', nav_block)
         if m: return m.group(1)
@@ -316,6 +432,13 @@ def norm_path(p):
     return p
 
 
+def prefs_head(cfg, ctx):
+    """The visitor's own settings (text size, motion), read in the head so the page is drawn with them from the start.
+    Every page of a site with the settings page has it."""
+    if not cfg['_pages'].get('settings'): return []
+    return ['<script src="%sprefs.js"></script>' % ctx['base']]
+
+
 def visitor_head(cfg, ctx):
     """The visitor files, in the head so the page can be held back until "Who are you?" is answered. Nothing for a site without visitor."""
     if not cfg.get('_visitor'): return []
@@ -374,6 +497,7 @@ def render_engine_page(kind, template, cfg, ctx, extra=None):
     if cfg.get('_media') and 'media-viewer.css' not in css:
         head += media_css(cfg, ctx)
     head += tail_css(cfg, ctx)
+    head += prefs_head(cfg, ctx)
     head += visitor_head(cfg, ctx)
     scripts = settings_scripts(ctx) + ['<script src="%s%s"></script>' % (ctx['base'], j) for j in js]
     if cfg.get('_media') and 'media-viewer.js' not in js:
@@ -489,7 +613,7 @@ def process_site_page(src, filename, cfg, ctx, widget_opts):
     # the head ends with Stuart's stylesheet, the theme and nav.css
     i = src.lower().rfind('</head>')
     if i >= 0:
-        src = src[:i] + '\n'.join(media_css(cfg, ctx) + tail_css(cfg, ctx) + visitor_head(cfg, ctx)) + '\n' + src[i:]
+        src = src[:i] + '\n'.join(media_css(cfg, ctx) + tail_css(cfg, ctx) + prefs_head(cfg, ctx) + visitor_head(cfg, ctx)) + '\n' + src[i:]
     # the body ends with the settings, the menu script, the archival viewer and Stuart's button
     tail = settings_scripts(ctx) + media_script(cfg, ctx)
     src = mark_assets(src, cfg)

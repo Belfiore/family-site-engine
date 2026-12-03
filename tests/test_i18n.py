@@ -310,7 +310,11 @@ class TestGermanBuild(Base):
         cfg = read(os.path.join(out, 'site-config.js'))
         self.assertIn('"language"', cfg)
         self.assertRegex(cfg, r'"available":\s*\[\s*"en",\s*"de"\s*\]')
-        self.assertIn('lang-switch', read(os.path.join(out, 'engine', VERSION, 'nav.js')))      # the switcher is drawn by the nav script
+        # the choice is made on the Settings page, not in the bar
+        self.assertNotIn('lang-switch', read(os.path.join(out, 'engine', VERSION, 'nav.js')))
+        settings = read(os.path.join(out, 'settings.html'))
+        self.assertIn('name="lang" value="de"', settings)
+        self.assertIn('data-label-de="Einstellungen"', settings)
         # the scripts carry both languages' words
         engine = os.path.join(out, 'engine', VERSION)
         word = i18n.raw('de', 'map.modeExplore')

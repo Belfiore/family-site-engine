@@ -14,6 +14,8 @@
      FamilyVisitor.skip()       remember that the visitor chose not to say
      FamilyVisitor.clear()      forget, so the visitor is asked again next time
      FamilyVisitor.change()     open the picker
+     FamilyVisitor.person()     a promise of the chosen person's record, or null (read again after a change)
+     FamilyVisitor.photo(p)     the picture the site allows for that person, or ''
      FamilyVisitor.on(fn)       fn({ id, status, reason }) whenever any of the above changes things
    and the same news as a "familyvisitor:change" event on window. */
 (function () {
@@ -23,7 +25,7 @@
     var ROOT = '/';
     try { if (script && script.src) ROOT = new URL('../../', script.src).pathname; } catch (_) {}
     var KEY = 'fs.visitor.v1:' + ROOT;
-    var REDUCE = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    var REDUCE = (window.FamilyPrefs ? window.FamilyPrefs.reduceMotion() : !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches));
     var subs = [];
 
     // ------------------------------------------------------------------ what is remembered on this device
@@ -89,7 +91,6 @@
         var d = { id: rec && rec.id || null, status: status(), reason: reason };
         subs.slice().forEach(function (f) { try { f(d); } catch (_) {} });
         try { window.dispatchEvent(new CustomEvent('familyvisitor:change', { detail: d })); } catch (_) {}
-        paintChip();
     }
     function set(id, quiet) { if (typeof id !== 'string' || !id) return; rec = { id: id, skipped: false }; write(rec); if (!quiet) emit('set'); }
     function skip() { rec = { id: null, skipped: true }; write(rec); emit('skip'); }
@@ -98,6 +99,8 @@
         enabled: true, status: status, id: function () { return rec && rec.id || null; },
         set: function (id) { set(id); }, skip: skip, clear: clear, change: function () { open(false); },
         on: function (f) { if (typeof f === 'function') subs.push(f); },
+        person: function () { return loadPeople().then(function (people) { return rec && rec.id ? find(people, rec.id) : null; }); },
+        photo: function (p) { return p ? photoOf(p) : ''; },
         ready: null
     };
     api.ready = loadPeople().then(function (people) { return rec && rec.id ? find(people, rec.id) : null; });
@@ -250,59 +253,9 @@
         });
     }
 
-    // ------------------------------------------------------------------ the small control in the navigation bar
-    var chip = null, menu = null;
-    function who() { return loadPeople().then(function (people) { return rec && rec.id ? find(people, rec.id) : null; }); }
-    function paintChip() {
-        if (!chip) return;
-        who().then(function (p) {
-            var label = p ? firstName(p) : I.t('visitor.chip');
-            chip.querySelector('.fv-chip-text').textContent = label;
-            chip.classList.toggle('is-quiet', !p);
-            chip.setAttribute('aria-label', p ? I.t('visitor.chipAria', { name: p.displayName }) : I.t('visitor.chipAriaNone'));
-            if (menu) {
-                menu.querySelector('.fv-menu-line').textContent = p ? I.t('visitor.viewing', { name: p.displayName }) : I.t('visitor.notSaid');
-                menu.querySelector('[data-act=forget]').hidden = !rec;
-                menu.querySelector('[data-act=change]').textContent = p ? I.t('visitor.notYou') : I.t('visitor.choose');
-            }
-        });
-    }
-    function mountChip() {
-        var host = doc.querySelector('.main-nav .nav-inner');
-        if (!host || chip) return;
-        var access = (window.FamilySite || {}).access;
-        chip = el('button', { type: 'button', class: 'fv-chip', 'aria-haspopup': 'true', 'aria-expanded': 'false' }, [el('span', { class: 'fv-chip-dot', 'aria-hidden': 'true' }), el('span', { class: 'fv-chip-text' }), el('span', { class: 'fv-chip-caret', 'aria-hidden': 'true' })]);
-        menu = el('div', { class: 'fv-menu', role: 'group', 'aria-label': I.t('visitor.group'), hidden: '' });
-        menu.appendChild(el('p', { class: 'fv-menu-line' }));
-        menu.appendChild(el('button', { type: 'button', 'data-act': 'change', class: 'fv-menu-btn' }));
-        menu.appendChild(el('button', { type: 'button', 'data-act': 'forget', class: 'fv-menu-btn', text: I.t('visitor.forget') }));
-        if (access && access.logout) menu.appendChild(el('button', { type: 'button', 'data-act': 'lock', class: 'fv-menu-btn', text: I.t('visitor.lock') }));
-        menu.appendChild(el('p', { class: 'fv-menu-fine', text: I.t('visitor.menuFine') }));
-        var wrap = el('div', { class: 'fv-wrap' }, [chip]);
-        var toggle = host.querySelector('.nav-toggle');
-        host.insertBefore(wrap, toggle || null);
-        // the menu hangs off the body, not the bar, so no stacking rule of the page can put it behind the page's own controls
-        doc.body.appendChild(menu);
-        function place() { var r = chip.getBoundingClientRect(); menu.style.top = Math.round(r.bottom + 8) + 'px'; menu.style.right = Math.max(12, Math.round(innerWidth - r.right)) + 'px'; }
-        function shut() { menu.hidden = true; chip.setAttribute('aria-expanded', 'false'); }
-        chip.addEventListener('click', function (e) { e.stopPropagation(); var o = menu.hidden; if (o) place(); menu.hidden = !o; chip.setAttribute('aria-expanded', String(o)); if (o) { var b = menu.querySelector('button:not([hidden])'); if (b) b.focus({ preventScroll: true }); } });
-        window.addEventListener('resize', function () { if (!menu.hidden) place(); });
-        doc.addEventListener('click', function (e) { if (!menu.hidden && !wrap.contains(e.target) && !menu.contains(e.target)) shut(); });
-        doc.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !menu.hidden) { shut(); chip.focus(); } });
-        menu.addEventListener('click', function (e) {
-            var b = e.target.closest && e.target.closest('[data-act]'); if (!b) return;
-            shut();
-            var act = b.getAttribute('data-act');
-            if (act === 'change') open(false);
-            else if (act === 'forget') clear();
-            else if (act === 'lock') fetch(access.logout, { method: 'POST', credentials: 'same-origin' }).then(function () { location.reload(); }, function () { location.reload(); });
-        });
-        paintChip();
-    }
-
     // ------------------------------------------------------------------ start
+    // Changing or forgetting who you are is on the Settings page (settings.js), behind the gear in the bar.
     function start() {
-        mountChip();
         if (!rec) open(true);
     }
     if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start); else start();

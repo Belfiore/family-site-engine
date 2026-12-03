@@ -31,7 +31,7 @@
     var IMG = /\.(jpe?g|png|gif|webp|avif|bmp)(?:[?#].*)?$/i, PDF = /\.pdf(?:[?#].*)?$/i;
 
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-    function reduced() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+    function reduced() { return (window.FamilyPrefs ? window.FamilyPrefs.reduceMotion() : !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)); }
     function clean(v) { v = typeof v === 'string' ? v.trim() : ''; return v && !/^\s*(javascript|data|vbscript):/i.test(v) ? v : ''; }
 
     // ---- what a source offers

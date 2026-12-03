@@ -226,6 +226,18 @@ function buildSite(tmp) {
         await ctx.close();
     }
 
+    section('A light bar: the group name looks like the links');
+    {
+        // a site that styles its own links dark (Kohlmann's bar is cream): the button is not a link, so the engine copies the look
+        const { ctx, page } = await open({ viewport: { width: 1440, height: 900 } }, 'index.html');
+        await page.addStyleTag({ content: '.nav-links a { color: rgb(58, 47, 36) !important; font-family: Georgia, serif !important; letter-spacing: 3px !important; }' });
+        await page.evaluate(() => document.dispatchEvent(new Event('heritage:change')));
+        await sleep(500);     // the button's own colour fades in too
+        const look = await page.evaluate(() => { const s = getComputedStyle(document.querySelector('.nav-group-toggle')); return [s.color, s.fontFamily, s.letterSpacing].join(' | '); });
+        check(look === 'rgb(58, 47, 36) | Georgia, serif | 3px', 'the group name takes the colour, type and spacing of the links', look);
+        await ctx.close();
+    }
+
     section('Phone, landscape: a short screen');
     {
         const { ctx, page } = await open({ viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true }, 'index.html');

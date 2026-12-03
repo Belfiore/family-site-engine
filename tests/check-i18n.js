@@ -70,7 +70,13 @@ function timelineSite(tmp) {
         return page;
     }
     const lang = page => page.evaluate(() => document.documentElement.getAttribute('lang'));
-    const stored = page => page.evaluate(k => { try { return localStorage.getItem(k); } catch (e) { return 'error'; } }, KEY);
+    // the choice is kept for one site: fse-language:<path of the site> (an older choice under the bare key still counts)
+    const stored = page => page.evaluate(k => { try { return localStorage.getItem(k + ':' + window.FamilyPrefs.root); } catch (e) { return 'error'; } }, KEY);
+    // the language is chosen on the Settings page; choosing loads it again in that language
+    async function chooseLang(page, site, code) {
+        if (!/\/settings\.html$/.test(new URL(page.url()).pathname)) await page.goto(srv[site].url + '/settings.html', { waitUntil: 'load' });
+        await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.locator('label[for="stg-lang-' + code + '"]').click()]);
+    }
     const navText = page => page.locator('.nav-links a').allTextContents().then(a => a.map(s => s.trim()));
     const store = l => ({ fn: v => { try { localStorage.setItem('fse-language', v); } catch (e) { /* none */ } }, arg: l });
     const treeReady = page => page.waitForFunction(() => document.documentElement.classList.contains('tc-ready'));
@@ -85,31 +91,36 @@ function timelineSite(tmp) {
     {
         const page = await open('plain', '/family-tree.html', store('de'));
         check(await page.locator('.lang-switch').count() === 0, 'no switcher');
+        await page.goto(srv.plain.url + '/settings.html', { waitUntil: 'load' });
+        check(await page.locator('#language').count() === 0, 'and no language section in Settings');
+        await page.goto(srv.plain.url + '/family-tree.html', { waitUntil: 'load' }); await treeReady(page);
         check(await lang(page) === 'en-GB', 'the html lang is the site\'s own', await lang(page));
         check((await navText(page)).includes('Family Tree Canvas') && !(await navText(page)).includes('Stammbaum'), 'a saved German choice is ignored where German is not offered');
         check((await page.locator('h1').first().textContent()).trim() === EN['tree.heading'], 'the tree heading is the English words');
         await page.context().close();
     }
 
-    section('Two languages: the switcher');
+    section('Two languages: chosen in Settings');
     {
         const page = await open('both', '/family-tree.html');
-        const sw = page.locator('.lang-switch');
-        check(await sw.count() === 1, 'one switcher in the header');
-        check((await sw.locator('button').allTextContents()).map(s => s.trim()).join('|') === 'EN|DE', 'it reads EN | DE', await sw.textContent());
-        check(await sw.locator('button[aria-pressed="true"]').textContent().then(s => s.trim()) === 'EN', 'English is pressed by default');
+        check(await page.locator('.lang-switch').count() === 0, 'no switcher in the bar: the gear leads to Settings');
         check(await lang(page) === 'en-GB', 'the html lang stays English', await lang(page));
         check(await stored(page) === null, 'nothing is saved before a choice is made');
         check(!(await navText(page)).includes('Stammbaum'), 'the bar is in English');
-        await page.locator('.lang-switch button', { hasText: 'DE' }).click();
-        await page.waitForLoadState('load');
+        await page.goto(srv.both.url + '/settings.html', { waitUntil: 'load' });
+        const radios = page.locator('#language input[name="lang"]');
+        check(await radios.count() === 2 && (await page.locator('#language .stg-opt').allTextContents()).map(s => s.trim()).join('|') === 'English|Deutsch', 'Settings offers English and Deutsch');
+        check(await page.locator('#stg-lang-en').isChecked(), 'English is chosen by default');
+        await chooseLang(page, 'both', 'de');
+        check(await page.locator('#stg-lang-de').isChecked() && (await page.locator('h1').first().textContent()).trim() === DE['settings.heading'], 'Settings comes back in German with Deutsch chosen');
+        await page.waitForSelector('.stg-toast:not([hidden])', { timeout: 3000 }).then(() => check(true, 'and says it was saved'), () => check(false, 'and says it was saved'));
+        await page.goto(srv.both.url + '/family-tree.html', { waitUntil: 'load' });
         await treeReady(page);
         check(await stored(page) === 'de', 'the choice is saved in localStorage', await stored(page));
         check(await lang(page) === 'de', '<html lang> follows the choice', await lang(page));
         const nav = await navText(page);
         check(nav.includes(DE['nav.tree']) && nav.includes('Die Moreaus') && nav.includes(DE['nav.ask']), 'the bar is in German, with the site\'s own German label', nav.join(','));
         check((await page.locator('h1').first().textContent()).trim() === DE['tree.heading'], 'the tree heading is German');
-        check(await page.locator('.lang-switch button[aria-pressed="true"]').textContent().then(s => s.trim()) === 'DE', 'DE is pressed');
         if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'tree-de.png') });
         // the choice carries to the other pages and survives a reload
         await page.goto(srv.both.url + '/map.html', { waitUntil: 'load' });
@@ -122,8 +133,7 @@ function timelineSite(tmp) {
         await page.goto(srv.both.url + '/index.html', { waitUntil: 'load' });
         check((await navText(page)).includes(DE['nav.home']), 'the home page bar is German');
         // and back
-        await page.locator('.lang-switch button', { hasText: 'EN' }).click();
-        await page.waitForLoadState('load');
+        await chooseLang(page, 'both', 'en');
         check(await stored(page) === 'en' && await lang(page) === 'en-GB', 'back to English restores the page language', await lang(page));
         check((await navText(page)).includes('Family Tree Canvas'), 'and the English bar');
         await page.context().close();
@@ -134,8 +144,8 @@ function timelineSite(tmp) {
         const page = await open('deDefault', '/family-tree.html');
         check(await lang(page) === 'de', 'German by default: <html lang="de">');
         check((await navText(page)).includes(DE['nav.tree']), 'German bar without any choice');
-        await page.locator('.lang-switch button', { hasText: 'EN' }).click();
-        await page.waitForLoadState('load');
+        await chooseLang(page, 'deDefault', 'en');
+        await page.goto(srv.deDefault.url + '/family-tree.html', { waitUntil: 'load' });
         check(await stored(page) === 'en' && (await navText(page)).includes('Family Tree Canvas'), 'a visitor can choose English over a German default');
         await page.context().close();
         const only = await open('german', '/family-tree.html', store('en'));

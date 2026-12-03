@@ -21,7 +21,10 @@ function familyI18nRuntime(root) {
     var dicts = {}, I = { version: 1 };
     // read when asked, not when this script runs: a script in the head can load before the site's settings do
     function site() { return (root.FamilySite && root.FamilySite.language) || null; }
-    function stored() { try { return root.localStorage.getItem(KEY); } catch (e) { return null; } }
+    // the choice is kept for this site only (fse-language:<path of the site>); a choice made before that, under the
+    // old key shared by every site at the address, is still honoured until the visitor chooses again
+    function scoped() { var P = root.FamilyPrefs; return P && P.root ? KEY + ':' + P.root : KEY; }
+    function stored() { try { return root.localStorage.getItem(scoped()) || root.localStorage.getItem(KEY); } catch (e) { return null; } }
     var forced = null;
     Object.defineProperty(I, 'default', { get: function () { var s = site(); return (s && s.default) || 'en'; } });
     Object.defineProperty(I, 'available', { get: function () { var s = site(); return (s && s.available) || [I.default]; } });
@@ -173,10 +176,12 @@ function familyI18nRuntime(root) {
     };
     I.set = function (lang) {
         if (I.available.indexOf(lang) < 0) return;
-        try { root.localStorage.setItem(KEY, lang); } catch (e) { /* the choice lasts until the page is closed */ }
+        try { root.localStorage.setItem(scoped(), lang); } catch (e) { /* the choice lasts until the page is closed */ }
         forced = lang;
         if (root.location) root.location.reload();
     };
+    // back to the site's default language; written down rather than removed, so an older choice shared with other sites does not come back
+    I.forget = function () { try { root.localStorage.setItem(scoped(), I.default); } catch (e) {} };
     I.htmlLang = function (original) {
         if (I.lang === 'en' && /^en\b/i.test(original || 'en')) return original || 'en';
         return I.lang;

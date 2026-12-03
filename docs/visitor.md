@@ -12,9 +12,9 @@ It is a **preference, not a login**. It proves nothing and unlocks nothing. Anyo
 4. A short welcome (about two seconds, any key or tap skips it), then the page. On the family tree the view glides to their card, which is marked "YOU", and "how are we related" starts from them.
 5. Next time, nothing is asked: the page opens straight on them.
 
-A small control in the navigation bar shows their first name, with a chevron so that it reads as a menu. It opens a menu: who is being shown, "Not you? Choose someone else", "Forget me on this device", and (on a protected site) "Lock this device". The choices are bordered buttons. It says in plain words that it is only a preference, kept on the device, never sent anywhere.
+Changing or forgetting the choice is on the [Settings](settings.md) page, behind the gear at the far right of the bar: it shows who is being shown, with "Choose someone else" (or "Choose who you are"), "Forget me on this device", and on a protected site "Lock this device". It says in plain words that this is only a preference, kept on the device, never sent anywhere. (Until engine 2.0.0 this was a small control in the bar itself.)
 
-A visitor who is not in the tree, or does not want to say, chooses "Continue without choosing". The site then looks exactly as it always did. That choice is remembered too, so they are not asked on every page, and the control stays as a quiet "Who are you?" in case they change their mind.
+A visitor who is not in the tree, or does not want to say, chooses "Continue without choosing". The site then looks exactly as it always did. That choice is remembered too, so they are not asked on every page, and Settings still offers "Choose who you are" in case they change their mind.
 
 Matching is forgiving. It ignores capitals and accents ("zoe" finds Zoë), copes with a letter missing, extra or swapped ("Danial", "hartly"), accepts a half-typed name ("Zoë hart"), and searches every name the data holds for a person: given names, surname, `knownAs`, and each of `nameVariants` (so a maiden name finds the person and says "Kate Marsh (maiden name)"). An empty field lists nobody, so the list cannot be used to browse the family.
 

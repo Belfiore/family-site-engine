@@ -26,7 +26,7 @@
     var PAGES = SITE.pages || { home: 'index.html', tree: 'family-tree.html', map: 'map.html', ask: 'ask.html' };
     var FAMILY = (SITE.site && I.pick(SITE.site, 'familyName')) || I.t('stuart.family');
     var ENGINE = ['archive-kin.js', 'archive-dates.js', 'archive-search.js', 'archive-core.js'].map(function (f) { return BASE + f; });
-    var REDUCE = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    var REDUCE = (window.FamilyPrefs ? window.FamilyPrefs.reduceMotion() : !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches));
     var HERE = decodeURIComponent(location.pathname.split('/').pop() || PAGES.home || 'index.html');
     var uid = 0;
 
@@ -632,6 +632,10 @@
         if (avoid) {
             place();
             window.addEventListener('resize', place);
+            // the page may still be filling in (the Settings page draws its sections as the scripts arrive): place again
+            // as soon as its size changes, rather than at the next check
+            window.addEventListener('load', place);
+            if (window.ResizeObserver) new ResizeObserver(function () { place(); }).observe(document.body);
             // the page's controls change as people use it (the map's timeline, the tree's minimap): check now and then
             setInterval(function () { if (!document.hidden && !panel.classList.contains('is-open')) place(); }, 700);
         }

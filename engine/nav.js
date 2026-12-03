@@ -149,7 +149,7 @@
     }
 
     // ---------------------------------------------------------------- a site with more than one language
-    // The bar says which words to use for its links (data-label-de="Stammbaum"), and the visitor's choice is kept in this browser.
+    // The bar says which words to use for its links (data-label-de="Stammbaum"); the visitor's choice is kept in this browser.
     function language() {
         I.syncHtml();
         if (!I.switcher && I.default === 'en') return;
@@ -162,29 +162,58 @@
         for (var m = 0; m < marked.length; m++) marked[m].innerHTML = marked[m].getAttribute('data-html-' + I.lang);
         var aria = bar.querySelectorAll('[data-aria-label-' + I.lang + ']');
         for (var a = 0; a < aria.length; a++) aria[a].setAttribute('aria-label', aria[a].getAttribute('data-aria-label-' + I.lang));
-        var nav = bar.querySelector('.nav-inner');
         bar.setAttribute('aria-label', I.t('nav.site'));
         var tg = bar.querySelector('.nav-toggle');
         if (tg && tg.getAttribute('aria-expanded') !== 'true') tg.setAttribute('aria-label', I.t('nav.openMenu'));
-        if (!I.switcher || !nav || nav.querySelector('.lang-switch')) return;
-        var box = document.createElement('div');
-        box.className = 'lang-switch';
-        box.setAttribute('role', 'group');
-        box.setAttribute('aria-label', I.t('nav.language'));
-        I.available.forEach(function (code, n) {
-            if (n) { var bar2 = document.createElement('span'); bar2.setAttribute('aria-hidden', 'true'); bar2.textContent = '|'; box.appendChild(bar2); }
-            var b = document.createElement('button');
-            b.type = 'button';
-            b.setAttribute('lang', code);
-            b.textContent = code.toUpperCase();
-            b.title = I.t('lang.' + code);
-            b.setAttribute('aria-label', I.t('lang.' + code));
-            b.setAttribute('aria-pressed', code === I.lang ? 'true' : 'false');
-            b.addEventListener('click', function () { if (code !== I.lang) I.set(code); });
-            box.appendChild(b);
-        });
-        nav.insertBefore(box, tg || null);
+        // the choice itself is made on the Settings page (settings.js), behind the gear
+    }
+    // ---------------------------------------------------------------- does the bar hold its links?
+    // Below 1180 pixels the bar is a menu (nav.css). Above that, long names, a wide heritage font or the visitor's larger
+    // text can still be too much for one row: then the bar becomes the menu too (data-nav-fit="menu"), rather than run
+    // off the side. Measured with the links laid out in a row, on load, when the fonts arrive and when the size changes.
+    // ---------------------------------------------------------------- the dropdown names look like the links
+    // A site styles its own links (.nav-links a), and a dropdown name is a button, which that styling does not reach. So the
+    // button takes the colour and type of a plain link in the bar. On a light bar this is the difference between a readable
+    // name and white text on cream.
+    function match(bar, links) {
+        var a = [].filter.call(links.querySelectorAll('a'), function (x) {
+            return x.offsetParent && !x.classList.contains('active') && !x.classList.contains('nav-settings') && !x.closest('.nav-group');
+        })[0];
+        if (!a) return;
+        // a style change fades the links to their new colour: read the colour they end on, not one on the way
+        var was = a.style.transition;
+        a.style.transition = 'none';
+        var cs = window.getComputedStyle(a);
+        bar.style.setProperty('--nav-link-color', cs.color);
+        bar.style.setProperty('--nav-link-font', cs.fontFamily);
+        bar.style.setProperty('--nav-link-spacing', cs.letterSpacing);
+        bar.style.setProperty('--nav-link-size', cs.fontSize);
+        a.style.transition = was;
+    }
+    function fit() {
+        var bar = document.querySelector('.main-nav'), inner = bar && bar.querySelector('.nav-inner'), links = bar && bar.querySelector('.nav-links');
+        if (!inner || !links) return;
+        match(bar, links);
+        var was = bar.getAttribute('data-nav-fit');
+        if (was) bar.removeAttribute('data-nav-fit');
+        var tight = false;
+        if (!menuMode()) {
+            var logo = inner.querySelector('.nav-logo');
+            var cs = window.getComputedStyle(inner);
+            var room = inner.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+            var need = (logo ? logo.getBoundingClientRect().width : 0) + parseFloat(cs.columnGap || cs.gap || 0) + links.scrollWidth;
+            tight = need > room + 1 || inner.scrollWidth > inner.clientWidth + 1;
+        }
+        if (tight) bar.setAttribute('data-nav-fit', 'menu');
+        if (!!was !== tight) closeGroups(null);
     }
     language();
     groups();
+    fit();
+    var fitWidth = window.innerWidth;
+    window.addEventListener('resize', function () { if (window.innerWidth !== fitWidth) { fitWidth = window.innerWidth; fit(); } });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+    window.addEventListener('load', fit);
+    if (window.FamilyPrefs) window.FamilyPrefs.on(function () { setTimeout(fit, 0); });
+    document.addEventListener('heritage:change', function () { setTimeout(fit, 50); });     // a style with wider type
 })();

@@ -447,10 +447,12 @@ def check_links_to_off_pages(site, cfg):
 
 def check_features(site, cfg):
     """The settings of the optional features that need more than the schema (private access, visitor identity)."""
-    import access, heritage
+    import access, heritage, stories
     errors, warnings = access.check(cfg, site)
     e2, w2 = heritage.check(cfg)
     errors, warnings = errors + e2, warnings + w2
+    e3, w3 = stories.validate_pages(site, cfg)          # pages marked as stories or branches in nav
+    errors, warnings = errors + e3, warnings + w3
     return {'errors': errors, 'warnings': warnings}
 
 

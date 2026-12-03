@@ -76,7 +76,10 @@ class Case(unittest.TestCase):
 
     def nav_links(self, page='index.html'):
         nav = re.search(r'<div class="nav-links".*?</nav>', self.site.text(page), re.S).group(0)
-        return re.findall(r'<a href="([^"]+)"', nav)
+        out = []          # every page the bar links to, once, in order (the dropdowns' pages too), but not the gear
+        for h in re.findall(r'<a\b[^>]*\bhref="([^"]+)"', nav):
+            if h not in out and h != 'settings.html': out.append(h)
+        return out
 
 
 # ---------------------------------------------------------------------------------------------- the switches
@@ -270,13 +273,21 @@ class TestStories(Case):
         self.assertIsNone(stories.date_info('1923-02-30'))
         self.assertIsNone(stories.date_info('last spring'))
 
-    def test_the_list_is_newest_first_and_the_undated_go_last(self):
+    def test_the_list_is_in_the_order_of_the_events_and_the_undated_go_last(self):
         for name, date in (('a-old', '1901'), ('b-new', '1990-05-01'), ('c-mid', '1950-01')):
             self.site.story(name, title=name, date=date)
         self.site.story('d-none', title='d-none')
         self.ok()
-        order = re.findall(r'<h2><a href="(story-[^"]+)"', self.site.text('stories.html'))
-        self.assertEqual(order, ['story-b-new.html', 'story-c-mid.html', 'story-a-old.html', 'story-d-none.html'])
+        want = ['story-a-old.html', 'story-c-mid.html', 'story-b-new.html', 'story-d-none.html']
+        self.assertEqual(re.findall(r'<a class="fs-card-link" href="(story-[^"]+)"', self.site.text('stories.html')), want)
+        # the dropdown in the bar has the same order
+        self.assertEqual([h for h in self.nav_links() if h.startswith('story-')], want)
+
+    def test_order_comes_before_the_dates(self):
+        self.site.story('a', title='A', date='1901')
+        self.site.story('b', title='B', date='1990', order='1')
+        self.ok()
+        self.assertEqual(re.findall(r'<a class="fs-card-link" href="(story-[^"]+)"', self.site.text('stories.html')), ['story-b.html', 'story-a.html'])
 
     def test_a_story_page(self):
         self.site.story('crossing', title='The Crossing', date='1923-04-02', cover='images/people/arthur-hartley.png', coverAlt='Arthur',
@@ -289,7 +300,8 @@ class TestStories(Case):
         self.assertIn('<a href="family-tree.html#/person/arthur-hartley">Arthur Hartley</a>', page)
         self.assertIn('<h2>Leaving</h2>', page)
         self.assertIn('<title>The Crossing | Hartley &amp; Moreau</title>', page)
-        self.assertIn('class="active" aria-current="page">Stories', page)
+        self.assertIn('class="nav-group-link active" href="stories.html"', page)
+        self.assertIn('href="story-crossing.html" aria-current="page"', page)
         self.assertIn(BASE + 'content-pages.css', page)
         self.assertIn('site-config.js', page)
 
@@ -370,9 +382,120 @@ class TestStories(Case):
         self.site.story('one', title='One', date='1900')
         self.site.story('two', title='Two', date='1950')
         self.ok()
-        self.assertIn('href="story-one.html"', self.site.text('story-two.html'))
-        self.assertIn('class="cp-older"', self.site.text('story-two.html'))
-        self.assertIn('class="cp-newer"', self.site.text('story-one.html'))
+        self.assertIn('<a class="cp-earlier" href="story-one.html">', self.site.text('story-two.html'))
+        self.assertIn('<a class="cp-later" href="story-two.html">', self.site.text('story-one.html'))
+
+
+# ---------------------------------------------------------------------------------------------- the site's own story pages, Branches
+class TestStoryPages(Case):
+    """Pages of the site's own marked "section": "stories" or "branches" in nav (build/stories.py, build/pages.py)."""
+    PAGE = ('<!DOCTYPE html><html><head><title>t</title></head><body><nav class="main-nav"><a href="index.html">Home</a>'
+            '<img src="images/people/thomas-hartley.png" alt="in the bar"></nav><main><h1>{t}</h1>'
+            '<div class="photo-figure"><img src="images/records/marriage-1874.png" alt="The register"><p class="caption">A caption that is long enough to be taken for the story if it were read.</p></div>'
+            '<p>Short.</p><p>Thomas married in Leeds in 1874. The register names both fathers \u2014 weavers. It was a Sunday. A fourth sentence is left off.</p>'
+            '<p>{more}</p></main><footer><p>Footer words that are not part of the story at all, however many there are.</p></footer></body></html>')
+
+    def page(self, name, title, words=300):
+        self.site.write(name, self.PAGE.format(t=title, more=' '.join(['word'] * words)))
+
+    def mark(self, items):
+        def fn(cfg):
+            ask = [i for i in cfg['nav'] if i.get('href') == 'ask.html']
+            cfg['nav'] = [i for i in cfg['nav'] if i.get('href') != 'ask.html'] + items + ask
+        self.site.config(fn)
+
+    def test_a_marked_page_is_a_story_with_what_its_page_says(self):
+        self.page('wedding.html', 'The Wedding')
+        self.mark([{'href': 'wedding.html', 'label': 'The Wedding', 'section': 'stories'}])
+        self.ok()
+        page = self.site.text('stories.html')
+        self.assertIn('href="wedding.html"', page)
+        self.assertIn('<img src="images/records/marriage-1874.png" alt="The register"', page, 'the first picture of the story, not of the bar')
+        self.assertIn('Thomas married in Leeds in 1874. The register names both fathers, weavers. It was a Sunday.</p>', page,
+                      'the first paragraph of the story (not a caption, not a short line), three sentences, no long dash')
+        self.assertNotIn('Footer words', page)
+        self.assertIn('2 min read', page)
+        self.assertNotIn('fs-period', page, 'no date was given, so none is shown')
+        self.assertNotIn('fs-place', page)
+        # the bar: one dropdown, the page is not a link of its own any more, and keeps its file name
+        bar = re.search(r'<div class="nav-links".*?</nav>', self.site.text('index.html'), re.S).group(0)
+        self.assertIn('nav-group--stories', bar)
+        self.assertNotIn('<a href="wedding.html">', bar)
+        self.assertTrue(self.site.has('wedding.html'))
+        self.assertIn('href="wedding.html" aria-current="page"', self.site.text('wedding.html'))
+
+    def test_what_the_site_writes_wins_and_nothing_is_made_up(self):
+        self.page('a.html', 'A')
+        self.page('b.html', 'B')
+        self.mark([{'href': 'b.html', 'label': 'B', 'section': 'stories',
+                    'story': {'from': '1890', 'to': '1930', 'places': ['Leeds', 'Soho'], 'summary': 'Our own words.', 'cover': 'images/people/arthur-hartley.png', 'coverAlt': 'Arthur'}},
+                   {'href': 'a.html', 'label': 'A', 'section': 'stories', 'story': {'from': '1874-06'}}])
+        self.ok()
+        page = self.site.text('stories.html')
+        self.assertEqual(re.findall(r'<a class="fs-card-link" href="([^"]+)"', page), ['a.html', 'b.html'], 'the order of the events, not of nav')
+        self.assertIn('<time datetime="1890">1890 to 1930</time>', page)
+        self.assertIn('<time datetime="1874-06">June 1874</time>', page)
+        self.assertIn('Leeds \u00b7 Soho', page)
+        self.assertIn('<p class="fs-card-summary">Our own words.</p>', page)
+        self.assertIn('src="images/people/arthur-hartley.png" alt="Arthur"', page)
+
+    def test_a_bad_date_stops_the_build(self):
+        self.page('a.html', 'A')
+        self.mark([{'href': 'a.html', 'label': 'A', 'section': 'stories', 'story': {'from': 'spring 1890'}}])
+        code, log = self.site.build()
+        self.assertNotEqual(code, 0)
+        self.assertIn('story.from', log)
+
+    def test_branches(self):
+        for n in ('branches.html', 'b1.html', 'b2.html'): self.page(n, n)
+        self.mark([{'href': 'branches.html', 'label': 'Branches', 'section': 'branches', 'overview': True},
+                   {'href': 'b1.html', 'label': 'One', 'section': 'branches'}, {'href': 'b2.html', 'label': 'Two', 'section': 'branches'}])
+        self.ok()
+        bar = re.search(r'<div class="nav-links".*?</nav>', self.site.text('b2.html'), re.S).group(0)
+        self.assertIn('<a class="nav-group-link active" href="branches.html"><span>Branches</span></a>', bar)
+        self.assertEqual(re.findall(r'<li><a class="nav-panel-link[^"]*" href="([^"]+)"', bar), ['b1.html', 'b2.html'])
+        self.assertIn('href="b2.html" aria-current="page"', bar)
+        self.assertFalse(self.site.has('stories.html'), 'branches alone make no Family Stories page')
+
+    def test_stories_off_leaves_the_marked_pages_as_plain_links(self):
+        self.page('a.html', 'A')
+        self.mark([{'href': 'a.html', 'label': 'A', 'section': 'stories'}])
+        self.site.pages(stories=False)
+        self.ok()
+        self.assertFalse(self.site.has('stories.html'))
+        self.assertIn('<a href="a.html">A</a>', self.site.text('index.html'))
+
+
+# ---------------------------------------------------------------------------------------------- the visitor's Settings page
+class TestSettingsPage(Case):
+    def test_every_site_has_it_and_the_gear(self):
+        self.ok()
+        self.assertTrue(self.site.has('settings.html'))
+        page = self.site.text('settings.html')
+        self.assertIn('id="appearance"', page)
+        self.assertIn('id="privacy"', page)
+        self.assertNotIn('id="who"', page, 'no "Who are you?" on a site without visitor identity')
+        self.assertNotIn('id="language"', page, 'no language section on a site with one language')
+        for name in ('index.html', 'moreau.html', 'family-tree.html', 'map.html', 'ask.html'):
+            html = self.site.text(name)
+            self.assertIn('<a class="nav-settings', html, name)
+            self.assertIn(BASE + 'prefs.js', html, name)
+        self.assertTrue(self.site.has(*(BASE + 'prefs.js').split('/')))
+
+    def test_who_are_you_and_the_lock_appear_only_where_there_is_something_to_do(self):
+        self.site.config(lambda c: c.update(visitor={'enabled': True}))
+        self.ok()
+        page = self.site.text('settings.html')
+        self.assertIn('id="who"', page)
+        self.assertNotIn('data-stg-lock', page)
+
+    def test_off(self):
+        self.site.pages(settings=False)
+        self.ok()
+        self.assertFalse(self.site.has('settings.html'))
+        self.assertNotIn('nav-settings', self.site.text('index.html'))
+        self.assertNotIn('prefs.js', self.site.text('index.html'))
+        self.assertFalse(self.site.has(*(BASE + 'settings.js').split('/')))
 
 
 # ---------------------------------------------------------------------------------------------- Research & Discoveries in the bar

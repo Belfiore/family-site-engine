@@ -77,7 +77,7 @@
     function confWord(c) { var k = 'tree.conf.' + String(c || 'unverified'); return I.has(k) ? I.t(k) : String(c || 'unverified'); }
     function confLabel(c) { return confWord(c); }
     function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
-    function reduced() { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+    function reduced() { return (window.FamilyPrefs ? window.FamilyPrefs.reduceMotion() : !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)); }
     function isMobile() { return window.innerWidth <= 768; }
 
     function yearOf(ev) { return ev && ev.date ? String(ev.date).slice(0, 4) : ''; }

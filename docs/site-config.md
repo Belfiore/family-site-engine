@@ -48,20 +48,21 @@ The site's home page, and which of the standard pages it has. Every page can be 
 | Page | Made when | What it is |
 | --- | --- | --- |
 | `home` | always | The site's own home page (a file name, default `index.html`). It cannot be turned off, and `"home": false` is an error. |
-| `stories` | not switched off, and the site has a story in `content/stories/` (or `stories` is `true`) | Stories, articles and essays written as Markdown. See [Stories](stories.md). |
+| `stories` | not switched off, and the site has a story: a Markdown file in `content/stories/`, or one of its own pages marked `"section": "stories"` in `nav` (or `stories` is `true`) | Family Stories: one page with every story, oldest events first, and a dropdown in the bar. See [Family Stories](stories.md). |
 | `tree` | `true`, a file name, or an object | The Family Tree Canvas. |
 | `map` | `true`, a file name, or an object | The family map. Needs `data/places.json`. |
 | `records` | `true`, or an object | Research Archive: every record in `data/sources.json`, and the open questions on people the site shows. |
 | `discoveries` | `true`, or (when `discoveries` is not there) `timeline.enabled` is `true` | The [Discovery Timeline](discovery-timeline.md). |
 | `ask` | `true`, a file name, or an object | Stuart's page. |
+| `settings` | always, unless `false` | The visitor's Settings page (`settings.html`) and the gear at the far right of the bar: text size, motion, language, who they are. See [Settings](settings.md). |
 
-Each of these can be `true` (on, with the engine's file name and wording), `false` (off), or an object with `file`, `title`, `description`, `heading`, `stylesheets` and `enabled`. `tree`, `map` and `ask` can also be a file name, and `null` (or leaving the key out) means the site has no such page. `heading` replaces the engine's heading at the top of the page ("Family Tree Canvas"). `stylesheets` are the site's own stylesheets for that page; without them the page uses `head.stylesheets`. An object with `"enabled": false` is off but keeps its other settings, so switching the page back on brings its title and file name with it.
+Each of these can be `true` (on, with the engine's file name and wording), `false` (off), or an object with `file`, `title`, `description`, `heading`, `stylesheets` and `enabled` (`stories` also takes `lead`, the line under its heading; `settings` takes `file`, `title`, `description` and `enabled`). `tree`, `map` and `ask` can also be a file name, and `null` (or leaving the key out) means the site has no such page. `heading` replaces the engine's heading at the top of the page ("Family Tree Canvas"). `stylesheets` are the site's own stylesheets for that page; without them the page uses `head.stylesheets`. An object with `"enabled": false` is off but keeps its other settings, so switching the page back on brings its title and file name with it.
 
 **A key that is not there.** For the three pages that are new (`stories`, `records`, `discoveries`) a missing key means "not switched off", so a site that says nothing gets what it already had: no Stories page until the site has a story, no Research Archive page (every site has sources, and some already have a page for them), and the Discovery Timeline only if `timeline.enabled` is on. For `tree`, `map` and `ask`, a missing key (or `null`) has always meant "this site has no such page", and still does, so a site that did not have a tree does not suddenly get one.
 
 **What turning a page off does.** The page is not built, so its address does not exist. The navigation bar is made without it, on every page. A link to it in a page's own words is shown as plain text, and the build prints a warning naming the page and the link. The engine's own pages leave out every link to it (the tree's "Show on the family map", Stuart's button), Stuart's index does not point to it, and a `sitemap.xml` the site keeps itself loses the entry. A navigation entry that links to a page that was never there (`null`, or a key left out) is still an error, as it was; `false` is the way to say "off, and take the link out".
 
-**The navigation bar adds the new pages by itself.** A page the build adds (Stories, Research Archive, Discoveries) gets an entry at the end of the bar unless `nav` already links to its file. To put it somewhere else, add the entry to `nav` yourself. The Research Archive and the Discovery Timeline are shown together as the [Research & Discoveries](#research--discoveries) group.
+**The navigation bar adds the new pages by itself.** A page the build adds (Research Archive, Discoveries) gets an entry at the end of the bar unless `nav` already links to its file. To put it somewhere else, add the entry to `nav` yourself. The Research Archive and the Discovery Timeline are shown together as the [Research & Discoveries](#research--discoveries) group. Family Stories is a [dropdown](#family-stories-and-branches) where the first story was (or just before Ask Stuart, for a site whose stories are all Markdown), and Settings is the gear at the far right.
 
 **The older timeline setting.** `timeline.enabled` is still read, and still works when `pages.discoveries` is not there. When `pages.discoveries` is there, it decides: `true` turns the page on even if `timeline.enabled` is false, and `false` turns it off even if `timeline.enabled` is true.
 
@@ -97,9 +98,43 @@ The navigation bar, in order. It is the same on every page, built by the engine,
 
 - The link for the page being read is lit. `match` lists other pages that light the same link (each branch page lights "Branches").
 - A `comment` entry is written into the bar as an HTML comment: a way to keep a switched-off link where someone will find it.
-- A page can choose its lit link itself with `data-active="branches.html"` on its own `<nav class="main-nav">`.
+- A page can choose its lit link itself with `data-active="branches.html"` on its own `<nav class="main-nav">`. A page that has its own entry in `nav` (a story or a branch, say) always lights that entry.
+- `section` puts a page in one of the bar's dropdowns: `"stories"` (Family Stories) or `"branches"` (Branches). See below.
 
-Below 1,180 pixels the links fold into a menu button.
+Below 1,180 pixels the links fold into a menu button, and so they do on a wider bar that still cannot hold them in one row (a long name, a wide heritage font, the visitor's larger text): the script measures the bar and sets `data-nav-fit="menu"`.
+
+### Family Stories and Branches
+
+Two dropdowns made from `nav`. Each takes the place of its first page in the bar, and the pages under it keep their file names and addresses.
+
+```json
+"nav": [
+  { "href": "index.html", "label": "Home" },
+  { "href": "branches.html", "label": "Branches", "section": "branches", "overview": true },
+  { "href": "falcke.html", "label": "Falcke and FitzMaurice", "section": "branches" },
+  { "href": "bennett.html", "label": "The Bennetts of Bodmin", "section": "branches" },
+  { "href": "immigration.html", "label": "The Immigration", "section": "stories",
+    "story": { "from": "1890", "to": "1930", "places": ["San Bartolomeo in Galdo", "New Rochelle"],
+               "summary": "Two or three sentences for the card." } },
+  { "href": "golfing-brothers.html", "label": "The Golfing Brothers", "section": "stories" }
+]
+```
+
+**Family Stories** (`"section": "stories"`). The name links to the Family Stories page (`stories.html`, made by the build) and a small chevron beside it opens the list: All Stories first, then every story in the order of the events it tells, with its dates under its title. The page and the dropdown use the same list, so they never disagree. Markdown stories (`content/stories/`) join it with nothing to set. A site with no story has no Family Stories entry. A story's card on the page shows what the site wrote in `story`, and reads the rest from the page itself:
+
+| `story` | What it is | Without it |
+| --- | --- | --- |
+| `from`, `to` | `1890`, `1890-12` or `1890-12-24`. The order of the stories; shown as "1890 to 1930" | No date shown; the story goes after the dated ones |
+| `places` | A list of place names, shown as written | No place shown |
+| `cover`, `coverAlt` | A picture in the site, or an `https` address | The page's first picture (not one in the bar, not an icon), with its own `alt` |
+| `summary` | Two or three sentences | The first two or three sentences of the page's first real paragraph (not a caption or a credit); a long dash in them becomes a comma |
+| `order` | A number: stories with one come first, in that order, for when a telling order makes more sense than the dates | The order of the dates |
+
+Reading time is counted from the page's words (230 a minute), leaving out the bar, scripts and the footer. Nothing is made up: a field with nothing to show is left off the card, never filled with a placeholder. `summary_de` in `story` and `label_de` on the entry give the German. A bad date stops the build; a cover that is not in the site is a warning.
+
+**Branches** (`"section": "branches"`). The pages of the family's lines. With `"overview": true` on one of them, the name Branches links to that page and it is first in the list as All Branches; without one, the name opens the list. The pages are listed in the order of `nav`.
+
+The words are in `engine/i18n/*.json` (`nav.familyStories`, `nav.allStories`, `nav.branches`, `nav.allBranches`, and the labels of the chevrons).
 
 ### Research & Discoveries
 
@@ -298,7 +333,7 @@ Optional. "Who are you?": the visitor says who they are, the device remembers it
 Optional. Without it the site is English only and builds exactly as before.
 
 - `default`: the language of the site until a visitor chooses another: `en` (the default) or `de`.
-- `available`: the languages a visitor can choose from (default: only `default`). With more than one, the navigation bar shows an `EN | DE` switcher; the choice is kept in the visitor's browser and sets `<html lang>`.
+- `available`: the languages a visitor can choose from (default: only `default`). With more than one, the [Settings](settings.md) page offers them (behind the gear in the bar); the choice is kept in the visitor's browser for this site and sets `<html lang>`.
 
 Words a site writes itself take a language ending (`label_de`, `title_de`, `name_de`) and so does research text in the data (`story_de`); the original is used where the German is missing. See [languages](languages.md) for what is translated, what stays English and how to add a language.
 
