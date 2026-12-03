@@ -27,6 +27,12 @@ jobs:
       - name: The Discovery Timeline
         run: python3 tests/test_discoveries.py
 
+      - name: Findings grouped by source
+        run: python3 tests/test_findings.py
+
+      - name: Archival media
+        run: python3 tests/test_media.py
+
       - name: The automatic release
         run: python3 tests/test_autorelease.py
 
@@ -61,6 +67,15 @@ jobs:
 
       - name: The Discovery Timeline page in a browser
         run: node tests/check-timeline.js
+
+      - name: Findings grouped by source in a browser
+        run: node tests/check-findings.js
+
+      - name: The archival viewer in a browser
+        run: node tests/check-media.js
+
+      - name: Every archival picture wired to the viewer
+        run: node tests/check-archival-wiring.js
 
       - name: Private access, the gate worker's security checks
         run: node tests/check-gate.js

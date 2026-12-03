@@ -41,7 +41,65 @@ Within a find the headline is written from the data and a short fixed set of con
 
 Headlines never use long dashes and never contain markup.
 
+Grouping into finds is about what one publication detected. How finds are shown, one card for each source with its findings under it, is the next section.
+
 Occupations: a new occupation is one find, keyed as before. A record added to an occupation the history already holds is a new source on it, not a second find. When the record wrote something other than the plain title, the headline says so (`recorded as "Silk Wvr"`), and an occupation that is only a family account or whose records disagree is worded as such. See [occupations](occupations.md).
+
+## Findings grouped by source
+
+**One source, one parent discovery. Multiple facts, multiple subordinate findings. Never sacrifice evidence detail for visual simplicity.**
+
+When a researcher reads one document and writes down twelve facts from it, the page shows **one card for the document** with the twelve findings under it, not twelve cards that each repeat the citation, the picture and who found it. Every finding is still its own entry in `state.json` and `history.json`, with its own headline, type, evidence, confidence, dates and people: grouping is how findings are shown, never how they are stored. The rules are in `build/findings.py`, and every place that shows findings uses them.
+
+### Which findings come from one source
+
+`build/findings.py` decides, in this order:
+
+1. **`sourceId`**: the id of the source in `sources.json`. The engine writes it on every find it detects, and a note can give it. Two entries in `sources.json` that point at the same record (the same Ancestry record, FamilySearch ark, Find a Grave memorial, Newspapers.com clipping or Internet Archive page) are one source.
+2. **The web address, reduced to the record it names.** `ancestry.com/search/collections/60454/records/7050`, `ancestry.co.uk/discoveryui-content/view/7050:60454`, `search.ancestry.com/cgi-bin/sse.dll?dbid=60454&h=7050` and the image viewer opened on that record are one record. For any other address, tracking parameters, the order of parameters, a trailing slash and `www.` do not matter; a page number in the fragment (`#page=5`) does. An address that matches exactly one source in `sources.json` is that source.
+3. **The citation's words**, without case, accents or punctuation. Words that match exactly one source's title are that source.
+4. A finding with **no source at all** is grouped only with other findings without a source that show the same picture.
+
+Findings that share an address or the same citation are one group, even when other findings in it cite the document differently. What is **never** merged:
+
+- two records of one collection or publication: a different record number, page or volume is a different address or different words;
+- two sources in `sources.json` with the same title: the words cannot say which one is meant, so findings citing only those words stay apart;
+- a citation that is only a repository or website name ("Ancestry", "FamilySearch", "Find a Grave"), or only the address of a whole website or one section of it (`https://1950census.archives.gov/`): it says nothing about which document;
+- two photographs, even when a site files them under one source ("The family photographs"): a photograph finding with a picture of its own goes with that picture.
+
+**Duplicates.** A finding that repeats another of the same source word for word, of the same type and about the same people, is shown once (the earlier one). Both stay in the data: the copy carries `duplicateOf`, the one shown carries `copies`, and a link to the copy (`#find-<id>`) lands on the one shown.
+
+**Chronology.** A source's findings are listed newest first, as the page reads. When later research adds findings from a source already on the page, they join its card, and the card moves to the day of its newest finding. Each finding then says when it was found, and the card says "Found 27 November 2026 to 1 December 2026". Nothing is renumbered or re-dated: every finding keeps its own found and published dates.
+
+### On the page
+
+- **A source with two or more findings is one card.** The card has the source's title (a link to the original record when there is one, opening in a new tab), its kind (`sources.json` type), how many findings came from it ("12 findings from this source"), who found them, when, one link to the person most of it is about, and **one** picture. A source's `date` is not shown, because it is sometimes the document's date and sometimes the day it was read.
+- **Its findings are stacked under it** on a thin rail, each with its own type (New connection, New record, Correction...), its own words, why it matters, what it replaced, whether it still stands, and its own link to a different person in the tree. What the card already says (the citation, the picture, who found it) is not repeated. With `timeline.showConfidence` each finding shows its own confidence.
+- **A big group folds.** Up to 5 findings show whole; a bigger group shows the first 3 and keeps the rest behind "Show all N findings" (a `<details>`, so it opens without JavaScript).
+- **A finding's own passage.** A finding whose note names a `highlight` has "Show the passage": it opens the document in the archival viewer with that highlight selected and zoomed to, so two findings from one page show two different places on it. A finding with a picture of its own (not the card's) has "View this record". Clicking the finding itself does the same. The card's picture opens the whole document. Highlights are drawn only when the data has them verified (see [archival media](archival-media.md)); without the viewer the picture opens in the plain lightbox.
+- **A finding alone, or with no source, is a card of its own**, exactly as before.
+- **Counts tell findings and sources apart.** A day says "15 new findings across 6 sources." (or "5 new findings, 3 of them from 1 source." when some have none), and counts what was found that day: a source's card can also hold its earlier findings, which are counted on their own day. The banner says "7 new findings from 3 sources since your last visit on 12 Nov.", a source's card says how many of its findings are new, and each new finding says "New". Filters work on each finding: a source's card shows only the findings that match.
+
+### Everywhere else findings are shown
+
+The same cards, written by the same code, appear in:
+
+- **Each profile in the family tree**: a "Discoveries" section with that person's findings by source ("29 findings from 10 sources"), each card holding only the findings about them, with a link to the card on the timeline. It is built into `discoveries/people.json`.
+- **A site's own pages** (research summaries, story pages, Stuart's research notes): a block the build fills in.
+
+  ```html
+  <div data-findings="person:john-herbert-fitzmaurice"></div>    <!-- one person's findings, by source -->
+  <div data-findings="source:de-ruvigny-vol5-p59-jhf"></div>     <!-- one source and its findings (a sources.json id) -->
+  <section data-findings="recent" data-limit="5"></section>        <!-- the newest cards -->
+  ```
+
+  Whatever the block holds is kept when the timeline is off or there is nothing to show, so it can say "nothing yet". On a site with more than one language the block comes in each, and the visitor's is shown.
+
+A site should not list findings any other way. When Stuart writes a research page, it uses a block rather than writing out the findings again.
+
+### In the data
+
+`history.json` keeps every finding in `entries`, each with `group` (the id of its source group), and `duplicateOf` or `copies` where they apply. `groups` lists the source groups: `id`, `sourceId`, `title`, `url`, `meta`, `image`, `imageAlt`, `foundBy`, `first`, `last`, `day`, `published`, `findings` (ids, newest first), `duplicates`, `count`, `personIds`, `lines`, `types`, `focus` and `focusName`. Existing histories are grouped on the next build: nothing is lost or changed in `state.json`, and no find is listed again.
 
 ## Where the history lives
 
@@ -100,14 +158,14 @@ The engine publishes `people.json` as it always has (the tree and the map read i
 
 ## The page
 
-- **Days, newest first.** Each day has a header (`Thursday, 26 November 2026`) and a computed summary (`4 new finds across The Hartleys and The Moreaus.`, or `4 new finds.` on a site with one family line). The summary is written again for what is showing when a filter is on.
-- **Cards.** Each find has a type label and icon (New person, New record, New photo, Correction, New place, New connection), the headline, who found it and the source and confidence when they are known, and a thumbnail only if the find has a picture. A correction shows both the previous and the updated value. A find that was later corrected or withdrawn says so ("This find has since been corrected.").
+- **Days, newest first.** Each day has a header (`Thursday, 26 November 2026`) and a computed summary (`15 new findings across 6 sources, in The Hartleys and The Moreaus.`, or `15 new findings across 6 sources.` on a site with one family line). The summary is written again for what is showing when a filter is on.
+- **Cards.** A source with several findings is one card with its findings under it (see Findings grouped by source, above). A finding alone has a type label and icon (New person, New record, New photo, Correction, New place, New connection), the headline, who found it and the source and confidence when they are known, and a thumbnail only if the find has a picture. A correction shows both the previous and the updated value. A find that was later corrected or withdrawn says so ("This find has since been corrected.").
 - **The headline is never a link.** A card has at most one link into the site, to one specific person or place: "See it in the tree" or "Show on the map". A find about someone in a shown region (see Privacy) has none.
 - **Sources and pictures.** A web address in a find's source is a link that opens in a new tab (`target="_blank"`, `rel="noopener"`). If the note gives a `source.url`, the whole source text links to it; otherwise each `http` or `https` address inside the text does, without trailing punctuation. Anything else stays plain text. A thumbnail opens the full-size image in the engine's lightbox (Escape or a click closes it; a modified click opens the file in its own tab). Where the record has a separate full-size file, that is what opens.
 - **Confidence is not shown.** The Confirmed, Probable, Family tradition and Unverified labels are kept in `history.json` but not drawn. Set `timeline.showConfidence` to `true` to show them.
-- **Busy days fold.** A day with more than 6 finds shows the first 5 with "Show all N finds". The banner's jump button and a link to one find (`#find-<id>`) open a folded day.
+- **Busy days fold.** A day with more than 6 cards shows the first 5 with "Show all N findings". The banner's jump button and a link to one finding (`#find-<id>`, or `#src-<group id>` for a source's card) open a folded day and a folded source.
 - **Filters** by family line (the site's `map.branches`, assigned the way the map assigns people) and by type, in a collapsed bar that says when one is on.
-- **Since your last visit.** The browser remembers the last visit in `localStorage` (no cookie, nothing is sent anywhere). A returning visitor sees "7 new finds since your last visit on 12 Nov." with a button that jumps to the first one; new finds are marked "New" and stay marked for the whole visit, including a reload. A first-time visitor sees no banner. Blocking `localStorage` just turns the banner off.
+- **Since your last visit.** The browser remembers the last visit in `localStorage` (no cookie, nothing is sent anywhere). A returning visitor sees "7 new findings from 3 sources since your last visit on 12 Nov." with a button that jumps to the first one; new findings are marked "New" and stay marked for the whole visit, including a reload. A first-time visitor sees no banner. Blocking `localStorage` just turns the banner off.
 - **On a phone** the date headers stay under the navigation bar while their day scrolls, and every button is at least 40 pixels tall.
 - The look comes from the site's own theme (`--var` tokens); the page needs no theme of its own.
 
@@ -122,6 +180,8 @@ The engine writes a plain headline from the data. A researcher can say it better
 | `findType` | `person`, `record`, `photo`, `correction`, `place` or `connection` |
 | `foundBy` | Who found it, in the site's own words ("Sebastian", "Stuart - Italian") |
 | `source` | The citation: a string, or `{ "text": "...", "url": "..." }` |
+| `sourceId` | The id of the source in `sources.json` the finding comes from. Give every note from one document the same `sourceId`, so they are shown as one source with its findings under it |
+| `highlight` | The id of the highlight in `data/assets.json` that marks this finding's passage on the picture ("Show the passage") |
 | `confidence` | `confirmed`, `probable`, `family tradition` or `unverified` |
 | `image` | A picture of the find (a path in the site), with `imageAlt` to say what it shows |
 | `changeNote` | One sentence on what changed ("The household was thought to have left Soho in 1885") |

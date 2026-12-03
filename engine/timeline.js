@@ -1,9 +1,11 @@
 /* @i18n timeline */
-/* The Discovery Timeline page in the browser. The page arrives complete (the build wrote every find and every
- * day); this script adds what needs a visitor:
- *   - "N new finds since your last visit on 12 Nov", with the new finds marked, and a button to the first one;
- *   - filters for family line and type of find, with each day's summary rewritten to match;
- *   - "Show all N finds" on days with many.
+/* The Discovery Timeline page in the browser. The page arrives complete (the build wrote every finding and every
+ * day, with the findings from one source under one card: build/findings.py); this script adds what needs a visitor:
+ *   - "7 new findings from 3 sources since your last visit on 12 Nov", with the new findings marked, and a button to the first;
+ *   - filters for family line and type of finding, applied to each finding, with each day's summary rewritten to match;
+ *   - "Show all N findings" on days with many cards.
+ * A "finding" here is a .tl-finding inside a source's card, or a .tl-card that stands alone (one finding, or none
+ * with a source). data-source names its source group, so findings and sources are counted apart.
  *
  * The visit date is kept in this browser only (localStorage). Nothing is sent anywhere. "New" means published
  * after the visit before this one, not found after it: a find dated last year but first published yesterday is new.
@@ -31,6 +33,8 @@
     var lang = document.documentElement.lang || undefined;
     var days = [].slice.call(root.querySelectorAll('.tl-day'));
     var cards = [].slice.call(root.querySelectorAll('.tl-card'));
+    var units = [].slice.call(root.querySelectorAll('.tl-finding, .tl-card:not(.tl-group)'));
+    function unitsOf(el) { return el.classList.contains('tl-group') ? [].slice.call(el.querySelectorAll('.tl-finding')) : [el]; }
     var filters = { line: '', type: '' };
     var expanded = {};
 
@@ -65,36 +69,57 @@
         }
         try { return d.toLocaleDateString(lang, o); } catch (e) { return d.toDateString(); }
     }
+    function tag(el, text) {
+        var t = document.createElement('span');
+        t.className = 'tl-new-tag';
+        t.textContent = text;
+        var type = el.querySelector('.tl-type');
+        if (type) type.appendChild(t);
+    }
     var fresh = [];
     if (prevVisit !== null) {
-        cards.forEach(function (c) {
+        units.forEach(function (c) {
             var t = Date.parse(c.getAttribute('data-published') || '');
             if (!isNaN(t) && t > prevVisit) {
                 c.classList.add('is-new');
-                var tag = document.createElement('span');
-                tag.className = 'tl-new-tag';
-                tag.textContent = I.t('timeline.new');
-                var type = c.querySelector('.tl-type');
-                if (type) type.appendChild(tag);
+                tag(c, I.t('timeline.new'));
                 fresh.push(c);
             }
         });
+        // a source's card says how many of its findings are new, and stands out like a new card
+        cards.forEach(function (g) {
+            if (!g.classList.contains('tl-group')) return;
+            var n = g.querySelectorAll('.tl-finding.is-new').length;
+            if (!n) return;
+            g.classList.add('is-new');
+            tag(g.querySelector('.tl-group-head'), I.t('timeline.groupNew', { n: n }));
+        });
+    }
+    function sourcesOf(list) {
+        var seen = {};
+        list.forEach(function (u) { var s = u.getAttribute('data-source'); if (s) seen[s] = true; });
+        return Object.keys(seen).length;
     }
     var banner = document.getElementById('tlBanner');
     function showBanner() {
         if (!banner || !fresh.length) return;
-        document.getElementById('tlBannerText').textContent = I.n('timeline.banner', fresh.length, { date: shortDate(prevVisit) });
+        var m = sourcesOf(fresh), what = I.n('timeline.newFindings', fresh.length);
+        document.getElementById('tlBannerText').textContent = m ? I.t('timeline.bannerSources', { findings: what, sources: I.n('timeline.sources', m), date: shortDate(prevVisit) })
+            : I.t('timeline.bannerPlain', { findings: what, date: shortDate(prevVisit) });
         banner.hidden = false;
     }
 
     // ---------------------------------------------------------------- filters and collapsed days
+    // the same rule as day_summary in build/timeline_page.py: findings and sources counted apart
     function summary(visible) {
-        var n = visible.length, base = I.n('timeline.newFinds', n);
+        var n = visible.length, m = sourcesOf(visible), base = I.n('timeline.newFindings', n);
+        var k = visible.filter(function (u) { return u.getAttribute('data-source'); }).length;
+        var what = !m ? base : k === n ? I.t('timeline.sumAcross', { count: base, sources: I.n('timeline.sources', m) })
+            : I.t('timeline.sumPart', { count: base, k: k, sources: I.n('timeline.sources', m) });
         var used = LINE_IDS.filter(function (id) { return visible.some(function (c) { return (c.getAttribute('data-lines') || '').split(' ').indexOf(id) >= 0; }); });
         var many = LINE_IDS.length > 1 && document.querySelector('.tl-chips[data-filter="line"]');
-        if (many && used.length >= 2) return I.t('timeline.summaryAcross', { count: base, lines: I.list(used.map(function (id) { return LINES[id]; })) });
-        if (many && used.length === 1) return I.t('timeline.summaryIn', { count: base, line: LINES[used[0]] });
-        return I.t('timeline.summaryPlain', { count: base });
+        if (many && used.length) return I.t('timeline.sumLines', { what: what, lines: I.list(used.map(function (id) { return LINES[id]; })) });
+        return I.t('timeline.sumPlain', { what: what });
     }
     function matches(c) {
         if (filters.type && c.getAttribute('data-type') !== filters.type) return false;
@@ -105,18 +130,27 @@
         var any = false;
         days.forEach(function (day) {
             var dc = [].slice.call(day.querySelectorAll('.tl-card'));
-            var vis = dc.filter(matches);
+            var date = day.getAttribute('data-date');
+            var shownUnits = [];
+            var vis = dc.filter(function (c) {
+                var us = unitsOf(c), on = us.filter(matches);
+                us.forEach(function (u) { if (u !== c) u.hidden = on.indexOf(u) < 0; });
+                shownUnits = shownUnits.concat(on);
+                return on.length > 0;
+            });
             dc.forEach(function (c) { c.hidden = vis.indexOf(c) < 0; });
             day.hidden = !vis.length;
             if (vis.length) any = true;
-            day.querySelector('.tl-summary').textContent = summary(vis);
+            // the day's sentence counts what was found that day; a source's card can also hold its earlier findings, and when a
+            // filter leaves only those, the sentence counts what is showing
+            var today = shownUnits.filter(function (u) { return u.getAttribute('data-day') === date; });
+            day.querySelector('.tl-summary').textContent = summary(today.length ? today : shownUnits);
             var more = day.querySelector('.tl-more');
-            var date = day.getAttribute('data-date');
             var fold = vis.length > OVER && !expanded[date];
             vis.forEach(function (c, i) { c.classList.toggle('tl-extra', vis.length > OVER && i >= SHOWN); c.classList.toggle('is-folded', fold && i >= SHOWN); });
             if (more) {
                 more.hidden = vis.length <= OVER;
-                more.textContent = expanded[date] ? I.t('timeline.showFewer') : I.n('timeline.showAll', vis.length);
+                more.textContent = expanded[date] ? I.t('timeline.showFewer') : I.n('timeline.showAll', shownUnits.length);
                 more.setAttribute('aria-expanded', expanded[date] ? 'true' : 'false');
             }
         });
@@ -147,11 +181,14 @@
         });
     }
 
-    // ---------------------------------------------------------------- going to a find, even one in a folded day
+    // ---------------------------------------------------------------- going to a finding, even one in a folded day or a folded source
     function reveal(card, flash) {
-        var day = card.closest('.tl-day');
-        if (card.hidden) { filters.line = filters.type = ''; resetChips(); apply(); }
-        if (card.classList.contains('is-folded')) { expanded[day.getAttribute('data-date')] = true; apply(); }
+        if (card.classList.contains('tl-alias')) card = card.closest('.tl-finding') || card;      // a finding that repeats another is shown as that one
+        var day = card.closest('.tl-day'), outer = card.closest('.tl-card') || card;
+        if (card.hidden || outer.hidden) { filters.line = filters.type = ''; resetChips(); apply(); }
+        if (outer.classList.contains('is-folded')) { expanded[day.getAttribute('data-date')] = true; apply(); }
+        var more = card.closest('details.tl-findings-more');
+        if (more) more.open = true;
         var reduce = (window.FamilyPrefs ? window.FamilyPrefs.reduceMotion() : !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches));
         card.setAttribute('tabindex', '-1');
         card.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
@@ -165,12 +202,12 @@
     }
     var jump = document.getElementById('tlJump');
     if (jump) jump.addEventListener('click', function () {
-        var first = cards.filter(function (c) { return c.classList.contains('is-new'); })[0];
+        var first = units.filter(function (c) { return c.classList.contains('is-new'); })[0];
         if (first) reveal(first, true);
     });
 
     function toHash() {
-        if (!/^#find-/.test(location.hash)) return;
+        if (!/^#(find|src)-/.test(location.hash)) return;
         var target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
         if (target) reveal(target, true);
     }

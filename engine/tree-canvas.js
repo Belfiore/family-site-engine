@@ -133,8 +133,11 @@
          'relLayer', 'relGlow', 'relLine', 'relStart', 'relRing', 'relEnd', 'relGrad', 'relBubble', 'relPop', 'drPrev', 'drNext', 'drPrevName', 'drNextName', 'drPos', 'drExpand', 'drRead', 'drReadTxt', 'drEscTxt',
         ].forEach(function (k) { el[k] = $(k); });
         el.app = $('app');
-        Promise.all([fetch(DATA_URL.people).then(function (r) { return r.json(); }), fetch(DATA_URL.sources).then(function (r) { return r.json(); })])
-            .then(function (res) { init(res[0], res[1]); })
+        // on a site with the Discovery Timeline, each profile also shows the person's findings, grouped by source (built
+        // into discoveries/people.json by the same code as the timeline). The tree does not wait on it if it is missing.
+        var finds = PAGES.timeline ? fetch('discoveries/people.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }) : Promise.resolve(null);
+        Promise.all([fetch(DATA_URL.people).then(function (r) { return r.json(); }), fetch(DATA_URL.sources).then(function (r) { return r.json(); }), finds])
+            .then(function (res) { FINDS = res[2]; init(res[0], res[1]); })
             .catch(function (e) {
                 el.viewport.innerHTML = '<p class="tc-noscript">' + I.t('tree.loadError', { message: esc(e.message) }) + '</p>';
             });
@@ -1774,6 +1777,12 @@
         })(p);
         return found;
     }
+    var FINDS = null;
+    function findsHTML(id) {
+        if (!FINDS || !FINDS.people) return '';
+        var by = FINDS.people[I.lang] || FINDS.people[FINDS['default']] || {};
+        return by[id] || '';
+    }
     function profileHTML(p) {
         var sn = sourceNumbers(p), num = sn.num;
         var byId = D.byId;
@@ -1860,6 +1869,9 @@
             return '<div class="oq-item"><p>' + esc(q.question) + '</p><p class="oq-rec"><b>' + I.t('tree.whereToLook') + '</b>' + esc(q.record) + '</p></div>';
         }).join('') + '</div>']);
 
+        // what research has found about them, one card for each source with the findings under it (the Discovery Timeline's cards)
+        var fh = findsHTML(p.id);
+        if (fh) secs.push(['pf-finds', I.t('tree.secFinds'), fh]);
         if (sn.order.length) secs.push(['pf-sources', I.t('tree.secSources'), '<ol class="srcs">' + sn.order.map(function (id, i) {
             var s = D.sources[id];
             var link = s.url ? ' <a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + I.t('tree.open') + '</a>' : s.file ? ' <a href="' + esc(encodeURI(s.file)) + '" target="_blank" rel="noopener">' + I.t('tree.viewFile') + '</a>' : '';

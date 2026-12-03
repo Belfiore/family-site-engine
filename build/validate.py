@@ -293,6 +293,11 @@ def check_timeline(site, cfg, ddir, pdoc, ldoc):
     if clash: errors.append('timeline.file is %s, which is also the %s page' % (page, clash[0]))
     # researchers' notes
     texts = []     # (where, text) to check for dashes and for living people
+    try:
+        with open(os.path.join(ddir, 'sources.json'), encoding='utf-8') as f:
+            source_ids = {s.get('id') for s in (json.load(f) or {}).get('sources') or [] if isinstance(s, dict)}
+    except (OSError, ValueError, AttributeError):
+        source_ids = set()
 
     def note(d, where, living=False, shape=True):
         if not isinstance(d, dict): return
@@ -311,6 +316,11 @@ def check_timeline(site, cfg, ddir, pdoc, ldoc):
         img = d.get('image')
         if img and not re.match(r'^(https?:)?//', img) and not os.path.exists(os.path.join(site, img)):
             warnings.append('%s.image: %s is not in the site' % (where, img))
+        # findings are grouped by the source they come from (build/findings.py)
+        if isinstance(d.get('sourceId'), str) and d['sourceId'] not in source_ids:
+            warnings.append('%s.sourceId: %s is not in sources.json, so the finding is grouped by its citation instead' % (where, d['sourceId']))
+        if isinstance(d.get('highlight'), str) and not img and not d.get('sourceId'):
+            warnings.append('%s.highlight: there is no picture to show the passage on (give the note an image)' % where)
 
     def walk(o, where, living):
         if isinstance(o, dict):

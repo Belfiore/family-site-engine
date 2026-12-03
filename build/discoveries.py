@@ -589,6 +589,7 @@ def group(changes, snap, new_sources, cfg):
             'atoms': sorted({c['key'] for c in cs} | {c['replaces'] for c in cs if c.get('replaces')}),
             'personIds': pids, 'placeIds': pls, 'focus': focus or (pids[0] if pids else None),
             'source': ({'text': sdoc.get('title') or source, 'url': sdoc.get('url') or None} if source else None),
+            'sourceId': source if source in snap.sources else None,       # which document it came from: findings are grouped by it
             'confidence': weakest([(c.get('new') or {}).get('conf') for c in cs]), 'change': change or [],
             'image': image, 'imageAlt': image_alt or '',
             'lines': sorted({snap.lines.get(p) for p in pids if snap.lines.get(p)} or {snap.default_line}),
@@ -1011,16 +1012,20 @@ def overlay(entries, snap, now):
             mid = 'm-' + sha('|'.join(sorted(covers)) or d.get('id') or json.dumps(d, sort_keys=True))
             target = next((e for e in entries if e['id'] == mid), None)
             if target is None:
+                named = [p for p in m.get('people') or [] if p in pids]       # the person the researcher named first is the one the note is about
                 target = {'id': mid, 'origin': 'manual', 'type': infer_type(covers, snap), 'headline': '', 'atoms': sorted(covers), 'personIds': pids,
-                          'placeIds': pls, 'focus': pids[0] if pids else None, 'source': None, 'confidence': None, 'change': [], 'image': None,
+                          'placeIds': pls, 'focus': named[0] if named else (pids[0] if pids else None), 'source': None, 'confidence': None, 'change': [], 'image': None,
                           'imageAlt': '', 'found': day, 'foundIs': 'published', 'published': now, 'status': 'current',
                           'lines': sorted({snap.lines.get(p) for p in pids if snap.lines.get(p)} or {snap.default_line})}
                 cs = [{'op': 'add', 'key': k, 'new': snap.atoms[k]} for k in covers if k in snap.atoms]
                 gen = group(cs, snap, set(), {'_pages': {}}) if cs else []
                 if gen:
-                    for f in ('headline', 'type', 'source', 'confidence', 'image', 'imageAlt'): target[f] = gen[0][f]
+                    for f in ('headline', 'type', 'source', 'sourceId', 'confidence', 'image', 'imageAlt'): target[f] = gen[0].get(f)
                 entries.append(target)
         live_manual.add(target['id'])
+        if target.get('origin') == 'manual':       # kept from an earlier build: the note's own first person, as the note says today
+            first = [p for p in m.get('people') or [] if p in (target.get('personIds') or [])]
+            if first: target['focus'] = first[0]
         fields = {}
         if (d.get('headline') or '').strip(): fields['headline'] = d['headline'].strip()
         if d.get('findType') in TYPES: fields['type'] = d['findType']
@@ -1030,6 +1035,11 @@ def overlay(entries, snap, now):
         if isinstance(src, str) and src.strip(): fields['source'] = {'text': src.strip(), 'url': None}
         elif isinstance(src, dict) and src.get('text'): fields['source'] = {'text': src['text'], 'url': src.get('url') or None}
         if d.get('confidence') in CONF_RANK: fields['confidence'] = d['confidence']
+        # the document the note's evidence is in. A note that names its own citation replaces the detected one, so the
+        # detected source's id goes too unless the note gives one (findings are grouped by source: findings.py)
+        if isinstance(d.get('sourceId'), str) and d['sourceId'].strip(): fields['sourceId'] = d['sourceId'].strip()
+        elif 'source' in fields: fields['sourceId'] = None
+        if isinstance(d.get('highlight'), str) and d['highlight'].strip(): fields['highlight'] = d['highlight'].strip()
         if d.get('image'): fields['image'] = d['image']
         if d.get('imageAlt'): fields['imageAlt'] = d['imageAlt']
         if (d.get('changeNote') or '').strip(): fields['changeNote'] = d['changeNote'].strip()
@@ -1116,8 +1126,8 @@ def off_tree(e, snap):
     return bool(pls) and all(p in snap.off_places for p in pls)
 
 
-PUBLIC_FIELDS = ('id', 'found', 'foundIs', 'published', 'type', 'headline', 'foundBy', 'source', 'confidence', 'image', 'imageAlt',
-                 'changeNote', 'status', 'statusDate', 'change', 'lines', 'personIds', 'placeIds', 'focus', 'tr')
+PUBLIC_FIELDS = ('id', 'found', 'foundIs', 'published', 'type', 'headline', 'foundBy', 'source', 'sourceId', 'confidence', 'image', 'imageAlt',
+                 'highlight', 'changeNote', 'status', 'statusDate', 'change', 'lines', 'personIds', 'placeIds', 'focus', 'tr')
 
 
 def public_history(state, snap):

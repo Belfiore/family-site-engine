@@ -1736,6 +1736,14 @@
      ],
      "description": "The citation, as text or as { text, url }."
     },
+    "sourceId": {
+     "type": "string",
+     "description": "The id of the source in sources.json that this finding comes from. Findings from one source are shown as one source card with the findings under it (see docs/discovery-timeline.md, Findings grouped by source). Without it the engine works the source out from the citation's web address or words."
+    },
+    "highlight": {
+     "type": "string",
+     "description": "The id of the highlight (in data/assets.json, on the finding's picture or its source's picture) that marks the passage this finding comes from. \"Show the passage\" opens the document zoomed to it. Only a verified highlight is drawn."
+    },
     "confidence": {
      "$ref": "#/$defs/confidence"
     },
@@ -1842,6 +1850,14 @@
          }
         ],
         "description": "The citation, as text or as { text, url }."
+       },
+       "sourceId": {
+        "type": "string",
+        "description": "The id of the source in sources.json that this finding comes from. Findings from one source are shown as one source card with the findings under it (see docs/discovery-timeline.md, Findings grouped by source). Without it the engine works the source out from the citation's web address or words."
+       },
+       "highlight": {
+        "type": "string",
+        "description": "The id of the highlight (in data/assets.json, on the finding's picture or its source's picture) that marks the passage this finding comes from. \"Show the passage\" opens the document zoomed to it. Only a verified highlight is drawn."
        },
        "confidence": {
         "$ref": "#/$defs/confidence"

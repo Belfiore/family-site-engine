@@ -1,6 +1,7 @@
 /* The Discovery Timeline page. Its colours and fonts come from the site's own tokens (--ink, --cream, --gold,
    --gold-dark, --font-display, --font-body: tokens.css, and the site's theme), so it looks like the rest of the site. */
-.tl-body {
+/* the tokens are on the page, and on a block of source cards anywhere else (a profile in the tree, a site's own page) */
+.tl-body, .tl-embed {
     --tl-ink: var(--ink, var(--h-ink, #1a1a2e));
     --tl-muted: color-mix(in srgb, var(--tl-ink) 62%, transparent);
     --tl-paper: var(--cream, var(--h-paper, #fdf8f0));
@@ -11,6 +12,8 @@
     --tl-display: var(--font-display, Georgia, serif);
     --tl-text: var(--font-body, Georgia, serif);
     --tl-nav: 56px;
+}
+.tl-body {
     margin: 0;
     background: var(--tl-paper);
     color: var(--tl-ink);
@@ -95,6 +98,47 @@
 .tl-thumb-link:focus-visible { outline: 2px solid var(--tl-accent); outline-offset: 3px; }
 .tl-thumb { flex: 0 0 auto; width: 96px; height: 96px; object-fit: cover; border-radius: 3px; border: 1px solid var(--tl-line); background: var(--tl-paper); }
 
+/* a source and its findings: one card for the document, its findings stacked under it on a thin rail */
+.tl-card.tl-group { flex-direction: column; align-items: stretch; gap: .85rem; }
+.tl-group-head { display: flex; gap: 1.1rem; align-items: flex-start; justify-content: space-between; }
+.tl-src-title { font-size: 1.22rem; }
+.tl-src-link { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--tl-accent) 40%, transparent); text-underline-offset: 4px; overflow-wrap: anywhere; }
+.tl-src-link:hover { color: var(--tl-accent); text-decoration-color: currentColor; }
+.tl-src-link:focus-visible, .tl-passage:focus-visible, .tl-findings-more > summary:focus-visible { outline: 2px solid var(--tl-accent); outline-offset: 3px; }
+.tl-src-meta { font-size: .92rem; color: var(--tl-muted); }
+.tl-findings { list-style: none; margin: 0; padding: 0 0 0 1.15rem; border-left: 2px solid var(--tl-line); }
+.tl-finding { position: relative; padding: .7rem 0 .75rem; scroll-margin-top: calc(var(--tl-nav) + 5.6rem); }
+.tl-finding + .tl-finding { border-top: 1px solid color-mix(in srgb, var(--tl-line) 60%, transparent); }
+.tl-finding[hidden] { display: none; }
+.tl-finding > * { margin: 0; }
+.tl-finding > * + * { margin-top: .3rem; }
+.tl-finding::before { content: ''; position: absolute; left: calc(-1.15rem - 6px); top: 1.05rem; width: 10px; height: 10px; border-radius: 50%; background: var(--tl-card); border: 2px solid var(--tl-line); }
+.tl-finding.is-new::before { border-color: var(--tl-accent); background: var(--tl-accent); }
+.tl-finding .tl-type { font-size: .68rem; }
+.tl-finding-text { font-size: 1.1rem; line-height: 1.45; color: var(--tl-ink); text-wrap: pretty; }
+.tl-finding[data-status="corrected"] .tl-finding-text, .tl-finding[data-status="withdrawn"] .tl-finding-text, .tl-finding[data-status="revised"] .tl-finding-text { color: var(--tl-muted); }
+.tl-finding:focus { outline: none; }
+.tl-finding:focus-visible { outline: 2px solid var(--tl-accent); outline-offset: 2px; }
+.tl-finding.is-flash { animation: tl-flash 1.6s ease-out 1; }
+.tl-has-passage { cursor: pointer; }
+.tl-has-passage:hover .tl-finding-text { color: color-mix(in srgb, var(--tl-ink) 80%, var(--tl-accent)); }
+.tl-finding .tl-act { margin: -.3rem 0 -.6rem; }
+.tl-act a + a { margin-left: 1.3rem; }
+.tl-passage { display: inline-block; font-size: .98rem; color: var(--tl-accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--tl-accent) 40%, transparent); text-underline-offset: 4px; padding: .65rem 0; cursor: zoom-in; }
+.tl-passage:hover { color: var(--tl-ink); text-decoration-color: currentColor; }
+.tl-alias { display: block; position: relative; top: calc(-1 * (var(--tl-nav) + 5.6rem)); }
+.tl-findings-more { margin: 0; }
+.tl-findings-more > summary { list-style: none; cursor: pointer; display: block; padding: .2rem 0 .3rem 1.15rem; border-left: 2px solid var(--tl-line); }
+.tl-findings-more > summary::-webkit-details-marker { display: none; }
+.tl-findings-more > summary > span { display: inline-block; font-size: 1rem; color: var(--tl-accent); border: 1px solid var(--tl-line); border-radius: 999px; padding: .5rem 1.1rem; min-height: 44px; line-height: 1.6; }
+.tl-findings-more > summary:hover > span { border-color: var(--tl-accent); }
+.tl-findings-more .tl-opened, .tl-findings-more[open] .tl-closed { display: none; }
+.tl-findings-more[open] .tl-opened { display: inline-block; }
+.tl-embed { font-family: var(--tl-text); color: var(--tl-ink); }
+.tl-embed-count { margin: 0 0 .5rem; font-style: italic; color: var(--tl-muted); }
+.tl-embed .tl-list { margin-top: .3rem; }
+.tl-embed .tl-card { scroll-margin-top: 1rem; }
+
 .tl-more { display: block; margin: .9rem 0 0; font: inherit; font-size: 1rem; color: var(--tl-accent); background: none; border: 1px solid var(--tl-line); border-radius: 999px; padding: .5rem 1.2rem; min-height: 44px; cursor: pointer; }
 .tl-more[hidden] { display: none; }
 .tl-more:hover { border-color: var(--tl-accent); }
@@ -115,6 +159,12 @@
     .tl-card.is-new { padding-left: calc(.95rem - 2px); }
     .tl-headline { font-size: 1.18rem; }
     .tl-thumb { width: 68px; height: 68px; }
+    .tl-group-head { gap: .8rem; }
+    .tl-findings { padding-left: .95rem; }
+    .tl-finding::before { left: calc(-.95rem - 6px); }
+    .tl-findings-more > summary { padding-left: .95rem; }
+    .tl-src-title { font-size: 1.12rem; }
+    .tl-finding-text { font-size: 1.04rem; }
 }
-@media (prefers-reduced-motion: reduce) { .tl-card.is-flash { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tl-card.is-flash, .tl-finding.is-flash { animation: none; } }
 @media print { .tl-filters, .tl-banner, .tl-more { display: none !important; } .tl-card.tl-extra.is-folded { display: flex; } .tl-day-head { position: static; } }

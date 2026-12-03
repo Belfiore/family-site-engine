@@ -6,17 +6,21 @@ Nothing here runs unless the site sets "timeline": {"enabled": true} in site.con
 What goes into the built site:
   discoveries/state.json    everything the next build needs to compare against (claims, findings, hashed ids of
                             people left out). Public, and written without anything about people who are left out.
-  discoveries/history.json  the findings as the page shows them, for anyone who wants to read them as data.
+  discoveries/history.json  the findings as the page shows them, for anyone who wants to read them as data, with the
+                            source groups (findings.py): every finding is still its own entry.
+  discoveries/people.json   each person's findings, grouped by source, for their profile in the tree.
   <timeline file>.html      the page (made by build_site.py from templates/timeline.html and the body made here).
 """
 import datetime, json, os, sys
 
 import discoveries as D
+import findings
 import i18n
 import timeline_page
 
 STATE_REL = os.path.join('discoveries', 'state.json')
 HISTORY_REL = os.path.join('discoveries', 'history.json')
+PEOPLE_REL = os.path.join('discoveries', 'people.json')      # each profile's findings, as the tree shows them
 CURATED = 'discoveries.json'
 
 
@@ -96,16 +100,25 @@ def run(site, cfg, out, previous_arg, now_arg, version):
         state, report = D.update(prev, snap, now, version, cfg)
     except ValueError as e:
         raise TimelineError(str(e))
-    hist = D.public_history(state, snap)
+    hist = findings.attach(D.public_history(state, snap), snap)     # one source, one parent: the findings grouped by the document they came from
     write_json(os.path.join(out, STATE_REL), state)
     write_json(os.path.join(out, HISTORY_REL), hist)
     st = i18n.settings(cfg)
-    body = timeline_page.render_body(hist['entries'], hist['lines'], cfg, cfg['_pages'], since=hist.get('since'), full_of=snap.full_of, lang=st['default'])
+    langs = [st['default']] + [l for l in (st['available'] if st['switcher'] else []) if l != st['default']]
+    render = lambda lang: timeline_page.render_body(hist['entries'], hist['lines'], cfg, cfg['_pages'], since=hist.get('since'), full_of=snap.full_of,
+                                                     lang=lang, groups=hist['groups'])
+    body = render(st['default'])
     # a site whose visitors can choose a language gets the page in each of the others too, kept inert in a <template> that the script swaps in
-    for lang in st['available'] if st['switcher'] else []:
-        if lang == st['default']: continue
-        other = timeline_page.render_body(hist['entries'], hist['lines'], cfg, cfg['_pages'], since=hist.get('since'), full_of=snap.full_of, lang=lang)
-        body += '\n<template id="tl-lang-%s" data-lang="%s">\n%s\n</template>' % (lang, lang, other)
+    for lang in langs[1:]:
+        body += '\n<template id="tl-lang-%s" data-lang="%s">\n%s\n</template>' % (lang, lang, render(lang))
+    # each profile in the tree shows that person's findings, grouped the same way (written by the same code)
+    people = {}
+    for lang in langs:
+        for pid in sorted({p for e in hist['entries'] for p in e.get('personIds') or []}):
+            h = timeline_page.person_html(hist, pid, cfg['_pages'], cfg, snap.full_of, lang)
+            if h: people.setdefault(lang, {})[pid] = h
+    write_json(os.path.join(out, PEOPLE_REL), {'schema': 1, 'default': st['default'], 'people': people})
     info = {'file': cfg['_pages']['timeline'], 'mode': report['mode'], 'new': report['new'], 'entries': len(hist['entries']),
-            'since': hist.get('since'), 'previous': how, 'warnings': snap.warnings, 'notes': report['notes']}
+            'groups': len([g for g in hist['groups'] if g['count'] > 1]), 'since': hist.get('since'), 'previous': how,
+            'warnings': snap.warnings, 'notes': report['notes'], 'history': hist, 'full_of': snap.full_of, 'langs': langs}
     return body, info
