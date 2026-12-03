@@ -4,9 +4,27 @@ Every site has a Settings page for its visitors (`settings.html`), behind a gear
 
 ## The gear
 
-- An icon at the far right of the bar, on every page. Resting the pointer on it, or reaching it with the keyboard, shows the word "Settings"; screen readers hear "Settings". It is a link to the page, not a menu.
+- A round portrait at the far right of the bar, on every page, with a small gold gear badge (see [The portrait](#the-portrait)). A site can ask for the plain gear icon instead. Resting the pointer on it, or reaching it with the keyboard, shows the word "Settings"; screen readers hear "Settings". It is a link to the page, not a menu.
 - In the menu on a narrow bar it is the last entry, with its name: Settings.
 - On the Settings page it is lit.
+
+## The portrait
+
+By default the Settings link is a small round portrait of Edward (the same photograph as Stuart's button, `engine/img/stuart-portrait.webp`) in a ring the colour of the bar's links, with a gear badge at its corner. The words "Settings" are in the link, so screen readers say them and the tooltip shows them, as before. In the menu on a narrow bar the entry is the portrait, the badge and the word.
+
+`pages.settings.avatar` in `site.config.json` changes it:
+
+| `avatar` | The link shows |
+| --- | --- |
+| missing, or `"edward"` | Edward's portrait (the engine's own file) with the gear badge |
+| `false`, `"gear"` or `"none"` | the plain gear icon, as in 2.0 |
+| `"images/me.jpg"` or an `https` address | that picture, round, with the gear badge. Give a square picture of at least 64 pixels; it is shown 32 pixels wide and cropped to a circle |
+
+```json
+"pages": { "settings": { "avatar": "images/grandma.jpg" } }
+```
+
+A picture that is not in the site, or an address with spaces or quotes, is a warning at build time and the plain gear is shown. The ring and the badge take their colours from the bar (the ring from the link colour, the badge gold with an ink outline), so the link reads on a dark bar and on a light one.
 
 ## What can be set
 

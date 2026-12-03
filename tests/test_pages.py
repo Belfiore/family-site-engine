@@ -466,6 +466,73 @@ class TestStoryPages(Case):
         self.assertIn('<a href="a.html">A</a>', self.site.text('index.html'))
 
 
+# ---------------------------------------------------------------------------------------------- dropdowns the site names itself
+class TestNamedGroups(Case):
+    """"group" on two or more nav entries makes one dropdown with that name (build/pages.py, nav_entries and custom_group_html)."""
+    def bar(self, page='index.html'):
+        return re.search(r'<nav class="main-nav".*?</nav>', self.site.text(page), re.S).group(0)
+
+    def group_nav(self, tree='Explore', map_='Explore', extra=None):
+        def fn(cfg):
+            for i in cfg['nav']:
+                if i.get('href') == 'family-tree.html' and tree: i['group'] = tree
+                if i.get('href') == 'map.html' and map_: i['group'] = map_
+            if extra: extra(cfg)
+        self.site.config(fn)
+
+    def test_two_entries_with_one_group_are_one_dropdown_where_the_first_was(self):
+        self.group_nav()
+        self.ok()
+        bar = self.bar()
+        self.assertEqual(len(re.findall(r'<div class="nav-group[ "]', bar)), 1)
+        self.assertIn('<span class="nav-group-label">Explore</span>', bar)
+        self.assertEqual(re.findall(r'<a class="nav-panel-link[^"]*" href="([^"]+)"', bar), ['family-tree.html', 'map.html'])
+        order = [bar.index(x) for x in ('href="index.html"', 'id="navGroup-explore"', 'href="moreau.html"', 'href="ask.html"')]
+        self.assertEqual(order, sorted(order), 'the dropdown stands where its first page was')
+
+    def test_a_group_used_once_stays_a_plain_link(self):
+        self.group_nav(map_=None)
+        self.ok()
+        bar = self.bar()
+        self.assertNotIn('nav-group', bar)
+        self.assertIn('<a href="family-tree.html">Family Tree Canvas</a>', bar)
+
+    def test_the_page_being_read_lights_its_entry_and_the_group(self):
+        self.group_nav()
+        self.ok()
+        bar = self.bar('map.html')
+        self.assertIn('<div class="nav-group nav-group--list nav-group--custom has-active"', bar)
+        self.assertIn('href="map.html" aria-current="page"', bar)
+        self.assertNotIn('href="family-tree.html" aria-current', bar)
+
+    def test_the_group_has_its_words_in_each_language(self):
+        self.group_nav(extra=lambda cfg: cfg.update(language={'default': 'en', 'available': ['en', 'de']}))
+        def de(cfg):
+            for i in cfg['nav']:
+                if i.get('group') == 'Explore': i['group_de'] = 'Entdecken'
+        self.site.config(de)
+        self.ok()
+        self.assertIn('data-label-de="Entdecken"', self.bar())
+
+    def test_a_page_with_a_section_stays_in_its_section(self):
+        self.site.write('a.html', '<html><body><nav class="main-nav"></nav><h1>A</h1></body></html>')
+        self.site.write('b.html', '<html><body><nav class="main-nav"></nav><h1>B</h1></body></html>')
+        def fn(cfg):
+            ask = [i for i in cfg['nav'] if i.get('href') == 'ask.html']
+            cfg['nav'] = [i for i in cfg['nav'] if i.get('href') != 'ask.html'] + [
+                {'href': 'a.html', 'label': 'A', 'section': 'branches', 'group': 'Explore'},
+                {'href': 'b.html', 'label': 'B', 'section': 'branches'}] + ask
+        self.site.config(fn)
+        log = self.ok()
+        self.assertIn('nav-group--branches', self.bar())
+        self.assertNotIn('nav-group--custom', self.bar())
+        self.assertIn('"group" is ignored on a page with a "section"', log)
+
+    def test_the_bar_of_a_site_without_groups_is_unchanged(self):
+        self.ok()
+        self.assertNotIn('nav-group--custom', self.bar())
+
+
 # ---------------------------------------------------------------------------------------------- the visitor's Settings page
 class TestSettingsPage(Case):
     def test_every_site_has_it_and_the_gear(self):
@@ -488,6 +555,42 @@ class TestSettingsPage(Case):
         page = self.site.text('settings.html')
         self.assertIn('id="who"', page)
         self.assertNotIn('data-stg-lock', page)
+
+    def gear(self):
+        return re.search(r'<a class="nav-settings.*?</a>', self.site.text('index.html'), re.S).group(0)
+
+    def test_the_gear_is_edwards_portrait_with_a_gear_badge_unless_the_site_says_otherwise(self):
+        self.ok()
+        g = self.gear()
+        self.assertIn('nav-avatar-wrap', g)
+        self.assertIn('<span class="nav-avatar"></span>', g)
+        self.assertIn('nav-gear-badge', g)
+        self.assertIn('>Settings</span>', g, 'screen readers still hear Settings')
+        self.assertIn('stuart-portrait.webp', read(ROOT, 'engine', 'nav.css'))
+        self.assertTrue(self.site.has(*(BASE + 'img/stuart-portrait.webp').split('/')))
+
+    def test_avatar_false_or_gear_is_the_plain_gear(self):
+        for v in (False, 'gear'):
+            self.site.pages(settings={'avatar': v})
+            self.ok()
+            g = self.gear()
+            self.assertNotIn('nav-avatar', g, repr(v))
+            self.assertIn('class="nav-gear"', g, repr(v))
+
+    def test_avatar_can_be_a_picture_of_the_site(self):
+        self.site.write('images/me.png', 'png')
+        self.site.pages(settings={'avatar': 'images/me.png'})
+        self.ok()
+        g = self.gear()
+        self.assertIn('<img class="nav-avatar" src="images/me.png" alt=""', g)
+        self.assertIn('nav-gear-badge', g)
+
+    def test_a_missing_or_odd_avatar_falls_back_to_the_gear_and_says_so(self):
+        for v, warn in (('images/gone.png', 'is not a picture in the site'), ('a"b.png', 'is not a picture in the site')):
+            self.site.pages(settings={'avatar': v})
+            log = self.ok()
+            self.assertNotIn('nav-avatar', self.gear(), v)
+            self.assertIn(warn, log, v)
 
     def test_off(self):
         self.site.pages(settings=False)

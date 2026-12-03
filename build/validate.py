@@ -453,6 +453,10 @@ def check_features(site, cfg):
     errors, warnings = errors + e2, warnings + w2
     e3, w3 = stories.validate_pages(site, cfg)          # pages marked as stories or branches in nav
     errors, warnings = errors + e3, warnings + w3
+    ps = (cfg.get('pages') or {}).get('settings')
+    av = ps.get('avatar') if isinstance(ps, dict) else None
+    if isinstance(av, str) and av.strip().lower() not in ('', 'edward', 'gear', 'none') and not stories.site_picture(site, av.strip()):
+        warnings.append('pages.settings.avatar: %s is not a picture in the site or an https address; the bar shows the plain gear' % av)
     return {'errors': errors, 'warnings': warnings}
 
 

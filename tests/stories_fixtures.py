@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Made-up sites for the Family Stories, Branches and Settings checks, built from the sample family.
 
-    python3 tests/stories_fixtures.py DEST [--stories N] [--branches] [--german] [--visitor] [--markdown]
+    python3 tests/stories_fixtures.py DEST [--stories N] [--branches] [--german] [--visitor] [--markdown] [--explore]
 
 Copies sample/ to DEST and adds N made-up story pages of the site's own (story-page-1.html and so on), each marked
 "section": "stories" in nav, with dates from 1780 to 1990 so that a long list spans more than one century. Every
 story is about the made-up Hartley and Moreau family and uses the sample's own pictures. --branches adds an overview
 page and three branch pages; --german offers German beside English; --visitor turns "Who are you?" on; --markdown adds
-one Markdown story as well, so both kinds are in one list. Nothing here is about a real person.
+one Markdown story as well, so both kinds are in one list; --explore puts the tree and the map in a dropdown the site names itself ("group": "Explore"). Nothing here is about a real person.
 """
 import argparse, json, os, shutil, sys
 
@@ -45,7 +45,7 @@ def page(n, title, year):
     return PAGE.format(title=title, picture=PICTURES[n % len(PICTURES)], alt='A record from the made-up family papers', lead=lead, more=more)
 
 
-def make(dest, stories=2, branches=False, german=False, visitor=False, markdown=False):
+def make(dest, stories=2, branches=False, german=False, visitor=False, markdown=False, explore=False):
     if os.path.exists(dest): shutil.rmtree(dest)
     shutil.copytree(os.path.join(ROOT, 'sample'), dest)
     with open(os.path.join(dest, 'site.config.json'), encoding='utf-8') as f: cfg = json.load(f)
@@ -80,6 +80,10 @@ def make(dest, stories=2, branches=False, german=False, visitor=False, markdown=
             f.write('---\ntitle: The Crossing\ndate: 1899-04\nplaces: [Calais, Dover]\ncover: images/records/passenger-list-1899.png\n'
                     'coverAlt: A made-up passenger list\n---\nArthur crossed to Dover in April 1899, with one trunk and a letter of introduction. '
                     'The passenger list, made up for this sample, has him in the second class.\n')
+    if explore:
+        for i in nav:
+            if i.get('href') in ('family-tree.html', 'map.html'): i['group'] = 'Explore'
+            if german and i.get('group'): i['group_de'] = 'Entdecken'
     cfg['nav'] = nav + ask
     if german: cfg['language'] = {'default': 'en', 'available': ['en', 'de']}
     if visitor: cfg['visitor'] = {'enabled': True}
@@ -95,8 +99,9 @@ def main(argv=None):
     ap.add_argument('--german', action='store_true')
     ap.add_argument('--visitor', action='store_true')
     ap.add_argument('--markdown', action='store_true')
+    ap.add_argument('--explore', action='store_true')
     a = ap.parse_args(argv)
-    make(a.dest, a.stories, a.branches, a.german, a.visitor, a.markdown)
+    make(a.dest, a.stories, a.branches, a.german, a.visitor, a.markdown, a.explore)
     return 0
 
 
