@@ -227,6 +227,30 @@ function build(tmp, name, flags) {
         await page.context().close();
     }
     {
+        // Stuart's button keeps clear of the controls when the page fills in after it is placed ("Who are you?" does):
+        // push a control into the button's corner, as late content does, and the button moves at once, not at the next check
+        const page = await open('six', '/settings.html', 'phone');
+        const avoid = await page.getAttribute('script[data-avoid]', 'data-avoid');
+        const pushed = await page.evaluate(avoid => {
+            const b = document.querySelector('.st-launch').getBoundingClientRect();
+            const above = [...document.querySelectorAll(avoid)].filter(e => { const x = e.getBoundingClientRect(); return x.width && x.height && x.bottom < b.top; }).pop();
+            if (!above) return false;
+            const pad = document.createElement('div');
+            pad.style.height = Math.round(b.top + 10 - above.getBoundingClientRect().top) + 'px';
+            const main = document.querySelector('main') || document.body;
+            main.insertBefore(pad, main.firstChild);
+            return true;
+        }, avoid);
+        await page.waitForTimeout(150);
+        const hits = await page.evaluate(avoid => {
+            const r = document.querySelector('.st-launch').getBoundingClientRect();
+            return [...document.querySelectorAll(avoid)].filter(e => { const x = e.getBoundingClientRect(); return x.width && x.height && !(x.right <= r.left || x.left >= r.right || x.bottom <= r.top || x.top >= r.bottom); }).map(e => e.className);
+        }, avoid);
+        check(pushed, 'phone: a Settings control can be moved into the button\'s corner');
+        check(hits.length === 0, 'phone: Stuart\'s button moves clear of it at once', hits.join());
+        await page.context().close();
+    }
+    {
         // a choice made before Settings existed is still honoured
         const page = await open('six', '/index.html', 'desktop', () => { try { if (!sessionStorage.getItem('x')) { localStorage.setItem('fse-language', 'de'); sessionStorage.setItem('x', '1'); } } catch (e) { /* none */ } });
         check(await page.evaluate(() => FamilyI18n.lang) === 'de', 'a language chosen before this release is kept');

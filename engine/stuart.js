@@ -632,6 +632,10 @@
         if (avoid) {
             place();
             window.addEventListener('resize', place);
+            // the page may still be filling in (the Settings page draws its sections as the scripts arrive): place again
+            // as soon as its size changes, rather than at the next check
+            window.addEventListener('load', place);
+            if (window.ResizeObserver) new ResizeObserver(function () { place(); }).observe(document.body);
             // the page's controls change as people use it (the map's timeline, the tree's minimap): check now and then
             setInterval(function () { if (!document.hidden && !panel.classList.contains('is-open')) place(); }, 700);
         }
