@@ -10,7 +10,7 @@ Every site has a Settings page for its visitors (`settings.html`), behind a gear
 
 ## The portrait
 
-By default the Settings link is a small round portrait of Edward (the same photograph as Stuart's button, `engine/img/stuart-portrait.webp`) in a ring the colour of the bar's links, with a gear badge at its corner. The words "Settings" are in the link, so screen readers say them and the tooltip shows them, as before. In the menu on a narrow bar the entry is the portrait, the badge and the word.
+By default the Settings link is a small round portrait of Edward (the same photograph and crop as Stuart's portrait, `engine/img/stuart-portrait.webp`) in a ring the colour of the bar's links, with a gear badge at its corner. The words "Settings" are in the link, so screen readers say them and the tooltip shows them, as before. In the menu on a narrow bar the entry is the portrait, the badge and the word.
 
 `pages.settings.avatar` in `site.config.json` changes it:
 
