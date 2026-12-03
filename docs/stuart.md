@@ -103,7 +103,7 @@ The build adds the button to every site page except Stuart's own (`widget` in th
 
 ### How the button looks
 
-A midnight pill with Stuart's photograph (`engine/img/stuart-portrait.webp`, a square crop of the family photograph) in a gold ring on the scalloped red wax seal, and a metallic gold edge. It is all CSS in `engine/stuart.css`, so there is nothing to set and no site needs a change.
+A midnight pill with Stuart's photograph (`engine/img/stuart-portrait.webp`, a square crop of the family photograph) in a gold ring on the scalloped red wax seal, and a metallic gold edge. The edge is the button's own 2px border, so it is round in every browser and nothing is drawn outside the button. The question mark is drawn (not typed), so it sits in the middle of the seal whatever heading font a site uses. It is all CSS in `engine/stuart.css`, so there is nothing to set and no site needs a change.
 
 - **The light.** A narrow, soft highlight travels once round the gold edge about every 13 seconds (the first after 2.5 seconds). It stays on the edge.
 - **Hover or keyboard focus.** The photograph fades and scales into a gold question mark on the same red seal (about 350 ms), the light quickens and brightens, and the button lifts a little. Nothing changes size. Leaving, even half-way through, reverses smoothly.

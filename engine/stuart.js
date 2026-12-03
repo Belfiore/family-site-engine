@@ -72,8 +72,15 @@
         for (i = 0; i < n; i++) { var a = i / n * Math.PI * 2, r = i % 2 ? 21.2 : 23.4; pts.push((24 + r * Math.cos(a)).toFixed(2) + ',' + (24 + r * Math.sin(a)).toFixed(2)); }
         var wax = svgEl('svg', { class: 'st-pseal-wax', viewBox: '0 0 48 48', 'aria-hidden': 'true', focusable: 'false' }, [svgEl('polygon', { points: pts.join(' '), fill: '#7a0f12' })]);
         return el('span', { class: 'st-launch-seal st-pseal', 'aria-hidden': 'true' }, [wax,
-            el('span', { class: 'st-pseal-face' }, [el('span', { class: 'st-pseal-photo' }), el('span', { class: 'st-pseal-q', text: '?' })]),
+            el('span', { class: 'st-pseal-face' }, [el('span', { class: 'st-pseal-photo' }), el('span', { class: 'st-pseal-q' }, [qmark()])]),
             el('span', { class: 'st-pseal-ring' })]);
+    }
+    // The question mark is drawn, not typed, so it sits in the exact middle of the seal whatever font a site loads.
+    // The viewBox is centred on the mark's own bounds (12, 12.58), and the mark fills half of it.
+    function qmark() {
+        return svgEl('svg', { viewBox: '-3.64 -3.06 31.28 31.28', 'aria-hidden': 'true', focusable: 'false' }, [
+            svgEl('path', { d: 'M8.6 9.4a3.4 3.4 0 1 1 5.1 2.95c-1.05.62-1.7 1.3-1.7 2.55v.55', fill: 'none', stroke: 'currentColor', 'stroke-width': '2.5', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
+            svgEl('circle', { cx: '12', cy: '18.9', r: '1.5', fill: 'currentColor' })]);
     }
     function icon(name) {
         var paths = {

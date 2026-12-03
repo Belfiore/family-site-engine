@@ -36,9 +36,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     };
     const look = page => page.evaluate(() => {
         const q = s => document.querySelector(s), cs = (e, p) => getComputedStyle(e, p || null);
-        const b = q('.st-launch'), r = b.getBoundingClientRect(), ph = q('.st-pseal-photo'), qm = q('.st-pseal-q'), bf = cs(b, '::before');
-        return { w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, photo: +cs(ph).opacity, mark: +cs(qm).opacity, photoT: cs(ph).transform, anim: bf.animationName,
-            glintClass: b.classList.contains('st-launch--glint'), ringBg: bf.backgroundImage, mask: bf.webkitMaskComposite || bf.maskComposite, lift: cs(b).transform };
+        const b = q('.st-launch'), r = b.getBoundingClientRect(), ph = q('.st-pseal-photo'), qm = q('.st-pseal-q'), bs = cs(b), bf = cs(b, '::before');
+        return { w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, photo: +cs(ph).opacity, mark: +cs(qm).opacity, photoT: cs(ph).transform, anim: bs.animationName,
+            glintClass: b.classList.contains('st-launch--glint'), ringBg: bs.backgroundImage, clip: bs.backgroundClip, border: parseFloat(bs.borderTopWidth), before: bf.content, lift: cs(b).transform };
     });
     // a heavy page can take a moment to start a transition, so wait (up to three seconds) for the state rather than for a fixed time
     const until = async (page, test) => { const end = Date.now() + 3000; let l = await look(page); while (!test(l) && Date.now() < end) { await sleep(100); l = await look(page); } await sleep(60); return l; };
@@ -61,21 +61,31 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const rest = await look(page);
     check(rest.photo === 1 && rest.mark === 0, 'the photograph shows and the question mark does not');
     check(/conic-gradient/.test(rest.ringBg) && /linear-gradient/.test(rest.ringBg), 'the gold edge is a metallic gradient with a light layer');
-    check(/xor|exclude/.test(rest.mask || ''), 'the edge is a ring only (it covers nothing inside)');
+    check(/padding-box/.test(rest.clip || '') && /border-box/.test(rest.clip || '') && rest.border >= 1.5, 'the edge is the button\'s own border: the midnight fills the inside, the gold only the edge', rest.clip + ' ' + rest.border);
+    check(!rest.before || rest.before === 'none' || rest.before === 'normal', 'nothing is drawn outside the button, so the edge cannot be clipped flat', rest.before);
+    const qc = await page.evaluate(() => {
+        const svg = document.querySelector('.st-pseal-q svg'); if (!svg) return null;
+        const vb = svg.viewBox.baseVal, path = svg.querySelector('path'), dot = svg.querySelector('circle'), a = path.getBBox(), c = dot.getBBox();
+        const sw = parseFloat(path.getAttribute('stroke-width')) / 2;
+        const x0 = Math.min(a.x - sw, c.x), x1 = Math.max(a.x + a.width + sw, c.x + c.width), y0 = Math.min(a.y - sw, c.y), y1 = Math.max(a.y + a.height + sw, c.y + c.height);
+        return { dx: (x0 + x1) / 2 - (vb.x + vb.width / 2), dy: (y0 + y1) / 2 - (vb.y + vb.height / 2), fill: (y1 - y0) / vb.height };
+    });
+    check(qc && Math.abs(qc.dx) < 0.1 && Math.abs(qc.dy) < 0.1, 'the question mark is drawn in the exact middle of the seal', JSON.stringify(qc));
+    check(qc && qc.fill > 0.4 && qc.fill < 0.6, 'and fills about half of it', JSON.stringify(qc));
     check(rest.glintClass && /st-glint-move/.test(rest.anim) && !/hot/.test(rest.anim), 'the light travels on its slow, resting cycle', rest.anim);
     check(rest.w > 120 && rest.w < 240 && rest.h >= 50 && rest.h <= 64, 'the button keeps its size', rest.w + ' x ' + rest.h);
     await shot(page, 'stuart-button-rest');
 
     section('Desktop: the light');
-    const cycle = await page.evaluate(() => { const a = document.querySelector('.st-launch').getAnimations({ subtree: false }).concat(document.getAnimations()).filter(x => x.effect && x.effect.pseudoElement === '::before'); return a.map(x => ({ n: x.animationName, d: x.effect.getTiming().duration, delay: x.effect.getTiming().delay })); });
+    const cycle = await page.evaluate(() => { const a = document.getAnimations().filter(x => /^st-glint/.test(x.animationName)); return a.map(x => ({ n: x.animationName, d: x.effect.getTiming().duration, delay: x.effect.getTiming().delay })); });
     const move = cycle.find(c => c.n === 'st-glint-move');
     check(move && move.d >= 10000 && move.d <= 15000, 'a glimmer comes round every 10 to 15 seconds', JSON.stringify(cycle));
     if (SHOTS) {
         for (const t of [0.4, 0.9, 1.7]) {
-            await page.evaluate(sec => document.getAnimations().filter(x => x.effect && x.effect.pseudoElement === '::before').forEach(x => { x.pause(); x.currentTime = x.effect.getTiming().delay + sec * 1000; }), t);
+            await page.evaluate(sec => document.getAnimations().filter(x => /^st-glint/.test(x.animationName)).forEach(x => { x.pause(); x.currentTime = x.effect.getTiming().delay + sec * 1000; }), t);
             await shot(page, 'stuart-button-glimmer-' + t);
         }
-        await page.evaluate(() => document.getAnimations().filter(x => x.effect && x.effect.pseudoElement === '::before').forEach(x => x.play()));
+        await page.evaluate(() => document.getAnimations().filter(x => /^st-glint/.test(x.animationName)).forEach(x => x.play()));
     }
 
     section('Desktop: hover');
@@ -89,10 +99,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await shot(page, 'stuart-button-hover');
     if (SHOTS) {
         for (const sec of [0.35, 0.8, 1.3]) {
-            await page.evaluate(x => document.getAnimations().filter(a => a.effect && a.effect.pseudoElement === '::before').forEach(a => { a.pause(); a.currentTime = x * 1000; }), sec);
+            await page.evaluate(x => document.getAnimations().filter(a => /^st-glint/.test(a.animationName)).forEach(a => { a.pause(); a.currentTime = x * 1000; }), sec);
             await shot(page, 'stuart-button-hover-glimmer-' + sec);
         }
-        await page.evaluate(() => document.getAnimations().filter(a => a.effect && a.effect.pseudoElement === '::before').forEach(a => a.play()));
+        await page.evaluate(() => document.getAnimations().filter(a => /^st-glint/.test(a.animationName)).forEach(a => a.play()));
     }
     await page.mouse.move(40, 40);
     const back = await until(page, l => l.photo === 1 && l.mark === 0);
