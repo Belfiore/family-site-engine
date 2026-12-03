@@ -104,13 +104,13 @@
     background: none;
     border: 0;
     border-radius: 0;
-    font-family: var(--font-display, 'Cinzel', serif);
-    font-size: 0.8rem;
+    font-family: var(--nav-link-font, var(--font-display, 'Cinzel', serif));
+    font-size: var(--nav-link-size, 0.8rem);
     line-height: normal;
-    letter-spacing: 1.5px;
+    letter-spacing: var(--nav-link-spacing, 1.5px);
     text-transform: uppercase;
     white-space: nowrap;
-    color: rgba(255, 255, 255, 0.8);
+    color: var(--nav-link-color, rgba(255, 255, 255, 0.8));
     cursor: pointer;
     transition: color 0.25s;
 }

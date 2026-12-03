@@ -171,9 +171,29 @@
     // Below 1180 pixels the bar is a menu (nav.css). Above that, long names, a wide heritage font or the visitor's larger
     // text can still be too much for one row: then the bar becomes the menu too (data-nav-fit="menu"), rather than run
     // off the side. Measured with the links laid out in a row, on load, when the fonts arrive and when the size changes.
+    // ---------------------------------------------------------------- the dropdown names look like the links
+    // A site styles its own links (.nav-links a), and a dropdown name is a button, which that styling does not reach. So the
+    // button takes the colour and type of a plain link in the bar. On a light bar this is the difference between a readable
+    // name and white text on cream.
+    function match(bar, links) {
+        var a = [].filter.call(links.querySelectorAll('a'), function (x) {
+            return x.offsetParent && !x.classList.contains('active') && !x.classList.contains('nav-settings') && !x.closest('.nav-group');
+        })[0];
+        if (!a) return;
+        // a style change fades the links to their new colour: read the colour they end on, not one on the way
+        var was = a.style.transition;
+        a.style.transition = 'none';
+        var cs = window.getComputedStyle(a);
+        bar.style.setProperty('--nav-link-color', cs.color);
+        bar.style.setProperty('--nav-link-font', cs.fontFamily);
+        bar.style.setProperty('--nav-link-spacing', cs.letterSpacing);
+        bar.style.setProperty('--nav-link-size', cs.fontSize);
+        a.style.transition = was;
+    }
     function fit() {
         var bar = document.querySelector('.main-nav'), inner = bar && bar.querySelector('.nav-inner'), links = bar && bar.querySelector('.nav-links');
         if (!inner || !links) return;
+        match(bar, links);
         var was = bar.getAttribute('data-nav-fit');
         if (was) bar.removeAttribute('data-nav-fit');
         var tight = false;
