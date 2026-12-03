@@ -2,6 +2,10 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 2.4.0
+
+- Plain gear for Settings, the whole name list, and Stuart starters from your own family (#48) by @Belfiore
+
 ## 2.3.0
 
 - Findings grouped by source: one source, one parent discovery (#46) by @Belfiore
