@@ -1,4 +1,4 @@
-/* The Ask Stuart button, in a browser: Stuart's portrait on the red seal, the gold edge, the question mark on hover and
+/* Stuart's portrait, in a browser: the floating button (the portrait with the sparkle, the gold edge, the question mark on hover and
  * keyboard focus, touch screens, reduced motion.
  *
  *   node tests/check-stuart-button.js                builds the sample and checks it
@@ -36,8 +36,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     };
     const look = page => page.evaluate(() => {
         const q = s => document.querySelector(s), cs = (e, p) => getComputedStyle(e, p || null);
-        const b = q('.st-launch'), r = b.getBoundingClientRect(), ph = q('.st-pseal-photo'), qm = q('.st-pseal-q'), bs = cs(b), bf = cs(b, '::before');
-        return { w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, photo: +cs(ph).opacity, mark: +cs(qm).opacity, photoT: cs(ph).transform, anim: bs.animationName,
+        const b = q('.st-launch'), r = b.getBoundingClientRect(), av = q('.st-launch .st-av'), qm = q('.st-av-q'), bs = cs(b), bf = cs(b, '::before'), ph = cs(av, '::before');
+        return { w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, photo: +ph.opacity, mark: +cs(qm).opacity, photoT: ph.transform, anim: bs.animationName,
             glintClass: b.classList.contains('st-launch--glint'), ringBg: bs.backgroundImage, clip: bs.backgroundClip, border: parseFloat(bs.borderTopWidth), before: bf.content, lift: cs(b).transform };
     });
     // a heavy page can take a moment to start a transition, so wait (up to three seconds) for the state rather than for a fixed time
@@ -48,10 +48,22 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     section('Desktop: at rest');
     const d = await open({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 3 });
     const page = d.page;
-    check(await page.locator('.st-launch .st-pseal .st-pseal-wax').count() === 1 && await page.locator('.st-pseal-face .st-pseal-photo').count() === 1 && await page.locator('.st-pseal-q').count() === 1, 'the seal has the wax, the photograph, the question mark and the gold ring');
-    check(await page.locator('.st-launch .st-seal').count() === 0, 'the drawn S is gone from the button');
-    check(await page.locator('.st-pseal').getAttribute('aria-hidden') === 'true' && /Ask Stuart/i.test(await page.locator('.st-launch').innerText()), 'the seal is decorative and the button still says Ask Stuart');
-    const bg = await page.evaluate(() => getComputedStyle(document.querySelector('.st-pseal-photo')).backgroundImage);
+    check(await page.locator('.st-launch .st-av.st-av--launch.st-av--spark').count() === 1 && await page.locator('.st-launch .st-av-q svg').count() === 1, 'the button has Stuart\'s portrait, with the sparkle and the question mark');
+    check(await page.locator('.st-seal, .st-pseal, [class*="seal"]').count() === 0, 'no red seal and no drawn S anywhere on the page');
+    check(await page.locator('.st-launch .st-av').getAttribute('aria-hidden') === 'true' && /Ask Stuart/i.test(await page.locator('.st-launch').innerText()), 'the portrait is decorative and the button still says Ask Stuart');
+    const red = await page.evaluate(() => { const a = document.querySelector('.st-launch .st-av'), all = [getComputedStyle(a), getComputedStyle(a, '::before'), getComputedStyle(a, '::after')];
+        return all.map(c => c.backgroundColor + ' ' + c.backgroundImage + ' ' + c.borderColor).join(' | '); });
+    check(!/#7a0f12|#8b1a1a|rgb\(1(22|39), 1[05], 1[89]\)|rgb\(139, 26, 26\)|rgb\(122, 15, 18\)/i.test(red), 'nothing red in the portrait');
+    const spark = await page.evaluate(() => {
+        const l = document.querySelector('.st-launch'), a = l.querySelector('.st-av'), lr = l.getBoundingClientRect(), ar = a.getBoundingClientRect(), ac = getComputedStyle(a), sc = getComputedStyle(a, '::after');
+        const rim = parseFloat(ac.borderRightWidth), w = parseFloat(sc.width), h = parseFloat(sc.height);
+        const right = ar.right - rim - parseFloat(sc.right), bottom = ar.bottom - rim - parseFloat(sc.bottom);
+        let clip = null; for (let e = a.parentElement; e && e !== document.body; e = e.parentElement) { const o = getComputedStyle(e); if (o.overflow !== 'visible' || o.overflowX !== 'visible' || o.overflowY !== 'visible') { clip = e.className; break; } }
+        return { content: sc.content, w, h, right, bottom, lRight: lr.right, lBottom: lr.bottom, clip };
+    });
+    check(spark.content !== 'none' && spark.w >= 15, 'the sparkle is there, and big enough to read', JSON.stringify(spark));
+    check(spark.right <= spark.lRight - 2 && spark.bottom <= spark.lBottom - 2 && !spark.clip, 'the sparkle sits inside the button and nothing clips it', JSON.stringify(spark));
+    const bg = await page.evaluate(() => getComputedStyle(document.querySelector('.st-launch .st-av'), '::before').backgroundImage);
     const url = (bg.match(/url\("?([^")]+)"?\)/) || [])[1];
     check(!!url && /img\/stuart-portrait\.webp$/.test(url), 'the photograph is the engine file', bg);
     const resp = url ? await page.request.get(url) : null;
@@ -64,14 +76,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     check(/padding-box/.test(rest.clip || '') && /border-box/.test(rest.clip || '') && rest.border >= 1.5, 'the edge is the button\'s own border: the midnight fills the inside, the gold only the edge', rest.clip + ' ' + rest.border);
     check(!rest.before || rest.before === 'none' || rest.before === 'normal', 'nothing is drawn outside the button, so the edge cannot be clipped flat', rest.before);
     const qc = await page.evaluate(() => {
-        const svg = document.querySelector('.st-pseal-q svg'); if (!svg) return null;
+        const svg = document.querySelector('.st-av-q svg'); if (!svg) return null;
         const vb = svg.viewBox.baseVal, path = svg.querySelector('path'), dot = svg.querySelector('circle'), a = path.getBBox(), c = dot.getBBox();
         const sw = parseFloat(path.getAttribute('stroke-width')) / 2;
         const x0 = Math.min(a.x - sw, c.x), x1 = Math.max(a.x + a.width + sw, c.x + c.width), y0 = Math.min(a.y - sw, c.y), y1 = Math.max(a.y + a.height + sw, c.y + c.height);
         return { dx: (x0 + x1) / 2 - (vb.x + vb.width / 2), dy: (y0 + y1) / 2 - (vb.y + vb.height / 2), fill: (y1 - y0) / vb.height };
     });
     check(qc && Math.abs(qc.dx) < 0.1 && Math.abs(qc.dy) < 0.1, 'the question mark is drawn in the exact middle of the seal', JSON.stringify(qc));
-    check(qc && qc.fill > 0.4 && qc.fill < 0.6, 'and fills about half of it', JSON.stringify(qc));
+    check(qc && qc.fill > 0.55 && qc.fill < 0.7, 'and fills most of the portrait', JSON.stringify(qc));
     check(rest.glintClass && /st-glint-move/.test(rest.anim) && !/hot/.test(rest.anim), 'the light travels on its slow, resting cycle', rest.anim);
     check(rest.w > 120 && rest.w < 240 && rest.h >= 50 && rest.h <= 64, 'the button keeps its size', rest.w + ' x ' + rest.h);
     await shot(page, 'stuart-button-rest');
@@ -163,9 +175,34 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const t = await open({ viewport: { width: 1280, height: 800 } }, 'family-tree.html').catch(() => null);
     if (t) {
         const c = await t.page.evaluate(() => { const b = document.querySelector('.st-launch'), r = b.getBoundingClientRect(); return { compact: b.classList.contains('st-launch--compact'), w: Math.round(r.width), h: Math.round(r.height) }; });
-        check(c.compact ? Math.abs(c.w - c.h) <= 2 : true, 'the compact button is a round seal', JSON.stringify(c));
+        check(c.compact ? Math.abs(c.w - c.h) <= 2 : true, 'the compact button is round', JSON.stringify(c));
+        const cs2 = await t.page.evaluate(() => { const a = document.querySelector('.st-launch .st-av'); return { spark: getComputedStyle(a, '::after').content, q: !!a.querySelector('.st-av-q svg') }; });
+        check(cs2.spark !== 'none' && cs2.q, 'and it still has the sparkle and the question mark', JSON.stringify(cs2));
         await shot(t.page, 'stuart-button-compact');
+        // the "Ask Stuart about" link on a person opens a conversation, so it carries the portrait with the sparkle
+        await t.page.goto(srv.url + '/family-tree.html#/person/susan-hartley'); await sleep(2500);
+        const entry = await t.page.evaluate(() => { const a = document.querySelector('.more-ask .st-av'); return a ? { cls: a.className, spark: getComputedStyle(a, '::after').content, hidden: a.getAttribute('aria-hidden'), photo: getComputedStyle(a, '::before').backgroundImage } : null; });
+        check(entry && /st-av--entry/.test(entry.cls) && entry.spark !== 'none' && entry.hidden === 'true' && /stuart-portrait/.test(entry.photo), 'the tree\'s "Ask Stuart about" link has the portrait with the sparkle', JSON.stringify(entry));
         await t.ctx.close();
+    }
+
+    section('Stuart\'s own page: the portrait, without the sparkle');
+    {
+        const a = await open({ viewport: { width: 1280, height: 860 } }, 'ask.html').catch(() => null);
+        if (a) {
+            await a.page.waitForFunction(() => document.querySelector('.st-msg--stuart .st-av'), null, { timeout: 15000 });
+            const r = await a.page.evaluate(() => {
+                const one = s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { w: Math.round(r.width), spark: getComputedStyle(e, '::after').content, q: !!e.querySelector('.st-av-q'), photo: /stuart-portrait/.test(getComputedStyle(e, '::before').backgroundImage), anim: getComputedStyle(e).animationName }; };
+                const msgs = [...document.querySelectorAll('.st-msg--stuart .st-av')].map(e => Math.round(e.getBoundingClientRect().width));
+                return { hero: one('.st-hero .st-av'), msg: one('.st-msg--stuart .st-av'), msgs, seals: document.querySelectorAll('[class*="seal"]').length, launch: document.querySelectorAll('.st-launch').length };
+            });
+            check(r.hero && r.hero.photo && r.hero.w >= 60, 'the page header has Stuart\'s portrait', JSON.stringify(r.hero));
+            check(r.hero && r.hero.spark === 'none' && !r.hero.q && r.hero.anim === 'none', 'with no sparkle, no question mark and no animation', JSON.stringify(r.hero));
+            check(r.msg && r.msg.photo && r.msg.spark === 'none' && !r.msg.q, 'his messages have the portrait, with no sparkle', JSON.stringify(r.msg));
+            check(r.msgs.length > 0 && r.msgs.every(w => w === r.msgs[0]), 'every message avatar is the same size', JSON.stringify(r.msgs));
+            check(r.seals === 0, 'no red seal and no drawn S on the page', String(r.seals));
+            await a.ctx.close();
+        }
     }
 
     await browser.close(); await srv.close();

@@ -243,7 +243,7 @@ Stuart's button on the site's own pages (the engine's pages place it themselves)
 "widget": { "enabled": true, "exclude": ["family-tree-classic.html"], "pages": { "gallery.html": { "compact": true, "avoid": ".gallery-controls" } } }
 ```
 
-`compact` shows only Stuart's seal; `avoid` lists controls the button must keep clear of. There is no button when the site has no Stuart page.
+`compact` shows only Stuart's portrait, as a round button; `avoid` lists controls the button must keep clear of. There is no button when the site has no Stuart page.
 
 ## media
 

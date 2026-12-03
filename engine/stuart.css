@@ -1,6 +1,6 @@
 /* Stuart, the family archivist: the chat on ask.html and the floating button on the story pages.
    Self-contained: it carries its own copies of the site's colours, so it works on any page. */
-.st, .st-panel, .st-launch, .st-tip {
+.st, .st-panel, .st-launch, .st-tip, .st-av {
     --st-ink: var(--h-ink, #1a1a2e);
     --st-ink-soft: var(--h-ink-2, #3a3a52);
     --st-cream: var(--h-paper, #fdf8f0);
@@ -18,15 +18,53 @@
 }
 .st [hidden], .st-panel[hidden], .st-jump[hidden] { display: none !important; }
 .st-sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.st-seal { display: block; width: 100%; height: 100%; }
 .st-icon { width: 20px; height: 20px; display: block; }
+
+/* ---------------------------------------------------------------- Stuart's portrait: one component for every use
+   <span class="st-av st-av--{launch|hero|msg|entry}" aria-hidden="true"></span>, made by avatar() in stuart.js (the family
+   tree writes the same markup for its "Ask Stuart about" link). A midnight disc with a metallic gold rim (the element's
+   own border, so nothing is drawn outside it and no browser can clip it) and the original photograph in a circle (::before).
+     st-av--spark  the small gold four-point sparkle, overlapping the bottom right. Only on things that open a conversation
+                   with Stuart (the floating button, "Ask Stuart about" links): never on his messages or the page header.
+     .st-av-q      the launcher's gold question mark, which the photograph turns into on hover and keyboard focus.
+   Sizes and colours are custom properties, so each use only sets its size. Decorative: what it sits in names it. */
+.st-av {
+    --st-av-size: 40px;
+    --st-av-rim: 2px;
+    --st-av-photo: 76%;
+    --st-av-navy: #0f1c36;
+    --st-av-gold: conic-gradient(from 20deg, #c9a24c, #f3e2a6 10%, #d6b363 22%, #a67f32 48%, #c9a24c 64%, #ecd595 80%, #c9a24c);
+    position: relative; display: inline-block; flex: none; box-sizing: border-box; vertical-align: middle;
+    width: var(--st-av-size); height: var(--st-av-size); border-radius: 50%;
+    border: var(--st-av-rim) solid transparent;
+    background: linear-gradient(var(--st-av-navy) 0 0) padding-box, var(--st-av-gold) border-box;
+    box-shadow: 0 1px 3px rgba(8, 10, 24, .22);
+}
+.st-av::before, .st-av-q { content: ''; position: absolute; inset: calc((100% - var(--st-av-photo)) / 2); border-radius: 50%; }
+.st-av::before { background: #d8d1c3 url(img/stuart-portrait.webp) 50% 40% / cover no-repeat; box-shadow: inset 0 0 0 0.5px rgba(8, 10, 24, .35); }
+.st-av--spark::after {
+    content: ''; position: absolute; z-index: 1; width: max(16px, 36%); height: max(16px, 36%); right: -9%; bottom: -9%; box-sizing: border-box;
+    border-radius: 50%; border: 1.5px solid transparent;
+    background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23fff6d2'/%3E%3Cstop offset='.5' stop-color='%23e8c46a'/%3E%3Cstop offset='1' stop-color='%23b8862f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M12 1.5c.7 5.6 4.9 9.8 10.5 10.5-5.6.7-9.8 4.9-10.5 10.5-.7-5.6-4.9-9.8-10.5-10.5 5.6-.7 9.8-4.9 10.5-10.5z' fill='url(%23g)'/%3E%3C/svg%3E") 50% 50% / 62% 62% no-repeat,
+        linear-gradient(var(--st-av-navy) 0 0) padding-box,
+        var(--st-av-gold) border-box;
+    box-shadow: 0 0 4px rgba(243, 214, 140, .35), 0 1px 2px rgba(8, 10, 24, .45);
+}
+.st-av-q { display: block; color: #e9cd7a; opacity: 0; transform: scale(.82); }
+.st-av-q svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 0.5px 0 rgba(8, 10, 24, .6)); }
+.st-av--launch { --st-av-size: 44px; }
+.st-av--launch::before, .st-av--launch .st-av-q { transition: opacity .35s var(--st-ease), transform .35s var(--st-ease); }
+.st-av--hero { --st-av-size: 84px; --st-av-rim: 3px; box-shadow: 0 8px 18px -10px rgba(8, 10, 24, .55), 0 1px 3px rgba(8, 10, 24, .2); }
+.st-av--msg { --st-av-size: 40px; --st-av-photo: 80%; }
+.st-av--entry { --st-av-size: 34px; --st-av-photo: 80%; }
 
 /* ---------------------------------------------------------------- the conversation */
 .st { font-family: var(--st-text); color: var(--st-ink); position: relative; }
 .st-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1.5rem; }
 .st-msg { display: flex; gap: 0.8rem; align-items: flex-start; animation: st-rise .38s var(--st-ease) both; scroll-margin-top: 80px; }
 .st-msg.st-still, .st-msg.st-still .st-body > * { animation: none; }
-.st-avatar { flex: 0 0 auto; width: 36px; height: 36px; margin-top: 0.1rem; filter: drop-shadow(0 2px 3px rgba(60, 10, 10, .25)); }
+.st-avatar { flex: 0 0 auto; display: flex; margin-top: 0.1rem; }
 .st-body { flex: 1 1 auto; min-width: 0; font-size: 1.12rem; line-height: 1.68; }
 .st-body > * + * { margin-top: 0.75rem; }
 .st-msg--answer .st-body > *, .st-msg--greet .st-body > *, .st-msg--intro .st-body > * { animation: st-rise .42s var(--st-ease) both; animation-delay: calc(var(--i, 0) * 70ms + 40ms); }
@@ -138,7 +176,6 @@
 .st-page { max-width: 780px; margin: 0 auto; padding: 0 1.2rem; }
 .st--page { min-height: calc(100vh - 56px); display: flex; flex-direction: column; }
 .st-hero { display: flex; align-items: center; gap: 1.1rem; padding: 2.2rem 0 1.6rem; margin-bottom: 1.6rem; border-bottom: 1px solid var(--st-line); animation: st-rise .5s var(--st-ease) both; }
-.st-hero-seal { width: 74px; height: 74px; flex: 0 0 auto; filter: drop-shadow(0 6px 10px rgba(94, 20, 20, .3)); }
 .st-hero-name { font-family: var(--st-display); font-weight: 600; font-size: clamp(1.8rem, 3.6vw, 2.4rem); letter-spacing: 0.02em; margin: 0; line-height: 1.1; }
 .st-hero-role { margin: 0.3rem 0 0; font-size: 1.12rem; line-height: 1.5; color: var(--st-ink-soft); max-width: 36rem; }
 .st--page .st-scroll { flex: 1 0 auto; padding-bottom: 1.5rem; }
@@ -146,7 +183,7 @@
 .st--page .st-jump { position: fixed; bottom: 8.5rem; }
 
 /* ---------------------------------------------------------------- the floating button */
-/* Stuart's portrait on a wax seal, in a midnight pill with a metallic gold edge. The edge is the button's own border (see
+/* Stuart's portrait (st-av--launch, with the sparkle), in a midnight pill with a metallic gold edge. The edge is the button's own border (see
    the background below), so it is always round and nothing sticks out of the button; a soft light travels round it every dozen seconds or so, and on hover or keyboard focus the
    photograph turns into a gold question mark while the light quickens. A browser without registered custom properties
    keeps the still gold edge (stuart.js adds st-launch--glint only where they work). */
@@ -166,22 +203,14 @@
             rgba(255, 249, 228, 0) 20deg, rgba(255, 249, 228, 0) 360deg) border-box,
         conic-gradient(from 45deg, #c8a24e, #ddc283 25%, #b8913f 50%, #ddc283 75%, #c8a24e) border-box; }
 .st-launch--glint { animation: st-pop .6s var(--st-ease) .4s backwards, st-glint-move 13s cubic-bezier(.45, .05, .4, .95) 2.5s infinite, st-glint-fade 13s linear 2.5s infinite; }
-.st-launch-seal { position: relative; flex: none; width: 42px; height: 42px; }
-.st-pseal-wax { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-.st-pseal-face { position: absolute; inset: 8.75%; border-radius: 50%; overflow: hidden; background: #8b1a1a; }
-.st-pseal-photo, .st-pseal-q { position: absolute; inset: 0; transition: opacity .35s var(--st-ease), transform .35s var(--st-ease); }
-.st-pseal-photo { background: #8b1a1a url(img/stuart-portrait.webp) center / cover no-repeat; }
-.st-pseal-q { display: block; color: #e6c872; opacity: 0; transform: scale(.82); }
-.st-pseal-q svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 0.5px 0 rgba(50, 8, 8, .55)); }
-.st-pseal-ring { position: absolute; inset: 8.75%; border-radius: 50%; pointer-events: none; box-shadow: inset 0 0 0 1px #d8b660, inset 0 0 0 1.6px rgba(60, 30, 4, .3); }
 .st-launch:focus-visible { box-shadow: 0 20px 36px -16px rgba(8, 10, 24, .7), 0 4px 12px -4px rgba(8, 10, 24, .35); transform: translateY(-3px); }
-.st-launch:focus-visible .st-pseal-photo { opacity: 0; transform: scale(1.08); }
-.st-launch:focus-visible .st-pseal-q { opacity: 1; transform: none; }
+.st-launch:focus-visible .st-av::before { opacity: 0; transform: scale(1.08); }
+.st-launch:focus-visible .st-av-q { opacity: 1; transform: none; }
 .st-launch--glint:focus-visible { --st-boost: 1.7; animation: st-pop .6s var(--st-ease) .4s backwards, st-glint-move-hot 8s cubic-bezier(.45, .05, .4, .95) infinite, st-glint-fade-hot 8s linear infinite; }
 @media (hover: hover) {
     .st-launch:hover { box-shadow: 0 20px 36px -16px rgba(8, 10, 24, .7), 0 4px 12px -4px rgba(8, 10, 24, .35); transform: translateY(-3px); }
-    .st-launch:hover .st-pseal-photo { opacity: 0; transform: scale(1.08); }
-    .st-launch:hover .st-pseal-q { opacity: 1; transform: none; }
+    .st-launch:hover .st-av::before { opacity: 0; transform: scale(1.08); }
+    .st-launch:hover .st-av-q { opacity: 1; transform: none; }
     .st-launch--glint:hover { --st-boost: 1.7; animation: st-pop .6s var(--st-ease) .4s backwards, st-glint-move-hot 8s cubic-bezier(.45, .05, .4, .95) infinite, st-glint-fade-hot 8s linear infinite; }
 }
 @keyframes st-glint-move { 0% { --st-glint: -20deg; } 21% { --st-glint: 380deg; } 100% { --st-glint: 380deg; } }
@@ -189,6 +218,8 @@
 @keyframes st-glint-move-hot { 0% { --st-glint: -20deg; } 21% { --st-glint: 380deg; } 100% { --st-glint: 380deg; } }
 @keyframes st-glint-fade-hot { 0% { --st-glint-a: 0; } 4% { --st-glint-a: 1; } 17% { --st-glint-a: 1; } 21% { --st-glint-a: 0; } 100% { --st-glint-a: 0; } }
 .st-launch--compact { padding: 5px; gap: 0; }
+/* the round button is itself the gold ring, so the portrait inside it drops its own rim and fills more of it */
+.st-launch--compact .st-av { border-color: var(--st-av-navy); background: var(--st-av-navy); box-shadow: none; --st-av-photo: 84%; }
 .st-launch--compact .st-launch-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .st-launch--compact + .st-tip::after { right: 23px; }
 .st-launch.is-hidden { animation: none; }
@@ -215,7 +246,8 @@ body, .main-nav, .tc, .fm, .fm-sv { transition: margin-right .32s var(--st-ease)
 }
 .st-head { display: flex; align-items: center; gap: 0.7rem; padding: 0.7rem 0.7rem 0.7rem 0.9rem; border-bottom: 1px solid var(--st-line); background: linear-gradient(180deg, var(--h-card, #fff), var(--st-cream)); }
 .st-panel[data-mode="float"] .st-head { border-radius: 20px 20px 0 0; }
-.st-head .st-avatar { width: 38px; height: 38px; margin: 0; }
+.st-head .st-avatar { margin: 0; }
+.st-head .st-av { --st-av-size: 38px; }
 .st-head-title { flex: 1; display: flex; flex-direction: column; line-height: 1.2; font-family: var(--st-text); }
 .st-head-title strong { font-family: var(--st-display); font-size: 1.05rem; letter-spacing: 0.04em; }
 .st-head-title span { font-size: 0.92rem; color: var(--st-sepia); }
@@ -243,7 +275,7 @@ body, .main-nav, .tc, .fm, .fm-sv { transition: margin-right .32s var(--st-ease)
     .st-tip { right: var(--st-launch-right, 14px); bottom: calc(var(--st-launch-bottom, 14px) + 66px); width: min(290px, calc(100vw - 28px)); }
     .st-bubble { max-width: 88%; }
     .st-hero { padding-top: 1.4rem; }
-    .st-hero-seal { width: 58px; height: 58px; }
+    .st-av--hero { --st-av-size: 64px; --st-av-rim: 2px; }
 }
 
 @keyframes st-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
@@ -252,7 +284,7 @@ body, .main-nav, .tc, .fm, .fm-sv { transition: margin-right .32s var(--st-ease)
 @keyframes st-flash { 0% { background-color: rgba(var(--h-gold-rgb, 212, 175, 55), .38); box-shadow: 0 0 0 6px rgba(212, 175, 55, .38); } 100% { background-color: rgba(var(--h-gold-rgb, 212, 175, 55), 0); box-shadow: 0 0 0 6px rgba(212, 175, 55, 0); } }
 
 @media (prefers-reduced-motion: reduce) {
-    .st *, .st-panel, .st-launch, .st-launch *, .st-tip, .st-flash { animation: none !important; transition: none !important; }
+    .st *, .st-panel, .st-launch, .st-launch *, .st-launch .st-av::before, .st-tip, .st-flash { animation: none !important; transition: none !important; }
     /* no travelling light and no moving parts: the question mark still replaces the photograph, at once */
-    .st-launch:hover, .st-launch:focus-visible, .st-launch .st-pseal-photo, .st-launch .st-pseal-q { transform: none !important; }
+    .st-launch:hover, .st-launch:focus-visible, .st-launch .st-av::before, .st-launch .st-av-q { transform: none !important; }
 }

@@ -4,7 +4,7 @@
  * One chat, used two ways:
  *   - the full page (pages.ask in the site settings, <main id="stuart-page">), where Stuart sits at the top and the conversation fills the page;
  *   - a floating "Ask Stuart" button on every other page (<script src="stuart.js" data-widget>), which opens the same chat.
- *     data-compact shows only the seal; data-avoid="<selectors>" keeps the button above those page controls
+ *     data-compact shows only Stuart's portrait; data-avoid="<selectors>" keeps the button above those page controls
  *     as a window in the corner or a drawer down the right-hand side.
  *
  * Stuart first asks who the visitor is, with a type-ahead list of the family, so that "my grandfather" can be worked out
@@ -53,32 +53,19 @@
         (kids || []).forEach(function (c) { n.appendChild(c); });
         return n;
     }
-    // Stuart's seal: a wax seal with an S, drawn here rather than loaded
-    function seal(cls) {
-        var pts = [], i, n = 28;
-        for (i = 0; i < n; i++) { var a = i / n * Math.PI * 2, r = i % 2 ? 21.2 : 23.4; pts.push((24 + r * Math.cos(a)).toFixed(2) + ',' + (24 + r * Math.sin(a)).toFixed(2)); }
-        var t = svgEl('text', { x: '24', y: '31', 'text-anchor': 'middle', 'font-family': 'Cinzel, Georgia, serif', 'font-size': '19', 'font-weight': '600', fill: '#f3e3b5' });
-        t.textContent = 'S';
-        return svgEl('svg', { class: 'st-seal ' + (cls || ''), viewBox: '0 0 48 48', 'aria-hidden': 'true', focusable: 'false' }, [
-            svgEl('polygon', { points: pts.join(' '), fill: '#7a0f12' }),
-            svgEl('circle', { cx: '24', cy: '24', r: '17.5', fill: '#8b1a1a' }),
-            svgEl('circle', { cx: '24', cy: '24', r: '15.6', fill: 'none', stroke: '#d4af37', 'stroke-width': '0.9' }), t]);
+    // Stuart's portrait, the one component every use shares (styled as .st-av in stuart.css): 'launch' (the floating
+    // button: with the sparkle, and the question mark it turns into), 'hero' (the Ask Stuart page header), 'msg' (beside
+    // his messages and in the chat's own header) and 'entry' (a link or button that opens a conversation: with the
+    // sparkle). The sparkle only ever goes on something that opens Stuart. Decorative: what it sits in names it.
+    function avatar(variant) {
+        var spark = variant === 'launch' || variant === 'entry';
+        return el('span', { class: 'st-av st-av--' + variant + (spark ? ' st-av--spark' : ''), 'aria-hidden': 'true' },
+            variant === 'launch' ? [el('span', { class: 'st-av-q' }, [qmark()])] : []);
     }
-    // The floating button's seal: the same scalloped wax, thinner, with Stuart's photograph in a gold ring. On hover or
-    // focus the photograph gives way to a gold question mark (all of it in CSS; the photograph is img/stuart-portrait.webp,
-    // named in stuart.css). Decorative: the button's own text names it.
-    function portraitSeal() {
-        var pts = [], i, n = 28;
-        for (i = 0; i < n; i++) { var a = i / n * Math.PI * 2, r = i % 2 ? 21.2 : 23.4; pts.push((24 + r * Math.cos(a)).toFixed(2) + ',' + (24 + r * Math.sin(a)).toFixed(2)); }
-        var wax = svgEl('svg', { class: 'st-pseal-wax', viewBox: '0 0 48 48', 'aria-hidden': 'true', focusable: 'false' }, [svgEl('polygon', { points: pts.join(' '), fill: '#7a0f12' })]);
-        return el('span', { class: 'st-launch-seal st-pseal', 'aria-hidden': 'true' }, [wax,
-            el('span', { class: 'st-pseal-face' }, [el('span', { class: 'st-pseal-photo' }), el('span', { class: 'st-pseal-q' }, [qmark()])]),
-            el('span', { class: 'st-pseal-ring' })]);
-    }
-    // The question mark is drawn, not typed, so it sits in the exact middle of the seal whatever font a site loads.
-    // The viewBox is centred on the mark's own bounds (12, 12.58), and the mark fills half of it.
+    // The question mark is drawn, not typed, so it sits in the exact middle of the portrait whatever font a site loads.
+    // The viewBox is centred on the mark's own bounds (12, 12.58), and the mark fills 62% of its height.
     function qmark() {
-        return svgEl('svg', { viewBox: '-3.64 -3.06 31.28 31.28', 'aria-hidden': 'true', focusable: 'false' }, [
+        return svgEl('svg', { viewBox: '-0.61 -0.03 25.23 25.23', 'aria-hidden': 'true', focusable: 'false' }, [
             svgEl('path', { d: 'M8.6 9.4a3.4 3.4 0 1 1 5.1 2.95c-1.05.62-1.7 1.3-1.7 2.55v.55', fill: 'none', stroke: 'currentColor', 'stroke-width': '2.5', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
             svgEl('circle', { cx: '12', cy: '18.9', r: '1.5', fill: 'currentColor' })]);
     }
@@ -164,7 +151,7 @@
         ta.setAttribute('aria-describedby', 'st-hint-' + id);
 
         if (page) {
-            root.appendChild(el('header', { class: 'st-hero' }, [seal('st-hero-seal'), el('div', {}, [
+            root.appendChild(el('header', { class: 'st-hero' }, [avatar('hero'), el('div', {}, [
                 el('h1', { class: 'st-hero-name', text: I.t('stuart.heroName') }),
                 el('p', { class: 'st-hero-role', text: I.t('stuart.heroRole') })])]));
         }
@@ -202,7 +189,7 @@
         // ---------------------------------------------------------- messages
         function stuart(children, cls) {
             var body = el('div', { class: 'st-body' }, children);
-            var li = el('li', { class: 'st-msg st-msg--stuart' + (cls ? ' ' + cls : '') }, [el('div', { class: 'st-avatar' }, [seal()]), body]);
+            var li = el('li', { class: 'st-msg st-msg--stuart' + (cls ? ' ' + cls : '') }, [el('div', { class: 'st-avatar' }, [avatar('msg')]), body]);
             log.appendChild(li);
             stagger(body);
             return li;
@@ -540,7 +527,7 @@
         function restart() { turns = []; convo = { history: [], pins: {} }; put(KEY.chat, { me: me, turns: [] }, true); log.textContent = ''; greet(true); ta.focus(); }
 
         // ---------------------------------------------------------- start
-        log.appendChild(el('li', { class: 'st-msg st-msg--stuart st-msg--loading' }, [el('div', { class: 'st-avatar' }, [seal()]), el('div', { class: 'st-body' }, [el('div', { class: 'st-typing', role: 'img', 'aria-label': I.t('stuart.opening') }, [el('span'), el('span'), el('span')])])]));
+        log.appendChild(el('li', { class: 'st-msg st-msg--stuart st-msg--loading' }, [el('div', { class: 'st-avatar' }, [avatar('msg')]), el('div', { class: 'st-body' }, [el('div', { class: 'st-typing', role: 'img', 'aria-label': I.t('stuart.opening') }, [el('span'), el('span'), el('span')])])]));
         loadArchive().then(function (archive) {
             A = archive;
             log.textContent = '';
@@ -589,12 +576,12 @@
             el('strong', { text: I.t('stuart.tipTitle') }),
             el('span', { text: I.t('stuart.tipText') })]);
         var launch = el('button', { type: 'button', class: 'st-launch', 'aria-expanded': 'false', 'aria-controls': 'st-panel', 'aria-describedby': 'st-tip' }, [
-            portraitSeal(), el('span', { class: 'st-launch-text', text: I.t('stuart.launch') })]);
+            avatar('launch'), el('span', { class: 'st-launch-text', text: I.t('stuart.launch') })]);
         // the travelling light needs registered custom properties; a browser without them keeps the still gold border
         if (window.CSS && CSS.registerProperty) launch.classList.add('st-launch--glint');
         var modeBtn = el('button', { type: 'button', class: 'st-icon-btn' });
         var title = el('div', { class: 'st-head-title' }, [el('strong', { text: I.t('stuart.name') }), el('span', { text: I.t('stuart.role') })]);
-        var head = el('header', { class: 'st-head' }, [el('div', { class: 'st-avatar' }, [seal()]), title, el('div', { class: 'st-head-tools' }, [
+        var head = el('header', { class: 'st-head' }, [el('div', { class: 'st-avatar' }, [avatar('msg')]), title, el('div', { class: 'st-head-tools' }, [
             modeBtn,
             el('a', { class: 'st-icon-btn', href: PAGES.ask || 'ask.html', title: I.t('stuart.fullPage'), 'aria-label': I.t('stuart.fullPage') }, [icon('expand')]),
             el('button', { type: 'button', class: 'st-icon-btn', title: I.t('stuart.close'), 'aria-label': I.t('stuart.closeAria'), onclick: function () { close(); } }, [icon('close')])])]);
@@ -603,7 +590,7 @@
         // one labelled region holds the button, its explanation and the chat, so it is easy to find with a screen reader
         document.body.appendChild(el('aside', { class: 'st-widget', 'aria-label': I.t('stuart.launch') }, [launch, tip, panel]));
 
-        // On full-screen pages (the family tree, the map) the button shrinks to Stuart's seal, and the page names its
+        // On full-screen pages (the family tree, the map) the button shrinks to Stuart's portrait, and the page names its
         // own controls in data-avoid so the button sits just above whichever of them is showing in the corner.
         var avoid = script.getAttribute('data-avoid') || '';
         if (script.hasAttribute('data-compact')) launch.classList.add('st-launch--compact');

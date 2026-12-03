@@ -3,7 +3,7 @@
 Stuart answers questions about a family from the records on its site, and shows where each fact comes from. He lives in two places:
 
 - **His own page** (`pages.ask`, usually `ask.html`), a full-height chat.
-- **The Ask Stuart button** in the bottom right-hand corner of every other page. It opens Stuart as a small window, which can be switched to a drawer down the side and back. On the family tree and the map it shrinks to Stuart's seal and keeps clear of those pages' own controls.
+- **The Ask Stuart button** in the bottom right-hand corner of every other page. It opens Stuart as a small window, which can be switched to a drawer down the side and back. On the family tree and the map it shrinks to Stuart's round portrait and keeps clear of those pages' own controls.
 
 Before anyone can ask a question, Stuart introduces himself and asks who they are. The visitor types part of their name and picks themselves from the tree (or says they are not on it). From then on, "my grandfather", "my cousins" and "How am I related to ...?" are answered from where that person sits in the tree.
 
@@ -99,14 +99,29 @@ Turning them on would mean a server-side function calling a model, with a spendi
 
 ## The button on a page
 
-The build adds the button to every site page except Stuart's own (`widget` in the settings). On pages that fill the screen with their own controls, `compact` shows only the seal and `avoid` lists the controls to keep clear of: Stuart moves the button just above whichever of those is showing, or to the left of a narrow panel down the right-hand side. Links that point to the page being read scroll to that section and highlight it; links to another page go there, and Stuart opens again on arrival with the conversation where it was.
+The build adds the button to every site page except Stuart's own (`widget` in the settings). On pages that fill the screen with their own controls, `compact` shows only Stuart's portrait (a round button) and `avoid` lists the controls to keep clear of: Stuart moves the button just above whichever of those is showing, or to the left of a narrow panel down the right-hand side. Links that point to the page being read scroll to that section and highlight it; links to another page go there, and Stuart opens again on arrival with the conversation where it was.
+
+### Stuart's portrait
+
+Stuart looks the same everywhere: his original photograph (`engine/img/stuart-portrait.webp`, a square crop of the family photograph, never retouched) in a circle on a midnight disc with a metallic gold rim. It is one component, `.st-av` in `engine/stuart.css`, made by `avatar()` in `engine/stuart.js`; nothing else draws Stuart. Each use only sets its size:
+
+| Variant | Where | Sparkle | Moves |
+| --- | --- | --- | --- |
+| `st-av--launch` | the floating button | yes | turns into a gold question mark on hover and focus |
+| `st-av--entry` | a link or button that opens a conversation (the tree's "Ask Stuart about" link) | yes | no |
+| `st-av--hero` | the Ask Stuart page header | no | no |
+| `st-av--msg` | beside each of his messages, and in the chat window's header | no | no |
+
+**The sparkle** (a small gold four-point star overlapping the bottom right, `st-av--spark`) means "this opens Stuart". It only goes on things that summon him, never on his messages, the page header or any other picture of him. Something new that opens Stuart (with `data-stuart-open`) can carry the portrait with the sparkle by including `<span class="st-av st-av--entry st-av--spark" aria-hidden="true"></span>`.
+
+The rim is the element's own border and the sparkle sits inside whatever holds it, so nothing is clipped. The portrait is decorative (`aria-hidden`); the button or link it sits in names it.
 
 ### How the button looks
 
-A midnight pill with Stuart's photograph (`engine/img/stuart-portrait.webp`, a square crop of the family photograph) in a gold ring on the scalloped red wax seal, and a metallic gold edge. The edge is the button's own 2px border, so it is round in every browser and nothing is drawn outside the button. The question mark is drawn (not typed), so it sits in the middle of the seal whatever heading font a site uses. It is all CSS in `engine/stuart.css`, so there is nothing to set and no site needs a change.
+A midnight pill with Stuart's portrait (with the sparkle) on the left, "Ask Stuart" in ivory, and a metallic gold edge. The edge is the button's own 2px border, so it is round in every browser and nothing is drawn outside the button. The question mark is drawn (not typed), so it sits in the middle of the portrait whatever heading font a site uses. The compact button is round: the button's edge is the gold ring, and the portrait fills it. It is all CSS in `engine/stuart.css`, so there is nothing to set and no site needs a change.
 
 - **The light.** A narrow, soft highlight travels once round the gold edge about every 13 seconds (the first after 2.5 seconds). It stays on the edge.
-- **Hover or keyboard focus.** The photograph fades and scales into a gold question mark on the same red seal (about 350 ms), the light quickens and brightens, and the button lifts a little. Nothing changes size. Leaving, even half-way through, reverses smoothly.
+- **Hover or keyboard focus.** The photograph fades and scales into a gold question mark on the midnight disc (about 350 ms), the light quickens and brightens, and the button lifts a little. Nothing changes size. Leaving, even half-way through, reverses smoothly.
 - **Touch screens** (no hover) keep the photograph and the slow light. **Reduced motion** turns off the travelling light, the lift and the scaling; the question mark still replaces the photograph at once on hover or focus.
 - **A browser without registered custom properties** (older than Chrome 85, Safari 16.4 and Firefox 128) keeps the still gold edge and the rest.
 - Colours can be changed with `--st-launch-bg` (the midnight background, default `#121a2f`) on any ancestor of the button.
