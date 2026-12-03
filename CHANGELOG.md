@@ -2,6 +2,10 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 2.1.0
+
+- Stuart's new portrait everywhere, with the sparkle only where he can be summoned (#44) by @Belfiore
+
 ## 2.0.1
 
 - Fit the bar as soon as a style is chosen (#39) by @Belfiore
