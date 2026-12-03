@@ -16,7 +16,7 @@ Changing or forgetting the choice is on the [Settings](settings.md) page, behind
 
 A visitor who is not in the tree, or does not want to say, chooses "Continue without choosing". The site then looks exactly as it always did. That choice is remembered too, so they are not asked on every page, and Settings still offers "Choose who you are" in case they change their mind.
 
-Matching is forgiving. It ignores capitals and accents ("zoe" finds Zoë), copes with a letter missing, extra or swapped ("Danial", "hartly"), accepts a half-typed name ("Zoë hart"), and searches every name the data holds for a person: given names, surname, `knownAs`, and each of `nameVariants` (so a maiden name finds the person and says "Kate Marsh (maiden name)"). An empty field lists nobody, so the list cannot be used to browse the family.
+Matching is forgiving. It ignores capitals and accents ("zoe" finds Zoë), copes with a letter missing, extra or swapped ("Danial", "hartly"), accepts a half-typed name ("Zoë hart"), and searches every name the data holds for a person: given names, surname, `knownAs`, and each of `nameVariants` (so a maiden name finds the person and says "Kate Marsh (maiden name)"). Before anything is typed, the list shows everyone the picker can offer, A to Z by name, as soon as the name field has the focus (it has it when the question opens). That shows a visitor whose names are on the site, and anyone who would rather scroll than type can. Typing narrows it to the best six matches. Nobody in the full list is picked out until an arrow key is pressed, so Enter on an empty field chooses nobody. The full list is the same people the tree already shows (see below), so it reveals nothing new.
 
 ## What is stored, and where
 

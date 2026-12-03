@@ -55,6 +55,31 @@ QUESTIONS.forEach(([q, want]) => {
     const missing = want.filter(w => t.indexOf(w) < 0);
     check(!missing.length, q, 'missing ' + missing.join(', ') + ' in: ' + t.slice(0, 240));
 });
+// a visitor who has said who they are: "my ancestors", "my family" and "my grandparents" are groups of their own relatives
+const ME = { me: 'daniel-hartley', turns: [] };
+const MINE = [
+    ['Which of my ancestors came from France?', ['your ancestors were born in France', 'Jean-Baptiste Moreau', 'Louise Moreau'], ['Henri Moreau']],
+    ['Which of my ancestors sailed to England?', ['arriving in England', 'Henri Moreau'], []],
+    ['Who is my earliest known ancestor?', ['earliest-born of your ancestors', 'Thomas Hartley', 'great-great-grandfather'], []],
+    ['Where were my grandparents born?', ['Arthur Hartley: born 14 February 1902, Leeds', 'Marguerite Hartley: born 21 July 1905, Soho'], []],
+    ['Which of my ancestors lived the longest?', ['among your ancestors', 'Marguerite Hartley'], []],
+    ['Which of my relatives were weavers?', ['Jean-Baptiste Moreau', 'Silk weaver'], []],
+    ['Who in my family served in the war?', ['no military service for your family'], []],
+];
+MINE.forEach(([q, want, not]) => {
+    const t = plain(A.ask(q, ME));
+    const missing = want.filter(w => t.indexOf(w) < 0), extra = not.filter(w => t.indexOf(w) >= 0);
+    check(!missing.length && !extra.length, 'as Daniel: ' + q, (missing.length ? 'missing ' + missing.join(', ') : 'should not name ' + extra.join(', ')) + ' in: ' + t.slice(0, 240));
+});
+check(plain(A.ask('Which of my ancestors came from France?', ME)).indexOf('Daniel') < 0 && plain(A.ask('Who were my grandparents?', ME)).indexOf('Arthur Hartley') >= 0, 'a question about the group itself still lists the group');
+// the questions Stuart offers a visitor: from their own relatives, each one answered from the records, none of the obvious ones
+const starts = A.startersFor('daniel-hartley', 4);
+check(starts.length === 4 && starts[0] === 'Which of my ancestors came from France?' && starts.indexOf('How am I related to Jean-Baptiste Moreau?') >= 0, 'starters for Daniel are built from his own relatives', JSON.stringify(starts));
+check(!starts.some(q => /^Who (were|are) my (grand|great-grand)parents\?$/.test(q)), 'no obvious starter like "Who were my grandparents?"');
+check(starts.every(q => { const r = A.ask(q, ME); return r.confidence === 'answered'; }), 'every starter is answered from the records');
+check(JSON.stringify(A.startersFor('zoe-hartley', 4)) === '[]', 'a visitor with no ancestors on the tree gets none (Stuart then offers the site\'s examples)');
+check(!A.startersFor('daniel-hartley', 4).some(q => /South Africa/.test(q)), 'nothing from another family\'s site');
+
 const kin = Kin.create(kb.people);
 check(kin.relate('daniel-hartley', 'arthur-hartley').label === 'grandfather', 'Arthur is Daniel\'s grandfather', kin.relate('daniel-hartley', 'arthur-hartley').label);
 check(kin.relate('kate-hartley', 'daniel-hartley').label === '1st cousin', 'Kate and Daniel are first cousins', kin.relate('kate-hartley', 'daniel-hartley').label);

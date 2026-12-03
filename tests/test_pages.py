@@ -559,15 +559,24 @@ class TestSettingsPage(Case):
     def gear(self):
         return re.search(r'<a class="nav-settings.*?</a>', self.site.text('index.html'), re.S).group(0)
 
-    def test_the_gear_is_edwards_portrait_with_a_gear_badge_unless_the_site_says_otherwise(self):
+    def test_the_gear_is_a_plain_gear_unless_the_site_asks_for_a_portrait(self):
         self.ok()
         g = self.gear()
-        self.assertIn('nav-avatar-wrap', g)
-        self.assertIn('<span class="nav-avatar"></span>', g)
-        self.assertIn('nav-gear-badge', g)
-        self.assertIn('>Settings</span>', g, 'screen readers still hear Settings')
-        self.assertIn('stuart-portrait.webp', read(ROOT, 'engine', 'nav.css'))
-        self.assertTrue(self.site.has(*(BASE + 'img/stuart-portrait.webp').split('/')))
+        self.assertNotIn('nav-avatar', g, 'no portrait of Stuart beside his own button')
+        self.assertIn('class="nav-gear"', g)
+        self.assertIn('>Settings</span>', g)
+
+    def test_avatar_edward_or_true_is_edwards_portrait_with_a_gear_badge(self):
+        for v in ('edward', True):
+            self.site.pages(settings={'avatar': v})
+            self.ok()
+            g = self.gear()
+            self.assertIn('nav-avatar-wrap', g)
+            self.assertIn('<span class="nav-avatar"></span>', g)
+            self.assertIn('nav-gear-badge', g)
+            self.assertIn('>Settings</span>', g, 'screen readers still hear Settings')
+            self.assertIn('stuart-portrait.webp', read(ROOT, 'engine', 'nav.css'))
+            self.assertTrue(self.site.has(*(BASE + 'img/stuart-portrait.webp').split('/')))
 
     def test_avatar_false_or_gear_is_the_plain_gear(self):
         for v in (False, 'gear'):

@@ -469,8 +469,12 @@
             var onPage = page ? [] : pageChips();
             var out = [];
             if (me && me !== 'visitor') {
-                onPage.slice(0, 2).forEach(function (p) { out.push('How am I related to ' + A.byId[p].name + '?'); });
-                out = out.concat(['Who were my grandparents?', 'Who were my great-grandparents?', 'Where did my great-grandparents live?', 'Which of my ancestors went to South Africa?']);
+                // the person on the page first, then questions built from the visitor's own relatives (archive-core.js startersFor):
+                // only ones Stuart has a real answer to, never the obvious ones the tree already shows
+                var close = {}; (A.kin && A.kin.ancestors ? A.kin.ancestors(me, 2) : []).forEach(function (x) { close[x.id] = 1; });
+                onPage.filter(function (p) { return p !== me && !close[p]; }).slice(0, 1).forEach(function (p) { out.push('How am I related to ' + A.byId[p].name + '?'); });
+                out = out.concat(A.startersFor ? A.startersFor(me, 4) : []);
+                if (out.length < 3) out = out.concat((A.examples || []).map(function (x) { return x.q; }));
             } else {
                 onPage.forEach(function (p) { out.push('Who was ' + A.byId[p].name + '?'); });
                 out = out.concat((A.examples || []).map(function (x) { return x.q; }));

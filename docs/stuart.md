@@ -50,6 +50,7 @@ flowchart TD
 | Who was older, who outlived whom, how long a marriage lasted | How long were Arthur and Margot married? |
 | Maiden, middle and full names; cause of death, only where a record says | What was Margot's maiden name? |
 | Homes, work, places, voyages, countries | Who came from France? Where did Jean-Baptiste live? |
+| The same, asked of one person's ancestors, family or a generation of them | Which of my ancestors came from France? Who in my family served in the war? Where were my grandparents born? |
 | Periods, people alive in a year, deaths in childhood, the youngest and oldest at death | Who was alive in 1900? |
 | Records, photographs, evidence for a fact, disagreements between records | What evidence is there for Arthur's birth? |
 | Gaps, open questions, least documented branches | What don't we know about the Moreaus? |
@@ -58,6 +59,25 @@ flowchart TD
 | Where to read more | Where can I read about the Moreaus? |
 | Anything else about the family | passage search, with a check that the passages really cover the question |
 | General history, creative writing, attempts to change the rules | declined |
+
+### Questions about a group of relatives
+
+"Which of my ancestors went to South Africa?" is the general question ("Who went to South Africa?") asked only of the visitor's ancestors. `groupOf()` in `archive-core.js` reads the group from the question: "ancestors" and "forebears" are everyone up the tree, "family", "relatives" and "relations" are blood relatives (the ancestors and everyone descended from them), and a plural relation ("my great-grandparents", "Pat's grandparents") is that generation. It works the same for a named person ("Which of Arthur's ancestors came from France?"). `groupQuestion()` then sends it to the general tool with the group and a label, so the answer says "3 of your ancestors were born in Italy" or "None of your family". Questions about the group itself ("Who were my ancestors?") still go to the ancestry and relation answers.
+
+What a group can be asked: where they went or came from (a country, abroad, arriving in the home country), war service (occupations, timeline and facts that name a service, then what the pages say about them), the longest life, deaths in childhood, the earliest-born and how far back the lines go, who was alive in a year, who was born, lived or died in a place, occupations, and where or when each was born or died.
+
+Countries are read from the site's own places (`places.json` gives a name or a two-letter code such as `IT`), so "Italy", "Canada" and "America" work on every site, not only the ones in a fixed list. The home country is `stuart.homeCountry`, or else the country most of the home region's places are in. Going to the home country means arriving by ship, not every life lived there.
+
+### The questions Stuart offers first
+
+After a visitor says who they are, Stuart offers up to four questions to start with (`startersFor()` in `archive-core.js`, used by `stuart.js`). They are built from that visitor's own relatives and are meant to be worth asking, not the ones the tree already answers at a glance ("Who were my grandparents?"):
+
+- a country their ancestors went to or came from, whichever more of them did ("Which of my ancestors went to South Africa?", "Which of my ancestors came from Italy?"), or the voyages that brought them to the home country;
+- war service among their ancestors, or else in their wider family;
+- "How am I related to ...?" for the relative with the most written about them, who is no longer living and is not a parent or grandparent;
+- their earliest known ancestor, where their great-grandparents were born, what their ancestors did for a living, the longest life.
+
+Each one is asked before it is offered, and kept only if the records answer it and the answer is about someone no longer living, so a question never leads to "the records do not say" or to a living person's details. Nothing is written into the site for this: the questions are worked out in the visitor's browser, from the same index as the answers. A visitor with no ancestors on the tree, or one who is not on it, gets the site's own examples (`stuart.examples`).
 
 Living people (`isLiving`) are answered like anyone else, from whatever their record holds, in the present tense: "is living", their age today when the record has a birth date, "Who are her children?".
 

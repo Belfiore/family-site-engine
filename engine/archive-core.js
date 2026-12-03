@@ -79,7 +79,39 @@
         var RON = ANCH[0] && ANCH[0].id, PAT = ANCH[1] && ANCH[1].id;   // the first and second anchor (historic names)
         var SIDE0 = ANCH[0] && ANCH[0].key;
         var FAMILY = SITEK.familyName || 'this family';
-        var HOME = SITEK.homeCountry || '';
+        // countries: places.json may give a name ("South Africa") or a two-letter code ("IT"); questions use names
+        var ISO = { IT: 'Italy', US: 'United States', CA: 'Canada', IE: 'Ireland', GB: 'United Kingdom', UK: 'United Kingdom', DE: 'Germany', AT: 'Austria', FR: 'France',
+            ZA: 'South Africa', AU: 'Australia', NZ: 'New Zealand', IN: 'India', EG: 'Egypt', KR: 'Korea', PL: 'Poland', CH: 'Switzerland', NL: 'Netherlands', BE: 'Belgium',
+            ES: 'Spain', PT: 'Portugal', SE: 'Sweden', NO: 'Norway', DK: 'Denmark', CZ: 'Czechia', HU: 'Hungary', RU: 'Russia', AR: 'Argentina', BR: 'Brazil', MX: 'Mexico',
+            LK: 'Sri Lanka', JM: 'Jamaica', SC: 'Scotland', HR: 'Croatia', GR: 'Greece', LU: 'Luxembourg' };
+        function countryName(c) { c = String(c || '').trim(); return ISO[c] || c; }
+        // the same country under other names: "America" is the United States
+        var COUNTRY_ALIAS = { 'america': 'united states', 'usa': 'united states', 'the united states': 'united states', 'the states': 'united states', 'united states of america': 'united states',
+            'britain': 'united kingdom', 'great britain': 'united kingdom', 'the uk': 'united kingdom', 'deutschland': 'germany', 'italia': 'italy' };
+        function countryKeyOf(name) { var k = S.norm(countryName(name)); return COUNTRY_ALIAS[k] || k; }
+        // the home country: the site's setting, else the country most of the home region's places are in
+        var HOME = SITEK.homeCountry || (function () {
+            var n = {};
+            (kb.places || []).forEach(function (pl) { if (pl.country && (pl.inHomeRegion === true || pl.inEngland === true)) n[countryName(pl.country)] = (n[countryName(pl.country)] || 0) + 1; });
+            return Object.keys(n).sort(function (x, y) { return n[y] - n[x]; })[0] || '';
+        })();
+        var HOMEK = HOME ? countryKeyOf(HOME) : '';
+        // every country the places are in, by its key, and whether it is outside the home country
+        var COUNTRIES = {};
+        (kb.places || []).forEach(function (pl) { if (pl.country) { var k = countryKeyOf(pl.country); if (k) COUNTRIES[k] = countryName(pl.country); } });
+        ['england', 'scotland', 'wales'].forEach(function (k) { if (!COUNTRIES[k] && COUNTRIES['united kingdom']) COUNTRY_ALIAS[k] = 'united kingdom'; });
+        function theCountry(n) { return /^(united states|united kingdom|netherlands|philippines|czech republic|bahamas|gambia|dominican republic)\b/i.test(n || '') ? 'the ' + n : n; }
+        var HOMET = HOME ? theCountry(HOME) : 'the home country';
+        // "One of your ancestors was", "3 of your ancestors were"
+        function countOf(n, label, one, many) { return (n === 1 ? 'One' : String(n)) + ' of ' + label + ' ' + (n === 1 ? one : many); }
+        // a birth or death with its place, when the date line leaves the place out
+        function withPlace(f) {
+            var d = String(f.display || ''), pl = String(f.place || '').trim();
+            if (!pl) return d;
+            var dn = ' ' + S.norm(d) + ' ';
+            return pl.split(',').some(function (seg) { seg = S.norm(seg); return seg.length > 2 && dn.indexOf(' ' + seg + ' ') >= 0; }) ? d : d + ', ' + pl;
+        }
+        function sameCountry(c, key) { return !!c && !!key && countryKeyOf(c) === (COUNTRY_ALIAS[key] || key); }
         var PG = SITEK.pages || {};
         var TREEP = PG.tree || 'family-tree.html', MAPP = PG.map || 'map.html', HOMEP = PG.home || 'index.html';
         function anchorTitle(id) { var x = ANCH.filter(function (q) { return q.id === id; })[0]; return x ? x.title : nameOf(id); }
@@ -668,7 +700,7 @@
             else if (o.status === 'uncertain') bits.push(o.confidence === 'family tradition' ? 'a family account, not yet found in a record' : 'not confirmed');
             return bits.length ? ' (' + bits.join('; ') + ')' : '';
         }
-        function toolWork(a, ids, family) {
+        function toolWork(a, ids, family, label) {
             var r = result('work', a); r.focus = ids.slice(0, 3);
             var rows = [];
             var asked = S.terms(a.L).filter(function (t) { return OCC[t]; });
@@ -679,19 +711,19 @@
                     rows.push({ id: id, gen: p.generation, text: (ids.length > 1 ? P(id) + ': ' : '') + o.title + (o.employer ? ', ' + o.employer : '') + (o.years ? ', ' + o.years : '') + (o.place ? ', ' + o.place : '') + occNote(o) + r.ev.refs(nums) + (ids.length === 1 && o.explanation ? ' ' + o.explanation : '') });
                 });
             });
-            if (!rows.length) { r.paras.push('The records give no occupation for ' + (family ? 'the ' + famLabel(family, ids) + ' family' : plist(ids.slice(0, 3))) + '.'); r.confidence = 'none'; return r; }
+            if (!rows.length) { r.paras.push('The records give no occupation for ' + (label || (family ? 'the ' + famLabel(family, ids) + ' family' : plist(ids.slice(0, 3)))) + '.'); r.confidence = 'none'; return r; }
             rows.sort(function (x, y) { return (x.gen || 0) - (y.gen || 0); });
             if (asked.length && ids.length > 1) {
                 var match = rows.filter(function (x) { var tt = S.terms(x.text.replace(/\{\{p:[a-z0-9-]+\}\}:?/g, '')); return asked.some(function (t) { return tt.indexOf(t) >= 0; }); });
                 var word = S.tokens(a.q).filter(function (w) { return asked.indexOf(S.stem(w)) >= 0; })[0] || asked[0];
-                if (!match.length) { r.paras.push('No one ' + (family ? 'in the ' + famLabel(family, ids) + ' family ' : '') + 'is recorded as ' + word + ' in the records.'); r.confidence = 'none'; return r; }
-                r.paras.push((family ? 'In the ' + famLabel(family, ids) + ' family, the' : 'The') + ' records give these occupations matching "' + word + '":');
+                if (!match.length) { r.paras.push((label ? 'None of ' + label : 'No one' + (family ? ' in the ' + famLabel(family, ids) + ' family' : '')) + ' is recorded as ' + word + ' in the records.'); r.confidence = 'none'; return r; }
+                r.paras.push((label ? 'Among ' + label + ', the' : family ? 'In the ' + famLabel(family, ids) + ' family, the' : 'The') + ' records give these occupations matching "' + word + '":');
                 r.bullets = match.slice(0, 20).map(function (x) { return x.text; });
                 r.confidence = 'answered';
                 return r;
             }
             topical(r, a, ids);
-            r.paras.push(ids.length === 1 ? 'The records give these occupations for ' + P(ids[0]) + ':' : 'Occupations in the records' + (family ? ' for the ' + famLabel(family, ids) + ' family' : '') + ', oldest generation first:');
+            r.paras.push(ids.length === 1 ? 'The records give these occupations for ' + P(ids[0]) + ':' : 'Occupations in the records' + (label ? ' for ' + label : family ? ' for the ' + famLabel(family, ids) + ' family' : '') + ', oldest generation first:');
             r.bullets = rows.slice(0, 30).map(function (x) { return x.text; });
             if (rows.length > 30) r.paras.push('And ' + (rows.length - 30) + ' more on the family tree.');
             r.confidence = 'answered';
@@ -727,7 +759,7 @@
             return r;
         }
 
-        function toolPlace(a, place, verbs) {
+        function toolPlace(a, place, verbs, ids, label) {
             var r = result('place', a);
             var key = place.key, rows = [];
             var want = verbs || ['born', 'lived', 'married', 'died', 'buried', 'worked'];
@@ -735,6 +767,7 @@
             var keys = [key].concat(/ district$/.test(key) ? [key.replace(/ district$/, '')] : []);
             function m(text) { var t = S.norm(text || ''); return keys.some(function (k) { return (' ' + t + ' ').indexOf(' ' + k + ' ') >= 0; }); }
             people.forEach(function (p) {
+                if (ids && ids.indexOf(p.id) < 0) return;
                 var hits = [];
                 if (want.indexOf('born') >= 0 && p.birth && (m(p.birth.place) || m(p.birth.display))) hits.push(['born', p.birth]);
                 if (want.indexOf('died') >= 0 && p.death && (m(p.death.place) || m(p.death.display))) hits.push(['died', p.death]);
@@ -749,10 +782,11 @@
             var inAt = /\b(church|cathedral|chapel|cemetery|churchyard|hospital|st|saint|road|street|avenue|lane|terrace|house)\b/i.test(nice) ? ' at ' : ' in ';
             var yesNo = /^(was|were|did|is|are|has|have|had)\b/.test(a.L);
             var past = { born: 'born', lived: 'lived', married: 'married', died: 'died', buried: 'buried', worked: 'worked' };
-            if (!rows.length) { r.paras.push((yesNo ? 'No. ' : '') + 'No one in the records ' + (verbs ? (verbs[0] === 'born' || verbs[0] === 'buried' ? 'was ' : '') + verbs.map(function (v) { return past[v]; }).join(' or ') + inAt : 'is linked to ') + nice + '.'); r.confidence = 'none'; return r; }
+            var whoL = label ? 'of ' + label : '';
+            if (!rows.length) { r.paras.push((yesNo ? 'No. ' : '') + (label ? 'None ' + whoL + ' in the records ' : 'No one in the records ') + (verbs ? (verbs[0] === 'born' || verbs[0] === 'buried' ? 'was ' : '') + verbs.map(function (v) { return past[v]; }).join(' or ') + inAt : 'is linked to ') + nice + '.'); r.confidence = 'none'; return r; }
             if (verbs && verbs.length === 1 && verbs[0] === 'married') r.paras.push((yesNo ? 'Yes. ' : '') + rows.length + ' ' + plural(rows.length, 'marriage', 'marriages') + ' in the records took place' + inAt + nice + ':');
-            else if (verbs && verbs.length === 1) r.paras.push((yesNo ? 'Yes. ' : '') + rows.length + ' ' + plural(rows.length, 'person in the records', 'people in the records') + ' ' + (verbs[0] === 'born' || verbs[0] === 'buried' ? plural(rows.length, 'was ', 'were ') : '') + past[verbs[0]] + inAt + nice + ':');
-            else r.paras.push((yesNo ? 'Yes. ' : '') + rows.length + ' ' + plural(rows.length, 'person in the records is', 'people in the records are') + ' linked to ' + nice + ':');
+            else if (verbs && verbs.length === 1) r.paras.push((yesNo ? 'Yes. ' : '') + rows.length + ' ' + (label ? whoL : plural(rows.length, 'person in the records', 'people in the records')) + ' ' + (verbs[0] === 'born' || verbs[0] === 'buried' ? plural(rows.length, 'was ', 'were ') : '') + past[verbs[0]] + inAt + nice + ':');
+            else r.paras.push((yesNo ? 'Yes. ' : '') + rows.length + ' ' + (label ? whoL + ' ' + plural(rows.length, 'is', 'are') : plural(rows.length, 'person in the records is', 'people in the records are')) + ' linked to ' + nice + ':');
             r.bullets = rows.slice(0, 25).map(function (x) {
                 return P(x.id) + ': ' + x.hits.map(function (h) { return h[0] + ' ' + h[1].display + r.ev.refs(r.ev.cite(h[1].sources, x.id, nameOf(x.id) + ' ' + h[0] + ' ' + h[1].display)); }).join('; ');
             });
@@ -840,25 +874,41 @@
         function toolMigration(a, personIds, countryKey, label) {
             var r = result('migration', a);
             var rows = [];
+            var toHome = !!countryKey && !!HOMEK && (COUNTRY_ALIAS[countryKey] || countryKey) === HOMEK && !/\b(back|return\w*|home)\b/.test(a.L);
             people.forEach(function (p) {
                 if (personIds && personIds.length && personIds.indexOf(p.id) < 0) return;
                 var hits = [];
-                (p.voyages || []).forEach(function (v) { hits.push({ text: voyageText(v), sources: v.sources, countries: [placeCountry(v.toPlaceId), placeCountry(v.fromPlaceId)] }); });
+                (p.voyages || []).forEach(function (v) { hits.push({ text: voyageText(v), sources: v.sources, countries: [placeCountry(v.toPlaceId), placeCountry(v.fromPlaceId)], voyage: true }); });
                 (p.residences || []).forEach(function (h) { var pl = h.placeId && places[h.placeId]; if (pl && abroadPlace(pl)) hits.push({ text: (h.address ? 'lived at ' + h.address : 'lived in ' + h.place) + (h.years ? ', ' + h.years : ''), sources: h.sources, countries: [pl.country] }); });
                 if (p.birth && p.birth.placeId && places[p.birth.placeId] && abroadPlace(places[p.birth.placeId])) hits.push({ text: said('born', p.birth.display), sources: p.birth.sources, countries: [placeCountry(p.birth.placeId)] });
                 if (p.death && p.death.placeId && places[p.death.placeId] && abroadPlace(places[p.death.placeId])) hits.push({ text: said('died', p.death.display), sources: p.death.sources, countries: [placeCountry(p.death.placeId)] });
                 // "South Africa" also finds Cape Town and Port Elizabeth: each place knows its country
-                if (countryKey) hits = hits.filter(function (h) { return S.norm(h.text).indexOf(countryKey) >= 0 || (h.countries || []).some(function (c) { return c && S.norm(c) === countryKey; }); });
+                if (countryKey) hits = hits.filter(function (h) { return S.norm(h.text).indexOf(countryKey) >= 0 || (h.countries || []).some(function (c) { return sameCountry(c, countryKey); }); });
+                // going to the home country is arriving there: the voyages that end in it, not every life lived in it; and with no
+                // voyage on record, someone born abroad whose later life is in the home country came there too
+                if (toHome) {
+                    hits = hits.filter(function (h) { return h.voyage && sameCountry(h.countries[0], HOMEK); });
+                    var bpl = p.birth && p.birth.placeId && places[p.birth.placeId];
+                    if (!hits.length && bpl && bpl.country && !sameCountry(bpl.country, HOMEK)) {
+                        var later = [['died', p.death], ['buried', p.burial]].filter(function (x) { return x[1] && x[1].placeId && places[x[1].placeId] && sameCountry(places[x[1].placeId].country, HOMEK); })[0];
+                        var home = (p.residences || []).filter(function (h) { return h.placeId && places[h.placeId] && sameCountry(places[h.placeId].country, HOMEK); })[0];
+                        if (later || home) {
+                            hits.push({ text: said('born', withPlace(p.birth)), sources: p.birth.sources });
+                            if (home) hits.push({ text: (home.address ? 'lived at ' + home.address : 'lived in ' + home.place) + (home.years ? ', ' + home.years : ''), sources: home.sources });
+                            else hits.push({ text: said(later[0], withPlace(later[1])), sources: later[1].sources });
+                        }
+                    }
+                }
                 if (hits.length) rows.push({ id: p.id, hits: hits });
             });
-            var where = countryKey ? titleCase(countryKey) : 'abroad';
+            var where = countryKey ? theCountry(COUNTRIES[countryKey] || titleCase(countryKey)) : 'abroad';
             // "When did they come back?": voyages to the home country from that country
             var homeward = /\b(back|return\w*|home)\b/.test(a.L) && countryKey && HOME;
-            if (homeward) rows.forEach(function (x) { x.hits = x.hits.filter(function (h) { return h.countries && h.countries[0] === HOME; }); });
+            if (homeward) rows.forEach(function (x) { x.hits = x.hits.filter(function (h) { return h.countries && sameCountry(h.countries[0], HOMEK); }); });
             rows = rows.filter(function (x) { return x.hits.length; });
-            if (!rows.length && personIds && personIds.length && countryKey) {
+            if (!rows.length && personIds && personIds.length && countryKey && !toHome) {
                 // the structured records hold voyages and addresses; a page may still tell the story
-                var place = new RegExp('\\b(' + [countryKey].concat(Object.keys(places).filter(function (k) { return places[k].country && S.norm(places[k].country) === countryKey; }).map(function (k) { return S.norm(places[k].name).split(' ')[0]; })).filter(Boolean).join('|') + ')\\b', 'i');
+                var place = new RegExp('\\b(' + [countryKey].concat(Object.keys(places).filter(function (k) { return sameCountry(places[k].country, countryKey); }).map(function (k) { return S.norm(places[k].name).split(' ')[0]; })).filter(Boolean).join('|') + ')\\b', 'i');
                 var hits = index.search(countryKey + ' ' + a.q, { people: personIds, limit: 10 });
                 var bl = [], seen = {};
                 // a sentence counts only if it is about them: it names them, or it is on their own record or page and says "he" or "she"
@@ -869,9 +919,9 @@
                 };
                 hits.forEach(function (h) { S.splitSentences(h.doc.text).forEach(function (se) { se = se.trim(); if (place.test(S.norm(se)) && aboutThem(se, h.doc) && !seen[se] && bl.length < 4) { seen[se] = 1; bl.push({ se: se, doc: h.doc }); } }); });
                 if (bl.length) {
-                    r.paras.push((/^(was|were|did|has|had)\b/.test(a.L) ? 'Yes. ' : '') + 'What the records say about ' + plist(personIds.slice(0, 2)) + ' and ' + where + ':');
+                    r.paras.push((/^(was|were|did|has|had)\b/.test(a.L) ? 'Yes. ' : '') + 'What the records say about ' + (label || plist(personIds.slice(0, 2))) + ' and ' + where + ':');
                     r.bullets = bl.map(function (b) { return trimTo(attrib(b.doc, b.se), 320) + r.ev.refs([r.ev.doc(b.doc, b.doc.text)]); });
-                    r.focus = personIds.slice(0, 2);
+                    r.focus = label ? [] : personIds.slice(0, 2);
                     r.confidence = 'answered';
                     r.allowModel = true;
                     r.modelDocs = hits.slice(0, 5).map(function (h) { return { doc: h.doc }; });
@@ -879,7 +929,7 @@
                 }
             }
             if (!rows.length) {
-                r.paras.push((/^(did|was|were|has|had)\b/.test(a.L) ? 'No. ' : '') + (label ? 'The records do not show anyone in ' + label + ' ' + (countryKey ? 'in ' + where : 'living or travelling abroad') + '.' : personIds && personIds.length ? 'The records do not show ' + plist(personIds) + ' ' + (countryKey ? 'in ' + where : 'living or travelling abroad') + '.' : 'The records do not show anyone in the family ' + (countryKey ? 'going to ' + where : 'living abroad') + '.'));
+                r.paras.push((/^(did|was|were|has|had)\b/.test(a.L) ? 'No. ' : '') + (label ? 'The records do not show any of ' + label + ' ' + (toHome ? 'arriving in ' + where : countryKey ? 'in ' + where : 'living or travelling abroad') + '.' : personIds && personIds.length ? 'The records do not show ' + plist(personIds) + ' ' + (countryKey ? 'in ' + where : 'living or travelling abroad') + '.' : 'The records do not show anyone in the family ' + (countryKey ? 'going to ' + where : 'living abroad') + '.'));
                 r.confidence = 'none';
                 return r;
             }
@@ -891,7 +941,8 @@
                 r.confidence = 'answered';
                 return r;
             }
-            r.paras.push(homeward ? 'The voyages back to ' + HOME + ' from ' + where + ' in the records:' : rows.length + ' ' + plural(rows.length, 'person in the records is', 'people in the records are') + ' recorded ' + (countryKey ? 'in connection with ' + where : 'travelling or living outside ' + (HOME || 'the home country')) + ':');
+            var many = label ? countOf(rows.length, label, 'is', 'are') : rows.length + ' ' + plural(rows.length, 'person in the records is', 'people in the records are');
+            r.paras.push(homeward ? 'The voyages back to ' + HOMET + ' from ' + where + ' in the records:' : (/^(was|were|did|has|had)\b/.test(a.L) ? 'Yes. ' : '') + many + ' recorded ' + (toHome ? 'arriving in ' + where : countryKey ? 'in connection with ' + where : 'travelling or living outside ' + HOMET) + ':');
             r.bullets = rows.map(function (x) { return P(x.id) + ': ' + x.hits.slice(0, 4).map(function (h) { return h.text + r.ev.refs(r.ev.cite(h.sources, x.id, nameOf(x.id) + ' ' + h.text)); }).join('; ') + (x.hits.length > 4 ? '; and ' + (x.hits.length - 4) + ' more' : ''); });
             r.focus = rows.slice(0, 3).map(function (x) { return x.id; });
             r.confidence = 'answered';
@@ -1212,12 +1263,13 @@
         }
 
         // "Who was alive in 1900?": everyone whose recorded life spans the year, and those who may have
-        function toolAlive(a, per) {
+        function toolAlive(a, per, ids, label) {
             var r = result('alive', a);
             var y1 = per.from, y2 = per.to, sure = [], maybe = [];
             function yr(s) { return s ? +String(s).slice(0, 4) : null; }
             people.forEach(function (p) {
                 if (p.unidentified || !p.birth || !p.birth.range) return;
+                if (ids && ids.indexOf(p.id) < 0) return;
                 var bFrom = yr(p.birth.range.from || p.birth.range.to), bTo = yr(p.birth.range.to || p.birth.range.from);
                 // living people are alive from their birth to today
                 if (p.living) { if (bTo <= y2) sure.push(p.id); else if (bFrom <= y2) maybe.push({ id: p.id, why: 'born ' + p.birth.display }); return; }
@@ -1230,9 +1282,10 @@
             });
             var span = per.from === per.to ? 'in ' + per.from : 'between ' + per.from + ' and ' + per.to;
             var c = r.ev.calc('alive:' + per.from + ':' + per.to, 'Worked out from the dates on the family tree', TREEP, '');
-            if (!sure.length && !maybe.length) { r.paras.push('No one in the records was alive ' + span + ', as far as their dates show.' + r.ev.refs([c])); r.confidence = 'none'; return r; }
+            var inR = label ? ' of ' + label : ' in the records';
+            if (!sure.length && !maybe.length) { r.paras.push((label ? 'None' : 'No one') + inR + ' was alive ' + span + ', as far as their dates show.' + r.ev.refs([c])); r.confidence = 'none'; return r; }
             sure = bornSort(sure);
-            r.paras.push((sure.length ? sure.length + ' ' + plural(sure.length, 'person', 'people') + ' in the records ' + plural(sure.length, 'was', 'were') + ' alive ' + span : 'No one in the records was certainly alive ' + span) + ', going by their recorded births and deaths.' + r.ev.refs([c]));
+            r.paras.push((sure.length ? sure.length + (label ? '' : ' ' + plural(sure.length, 'person', 'people')) + inR + ' ' + plural(sure.length, 'was', 'were') + ' alive ' + span : (label ? 'None' : 'No one') + inR + ' was certainly alive ' + span) + ', going by their recorded births and deaths.' + r.ev.refs([c]));
             r.list = sure.map(function (id) { return { id: id, note: datesOf(id) }; });
             if (maybe.length) r.after = { title: 'Perhaps alive then (the dates are not certain, or no death is recorded)', bullets: maybe.slice(0, 15).map(function (m) { return P(m.id) + ' (' + [datesOf(m.id), m.why].filter(Boolean).join('; ') + ')'; }) };
             r.focus = sure.slice(0, 2);
@@ -1331,37 +1384,49 @@
         }
 
         // "Which ancestors came from Germany?": births outside the home country, by the country of the place
-        function toolOrigins(a, country, ancestorsOnly) {
+        function toolOrigins(a, country, ancestorsOnly, ids, label) {
             var r = result('origins', a);
-            var rows = [];
+            var rows = [], homeAsked = !!country && !!HOMEK && (COUNTRY_ALIAS[country] || country) === HOMEK;
             people.forEach(function (p) {
                 if (p.unidentified || !p.birth) return;
                 if (ancestorsOnly && !p.directLine) return;
-                var c = placeCountry(p.birth.placeId);
-                var abroad = (c && c !== HOME) || /\b(born abroad|foreign parts|overseas|british subject)\b/i.test([p.birth.display, p.birth.note, p.about].join(' '));
-                if (abroad) rows.push({ id: p.id, c: c && c !== HOME ? c : null });
+                if (ids && ids.indexOf(p.id) < 0) return;
+                var c = placeCountry(p.birth.placeId), out = c && !sameCountry(c, HOMEK) && abroadPlace(places[p.birth.placeId]);
+                // "Who was born in the United States?" on a site whose home it is: everyone born there
+                if (homeAsked) { if (c && sameCountry(c, HOMEK)) rows.push({ id: p.id, c: countryName(c) }); return; }
+                var abroad = out || /\b(born abroad|foreign parts|overseas|british subject)\b/i.test([p.birth.display, p.birth.note, p.about].join(' '));
+                if (abroad) rows.push({ id: p.id, c: out ? countryName(c) : null });
             });
             var who_ = ancestorsOnly ? 'direct ancestors' : 'people';
-            var want = country ? rows.filter(function (x) { return x.c && S.norm(x.c) === S.norm(country); }) : rows;
-            var c = r.ev.calc('origins:' + (country || 'abroad'), 'Collected from the family tree', TREEP, '');
-            if (country && !want.length) {
-                r.paras.push('The records do not ' + (/\bborn\b/.test(a.L) ? 'show anyone in the family born in ' : 'say that anyone in the family came from ') + titleCase(country) + '.' + r.ev.refs([c]) + (rows.length ? ' ' + rows.length + ' ' + plural(rows.length, (ancestorsOnly ? 'direct ancestor' : 'person') + ' in the records was', who_ + ' in the records were') + ' born outside England. This is what the records say about where:' : ''));
+            var want = country ? rows.filter(function (x) { return sameCountry(x.c, country); }) : rows;
+            var cname = country ? theCountry(COUNTRIES[country] || titleCase(country)) : '', outside = 'outside ' + HOMET;
+            if (label) {
+                var cl = r.ev.calc('origins:' + (country || 'abroad') + ':' + label, 'Collected from the family tree', TREEP, '');
+                if (!want.length) { r.paras.push('The records show none of ' + label + ' born ' + (country ? 'in ' + cname : outside) + '.' + r.ev.refs([cl])); r.confidence = 'none'; return r; }
+                r.paras.push(countOf(want.length, label, 'was', 'were') + ' born ' + (country ? 'in ' + cname : outside) + ', going by the records:' + r.ev.refs([cl]));
+                r.confidence = 'answered';
+            }
+            var c = label ? null : r.ev.calc('origins:' + (country || 'abroad'), 'Collected from the family tree', TREEP, '');
+            if (label) { /* said above */ }
+            else if (country && !want.length) {
+                r.paras.push('The records do not ' + (/\bborn\b/.test(a.L) ? 'show anyone in the family born in ' : 'say that anyone in the family came from ') + cname + '.' + r.ev.refs([c]) + (rows.length ? ' ' + rows.length + ' ' + plural(rows.length, (ancestorsOnly ? 'direct ancestor' : 'person') + ' in the records was', who_ + ' in the records were') + ' born ' + outside + '. This is what the records say about where:' : ''));
                 r.confidence = rows.length ? 'partial' : 'none';
                 want = rows;
             } else if (!rows.length) {
-                r.paras.push('The records show no ' + (ancestorsOnly ? 'direct ancestor' : 'one in the family') + ' born outside ' + (HOME || 'the home country') + '.' + r.ev.refs([c]));
+                r.paras.push('The records show no ' + (ancestorsOnly ? 'direct ancestor' : 'one in the family') + ' born ' + outside + '.' + r.ev.refs([c]));
                 r.confidence = 'none';
                 return r;
             } else {
-                r.paras.push(want.length + ' ' + plural(want.length, (ancestorsOnly ? 'direct ancestor' : 'person') + ' in the records was', who_ + ' in the records were') + ' born ' + (country ? 'in ' + titleCase(country) : 'outside ' + (HOME || 'the home country')) + ':' + r.ev.refs([c]));
+                r.paras.push(want.length + ' ' + plural(want.length, (ancestorsOnly ? 'direct ancestor' : 'person') + ' in the records was', who_ + ' in the records were') + ' born ' + (country ? 'in ' + cname : outside) + ':' + r.ev.refs([c]));
                 r.confidence = 'answered';
             }
             r.bullets = want.map(function (x) {
                 var b = byId[x.id].birth, n = r.ev.cite(b.sources, x.id, 'Birth: ' + b.display);
-                return P(x.id) + ': ' + said('born', b.display) + (x.c && (b.display + ' ' + (b.place || '')).indexOf(x.c) < 0 ? ' (' + x.c + ')' : '') + r.ev.refs(n.length ? n : [r.ev.tree(x.id)]);
+                var bt = label ? withPlace(b) : b.display;
+                return P(x.id) + ': ' + said('born', bt) + (x.c && (bt + ' ' + (label ? '' : b.place || '')).indexOf(x.c) < 0 ? ' (' + x.c + ')' : '') + r.ev.refs(n.length ? n : [r.ev.tree(x.id)]);
             });
             r.focus = want.slice(0, 2).map(function (x) { return x.id; });
-            r.followups = ['Who emigrated?', 'Which family members went to South Africa?'];
+            r.followups = label ? [] : ['Who emigrated?'];
             return r;
         }
 
@@ -1421,7 +1486,7 @@
         }
 
         // "Who was the youngest person to die?", "Who lived the longest?"
-        function toolAgeExtreme(a, oldest, ids) {
+        function toolAgeExtreme(a, oldest, ids, label) {
             var r = result('age-extreme', a);
             var rows = [];
             (ids || people.map(function (p) { return p.id; })).forEach(function (id) {
@@ -1430,13 +1495,14 @@
                 var st = p.death.statedAge;
                 rows.push({ id: id, ag: ag, key: st != null ? st : ag.max != null ? (ag.min + ag.max) / 2 : ag.min });
             });
-            if (!rows.length) { r.paras.push('The records do not give both a birth and a death for anyone' + (ids ? ' in that group' : '') + '.'); r.confidence = 'none'; return r; }
+            if (!rows.length) { r.paras.push('The records do not give both a birth and a death for anyone' + (label ? ' among ' + label : ids ? ' in that group' : '') + '.'); r.confidence = 'none'; return r; }
             rows.sort(function (x, y) { return oldest ? y.key - x.key : x.key - y.key; });
             var top = rows.filter(function (x) { return x.key === rows[0].key; });
             var c = r.ev.calc('ext:' + (oldest ? 'old' : 'young'), 'Worked out from the dates on the family tree', TREEP, '');
             var ageOf = function (x) { var p = byId[x.id], t = p.death.statedAge != null ? String(p.death.statedAge) : Dt.ageText(x.ag); return /^(about )?0$/.test(t) ? 'under 1' : t; };
             var many = top.length > 1;
-            r.paras.push((oldest ? (many ? 'The longest lives in the records are those of ' : 'The longest life in the records is that of ') : (many ? 'The youngest deaths in the records are ' : 'The youngest death in the records is ')) + listWords(top.map(function (x) { return P(x.id); })) + ', ' + (many ? 'each ' : '') + 'aged ' + ageOf(top[0]) + '.' + r.ev.refs([c]) + ' This counts only people whose birth and death are both recorded.');
+            var amongL = label ? ' among ' + label : ' in the records';
+            r.paras.push((oldest ? (many ? 'The longest lives' + amongL + ' are those of ' : 'The longest life' + amongL + ' is that of ') : (many ? 'The youngest deaths' + amongL + ' are ' : 'The youngest death' + amongL + ' is ')) + listWords(top.map(function (x) { return P(x.id); })) + ', ' + (many ? 'each ' : '') + 'aged ' + ageOf(top[0]) + '.' + r.ev.refs([c]) + ' This counts only people whose birth and death are both recorded.');
             r.list = rows.slice(0, 6).map(function (x) { return { id: x.id, note: datesOf(x.id) + ', aged ' + ageOf(x) }; });
             rows.slice(0, 6).forEach(function (x) { r.ev.cite(byId[x.id].death.sources, x.id, 'Death: ' + byId[x.id].death.display); });
             r.focus = top.slice(0, 2).map(function (x) { return x.id; });
@@ -1510,8 +1576,9 @@
             });
             rows = bornSort(rows);
             var c = r.ev.calc('young:' + (label || 'all'), 'Worked out from the dates on the family tree', TREEP, '');
-            if (!rows.length) { r.paras.push('The records show no one ' + (label ? 'in ' + label + ' ' : '') + 'who died as a child.' + r.ev.refs([c])); r.confidence = 'none'; return r; }
-            r.paras.push(rows.length + ' ' + plural(rows.length, 'person', 'people') + (label ? ' in ' + label : ' in the records') + ' died as ' + plural(rows.length, 'a child', 'children') + ', under 18:' + r.ev.refs([c]));
+            var inL = label ? (/^(among|in|of) /.test(label) ? label : 'in ' + label) : '';
+            if (!rows.length) { r.paras.push('The records show no one ' + (label ? inL + ' ' : '') + 'who died as a child.' + r.ev.refs([c])); r.confidence = 'none'; return r; }
+            r.paras.push(rows.length + ' ' + plural(rows.length, 'person', 'people') + (label ? ' ' + inL : ' in the records') + ' died as ' + plural(rows.length, 'a child', 'children') + ', under 18:' + r.ev.refs([c]));
             r.bullets = rows.map(function (id) {
                 var p = byId[id], n = r.ev.cite(p.death.sources, id, 'Death: ' + p.death.display);
                 var ag = p.birth && p.birth.range ? Dt.age(p.birth.range, p.death.range) : null;
@@ -1751,6 +1818,137 @@
             return r;
         }
 
+        // ---------------------------------------------------------------- a group of one person's relatives
+        // "Which of my ancestors went to South Africa?", "Who in my family served in the war?", "Where were my great-grandparents
+        // born?": the question is the general one ("Who went to South Africa?"), asked only of that person's ancestors, family or
+        // generation. The tools are the general ones, given the group and a label ("{{p:id}}'s ancestors", "you" once youified).
+        var GROUP_WORD = /'s\s+(?:(?:earliest|oldest|first|furthest|farthest|known|recorded|documented|direct|own|blood|longest[- ]lived)\s+)*(ancestors?|forebears?|forefathers?|family|relatives?|relations?|kin|kinsfolk)\b/;
+        function bloodFamily(id) {
+            var seen = {}, out = [];
+            function add(x) { if (!seen[x] && known(x)) { seen[x] = 1; out.push(x); } }
+            add(id);
+            kin.ancestors(id).forEach(function (x) { add(x.id); });
+            out.slice().forEach(function (x) { kin.descendants(x).forEach(function (d) { add(d.id); }); });
+            return out;
+        }
+        function groupOf(a, one) {
+            var L = a.L, ch = a.chains[one];
+            // a relation chain that ends in a plural: "my great-grandparents", "Pat's ancestors"
+            if (ch && ch.length) {
+                var k = ch[ch.length - 1].key, w = ch[ch.length - 1].words;
+                var typed = new RegExp("'s\\s+(?:" + REL_WORD + "'s\\s+)*(" + REL_WORD + ')\\b').exec(L);
+                var pluralTyped = typed && /(s|children|ancestry)$/.test(typed[1]) && !/^(ancestry)$/.test(typed[1]);
+                if (ch.length === 1 && k === 'ancestors') return { ids: kin.ancestors(one).map(function (x) { return x.id; }).filter(known), label: P(one) + "'s ancestors", kind: 'ancestors' };
+                if (pluralTyped) { var tg = chainTargets(one, ch); if (tg.length > 1) return { ids: tg, label: P(one) + "'s " + (typed[1].indexOf('-') > 0 || /^grand/.test(typed[1]) ? w : typed[1]), kind: k }; }
+                return null;
+            }
+            var m = GROUP_WORD.exec(L);
+            if (!m) return null;
+            if (/^(ancestors?|forebears?|forefathers?)$/.test(m[1])) return { ids: kin.ancestors(one).map(function (x) { return x.id; }).filter(known), label: P(one) + "'s ancestors", kind: 'ancestors' };
+            return { ids: bloodFamily(one).filter(function (x) { return x !== one; }), label: P(one) + "'s family", kind: 'family' };
+        }
+        // the general questions that make sense of a group; null when the question is about the group itself ("Who were my ancestors?")
+        function groupQuestion(a, one, g) {
+            var L = a.L, ids = g.ids, label = g.label;
+            if (!ids.length) return null;
+            var ck = countryKey(a);
+            if (RX.young.test(L)) return toolDiedYoung(a, ids, 'among ' + label);
+            if (RX.extreme.test(L)) return toolAgeExtreme(a, !/\b(youngest|shortest)\b/.test(L), ids, label);
+            if (RX.earliest.test(L) || /\b(earliest|oldest|first known|first recorded|furthest back|farthest back)\b/.test(L)) return toolEarliestOf(a, one, g);
+            if (RX.alive.test(L) && a.period) return toolAlive(a, a.period, ids, label);
+            if (RX.war.test(L) || /\b(the|a|in|during|world) wars?\b|\bwwi+\b|\bww[12]\b/.test(L)) return toolWarFor(a, ids, label);
+            if ((RX.origin.test(L) || /\bborn\b/.test(L)) && (countryKey(a, true) || /\b(abroad|overseas|foreign\w*|outside|immigrants?)\b/.test(L))) return toolOrigins(a, countryKey(a, true), false, ids, label);
+            if (RX.migration.test(L) || (ck && /\b(go|goes|went|gone|been|travel\w*|move\w*|live\w*|sail\w*|settle\w*|emigrat\w*|immigrat\w*|visit\w*|stationed|served|in|to)\b/.test(L))) return toolMigration(a, ids, ck, label);
+            if (a.places.length && /\b(lived|living|live|born|died|buried|married|worked)\b/.test(L) && /\b(who|which|any|anyone|did|were|was)\b/.test(L)) {
+                var pl = a.places[0];
+                var verb = /\bborn\b/.test(L) ? ['born'] : /\b(died|killed)\b/.test(L) ? ['died'] : /\bburied\b/.test(L) ? ['buried'] : /\bworked\b/.test(L) ? ['worked'] : /\bmarried\b/.test(L) ? ['married'] : ['lived'];
+                return toolPlace(a, { key: pl.key, placeIds: pl.placeIds, label: titleCase(pl.key) }, verb, ids, label);
+            }
+            if (RX.work.test(L) || S.terms(L).some(function (t) { return OCC[t]; })) return toolWork(a, ids, null, label);
+            if (RX.born.test(L) || /\bwhere\b.*\bborn\b/.test(L)) return toolFactsOf(a, ids, 'birth', label);
+            if (RX.died.test(L) && !RX.cause.test(L)) return toolFactsOf(a, ids, 'death', label);
+            if (RX.homes.test(L) && g.kind !== 'family' && ids.length <= 16) return toolHomes(a, ids);
+            return null;
+        }
+        // "Who is my earliest known ancestor?": the earliest birth among them, and how far back the lines go
+        function toolEarliestOf(a, one, g) {
+            var r = result('earliest', a);
+            var pool = g.ids.map(function (id) { return byId[id]; }).filter(function (p) { return p && !p.unidentified; });
+            var dated = pool.filter(function (p) { return p.birth && p.birth.range; }).sort(function (x, y) { return Dt.sortKey(x.birth.range) < Dt.sortKey(y.birth.range) ? -1 : 1; });
+            var calc = r.ev.calc('earliest:' + one + ':' + g.kind, 'Worked out from the family tree', TREEP, '');
+            if (!dated.length) { r.paras.push('The records give no birth dates for ' + g.label + '.' + r.ev.refs([calc])); r.confidence = 'none'; return r; }
+            var first = dated[0], nums = r.ev.cite(first.birth.sources, first.id, 'Birth: ' + first.birth.display);
+            var rel = kin.relate(one, first.id);
+            var bt = S.norm(withPlace(first.birth));
+            var ab = aboutText(shortAbout(first.id)).split(/,\s*/).filter(function (seg) { return seg && bt.indexOf(S.norm(seg)) < 0; }).join(', ');
+            r.paras.push('The earliest-born of ' + g.label + ' in the records is ' + P(first.id) + (ab && !/^(born|died|baptised)\b/i.test(ab) ? ' (' + ab + ')' : '') + ', ' + said('born', withPlace(first.birth)) + '.' + r.ev.refs(nums.length ? nums : [r.ev.tree(first.id)]) +
+                (rel && rel.label && rel.kind !== 'none' && rel.kind !== 'unknown' ? ' ' + cap(pron(first.id)) + ' ' + (isDead(first.id) ? 'was' : 'is') + ' ' + P(one) + "'s " + rel.label + '.' : ''));
+            if (g.kind === 'ancestors') {
+                var anc = kin.ancestors(one), maxGen = Math.max.apply(null, anc.map(function (x) { return x.gen; }));
+                var top = anc.filter(function (x) { return x.gen === maxGen && known(x.id); }).map(function (x) { return x.id; });
+                r.paras.push('The lines go back ' + maxGen + ' ' + plural(maxGen, 'generation', 'generations') + ' from ' + P(one) + '. The furthest back on the tree ' + plural(top.length, 'is ', 'are ') + plist(top.slice(0, 4)) + (top.length > 4 ? ' and ' + (top.length - 4) + ' others' : '') + '.' + r.ev.refs([calc]));
+            }
+            r.list = dated.slice(0, 6).map(function (p) { return { id: p.id, note: said('born', p.birth.display) }; });
+            r.focus = [first.id];
+            r.confidence = 'answered';
+            r.followups = suggest(first.id);
+            return r;
+        }
+        // "Which of my ancestors served in the war?": service in their own records first, then what the pages say about them
+        var MILITARY = /\b(soldier|private first class|pfc|lance corporal|corporal|sergeant|serjeant|gunner|sapper|rifleman|trooper|bombardier|second lieutenant|lieutenant|aircraftman|airman|royal air force|raf|army|navy|naval|royal marines|marine corps|regiment|battalion|infantry|artillery|cavalry|fusiliers|militia|military|veteran|draft|drafted|enlisted|conscripted|called up|national service|war service|wehrmacht|luftwaffe|kriegsmarine|volkssturm|alpini|bersaglieri)\b/i;
+        function toolWarFor(a, ids, label) {
+            var r = result('war', a);
+            var rows = [], has = {};
+            ids.forEach(function (id) {
+                var p = byId[id]; if (!p) return;
+                var hits = [];
+                (p.occupations || []).forEach(function (o) { var t = o.title + (o.employer ? ', ' + o.employer : ''); if (MILITARY.test(t)) hits.push({ text: t + (o.years ? ', ' + o.years : ''), sources: o.sources }); });
+                (p.timeline || []).forEach(function (t) { if (MILITARY.test(t.text || '') && !hits.some(function (h) { return S.norm(h.text) === S.norm(t.text); })) hits.push({ text: (t.label ? t.label + ': ' : '') + String(t.text).replace(/\.$/, ''), sources: t.sources }); });
+                (p.facts || []).forEach(function (f) { var t = [f.label || f.type, f.value || f.text].filter(Boolean).join(': '); if (MILITARY.test(t)) hits.push({ text: t, sources: f.sources }); });
+                if (hits.length) { rows.push({ id: id, hits: hits }); has[id] = 1; }
+            });
+            // a sentence counts only if it is about one of them: it names them, or it is on their own record and says "he" or "she"
+            var bl = [], seen = {};
+            index.search('served war army navy air force regiment military soldier draft service ' + a.q, { people: ids, limit: 16 }).forEach(function (h) {
+                S.splitSentences(h.doc.text).forEach(function (se) {
+                    se = se.trim(); var k = S.norm(se);
+                    if (seen[k] || se.length < 30 || bl.length >= 4 || !(SERVICE.test(se) && MILITARY.test(se))) return;
+                    var named = names.find(se).mentions.filter(function (m) { return m.cands.some(function (c) { return ids.indexOf(c.id) >= 0; }); });
+                    var own = ids.indexOf(h.doc.person) >= 0 && /\b(he|she|his|her)\b/i.test(se);
+                    if (!named.length && !own) return;
+                    var whose = named.length ? named[0].cands.filter(function (c) { return ids.indexOf(c.id) >= 0; })[0].id : h.doc.person;
+                    if (has[whose] && rows.filter(function (x) { return x.id === whose; })[0].hits.length >= 2) return;
+                    seen[k] = 1; bl.push({ se: se, doc: h.doc });
+                });
+            });
+            if (!rows.length && !bl.length) { r.paras.push((/^(did|was|were|has|had)\b/.test(a.L) ? 'Not that the records show. ' : '') + 'The records on this site show no military service for ' + label + '.' + r.ev.refs([r.ev.calc('war:' + label, 'Searched the family tree and the pages', TREEP, '')])); r.confidence = 'none'; return r; }
+            if (rows.length) {
+                rows = rows.sort(function (x, y) { var bx = byId[x.id].birth, by = byId[y.id].birth; return Dt.sortKey(bx && bx.range) < Dt.sortKey(by && by.range) ? -1 : 1; });
+                r.paras.push((/^(did|was|were|has|had)\b/.test(a.L) ? 'Yes. ' : '') + countOf(rows.length, label, 'has', 'have') + ' military service or a wartime draft in the records:');
+                r.bullets = rows.map(function (x) { return P(x.id) + ': ' + x.hits.slice(0, 3).map(function (h) { return h.text + r.ev.refs(r.ev.cite(h.sources, x.id, nameOf(x.id) + ': ' + h.text)); }).join('; '); });
+            }
+            if (bl.length) {
+                var more = bl.map(function (b) { return trimTo(attrib(b.doc, b.se), 300) + r.ev.refs([r.ev.doc(b.doc, b.doc.text)]); });
+                if (rows.length) r.after = { title: 'From the pages', bullets: more };
+                else { r.paras.push('What the pages say about ' + label + ' and the wars:'); r.bullets = more; }
+            }
+            r.focus = rows.slice(0, 2).map(function (x) { return x.id; });
+            r.confidence = 'answered';
+            return r;
+        }
+        // "Where were my great-grandparents born?": each one's birth (or death), as the records give it
+        function toolFactsOf(a, ids, which, label) {
+            var r = result('fact', a);
+            var got = ids.filter(function (id) { return byId[id] && byId[id][which]; }), none = ids.filter(function (id) { return got.indexOf(id) < 0; });
+            if (!got.length) { r.paras.push('The records give no ' + which + ' for ' + label + '.'); r.confidence = 'none'; return r; }
+            r.paras.push((which === 'birth' ? 'Where and when ' : 'When and where ') + label + ' ' + plural(got.length, 'was', 'were') + ' ' + (which === 'birth' ? 'born' : 'died') + ', from the records:');
+            r.bullets = bornSort(got).map(function (id) { var f = byId[id][which], n = r.ev.cite(f.sources, id, (which === 'birth' ? 'Birth: ' : 'Death: ') + f.display); return P(id) + ': ' + said(which === 'birth' ? 'born' : 'died', withPlace(f)) + r.ev.refs(n.length ? n : [r.ev.tree(id)]); });
+            if (none.length) r.paras2 = ['Not recorded for ' + plist(none.slice(0, 6)) + (none.length > 6 ? ' and ' + (none.length - 6) + ' others' : '') + '.'];
+            r.focus = got.slice(0, 2);
+            r.confidence = 'answered';
+            return r;
+        }
+
         function route(a, convo) {
             var L = a.L, ids = a.people.map(function (x) { return x.id; });
             if (!a.q || a.q.length < 2) { var e = result('help', a); e.paras.push('Type a question about the family' + (SITEK.helpExample ? ', for example: ' + SITEK.helpExample : '.')); e.followups = (kb.examples || []).slice(0, 3).map(function (x) { return x.q; }); return e; }
@@ -1810,6 +2008,10 @@
             if (a.ambiguous.length) return clarify(a, a.ambiguous[0]);
 
             var one = ids[0];
+            if (one && ids.length === 1) {
+                var grp = groupOf(a, one), gq = grp && groupQuestion(a, one, grp);
+                if (gq) return gq;
+            }
             if (one && a.chains[one] && a.chains[one].length) {
                 var tg = chainTargets(one, a.chains[one]);
                 var attr = RX.work.test(L) || RX.homes.test(L) || RX.born.test(L) || RX.died.test(L) || RX.buried.test(L) || RX.cause.test(L) || RX.maiden.test(L) || RX.age.test(L) ||
@@ -1884,7 +2086,11 @@
                 if (RX.alive.test(L) && a.period) return toolAlive(a, a.period);
                 if (RX.extreme.test(L)) return toolAgeExtreme(a, !/\b(youngest|shortest)\b/.test(L), famIds);
                 if (a.period) return toolPeriod(a, a.period, /\bborn\b/.test(L) ? 'born' : /\b(died|killed|death|deaths)\b/.test(L) ? 'died' : /\bmarr/.test(L) ? 'married' : null, famIds, famText);
-                if (countryKey(a) && /\b(go|went|move\w*|came|come|return\w*|back|sail\w*|travel\w*|emigrat\w*|settle\w*|live\w*)\b/.test(L)) return toolMigration(a, famIds, countryKey(a));
+                if (countryKey(a) && /\b(go|went|move\w*|came|come|return\w*|back|sail\w*|travel\w*|emigrat\w*|settle\w*|live\w*)\b/.test(L)) {
+                    // coming to the home country with nothing in the records to show it: the family's own story says more
+                    var fm = toolMigration(a, famIds, countryKey(a));
+                    if (!(countryKey(a) === HOMEK && fm.confidence === 'none')) return fm;
+                }
                 var intent = RX.homes.test(L) || /\bwhere\b.*\b(live|settle|from)\b/.test(L) || RX.origin.test(L) ? 'homes' : RX.work.test(L) || S.terms(L).some(function (t) { return OCC[t]; }) ? 'work' : RX.photos.test(L) ? 'photos' : recordsAsked(L) ? 'records' : RX.migration.test(L) ? 'migration' : null;
                 if (RX.conflict.test(L)) return toolContradictions(a, fam.ids);
                 return toolFamily(a, sideAsked ? { family: fam.family, ids: famIds, text: fam.text } : fam, intent);
@@ -1892,7 +2098,7 @@
             // questions about everyone
             if (RX.alive.test(L) && a.period) return toolAlive(a, a.period);
             if (RX.young.test(L)) return toolDiedYoung(a, null, null);
-            if ((RX.origin.test(L) || /\bborn\b/.test(L)) && (countryKey(a) || /\b(abroad|overseas|foreign\w*|outside england|immigrants?)\b/.test(L))) return toolOrigins(a, countryKey(a), /\b(ancestors?|forebears)\b/.test(L));
+            if ((RX.origin.test(L) || /\bborn\b/.test(L)) && (countryKey(a, true) || /\b(abroad|overseas|foreign\w*|outside|immigrants?)\b/.test(L))) return toolOrigins(a, countryKey(a, true), /\b(ancestors?|forebears)\b/.test(L));
             if (countryKey(a) && /\b(died|lived|living|married|buried|went|go|moved|travel\w*|sailed)\b/.test(L)) return toolMigration(a, null, countryKey(a));
             if (a.places.length && (recordsAsked(L) || /\b(mention\w*|named|appear\w*)\b/.test(L))) { var plr = a.places[0]; return toolPlace(a, { key: plr.key, placeIds: plr.placeIds, label: titleCase(plr.key) }, null); }
             if (S.terms(L).some(function (t) { return OCC[t]; }) && /\b(who|which|any|anyone)\b/.test(L)) return toolWork(a, people.map(function (q) { return q.id; }), null);
@@ -1930,10 +2136,16 @@
             if (s.confidence === 'none') return outOfScope(a);
             return s;
         }
-        function abroadKey(k) { return /\b(south africa|cape town|cape province|canada|saint john|egypt|cairo|tura|korea|colombo|port elizabeth|india|australia|america|united states|new zealand|france|germany)\b/.test(k); }
-        function countryKey(a) {
-            var m = /\b(south africa|cape town|canada|egypt|korea|australia|america|united states|new zealand|india|france|germany|ireland|scotland|wales)\b/.exec(a.L);
-            if (m) return m[1];
+        function abroadKey(k) { var c = COUNTRY_ALIAS[k] || k; if (COUNTRIES[c]) return c !== HOMEK; return /\b(south africa|cape town|cape province|canada|saint john|egypt|cairo|tura|korea|colombo|port elizabeth|india|australia|america|united states|new zealand|france|germany)\b/.test(k) && !(HOMEK && (k === HOMEK || COUNTRY_ALIAS[k] === HOMEK)); }
+        var COUNTRY_RX = new RegExp('\\b(' + Object.keys(COUNTRIES).concat(Object.keys(COUNTRY_ALIAS), ['south africa', 'cape town', 'canada', 'egypt', 'korea', 'australia', 'united states', 'new zealand', 'india', 'france', 'germany', 'ireland', 'scotland', 'wales', 'italy'])
+            .filter(function (k, i, all) { return k && all.indexOf(k) === i; }).sort(function (x, y) { return y.length - x.length; }).map(function (k) { return k.replace(/[^a-z0-9 ]/g, '\\$&'); }).join('|') + ')\\b');
+        // the country a question is about; the home country only when the question is about arriving there by sea
+        // ("Which of my ancestors sailed to the United States?"), so "Who lived in England?" stays a question about places
+        // (or coming to it: "Who came to America?"), or when any country will do ("Who was born in the United States?")
+        var ARRIVING = /\b(sail\w*|arriv\w*|emigrat\w*|immigrat\w*|voyages?|ships?|landed|came over|(went|go|gone|going|came|come|coming|moved|move) (over )?to)\b/;
+        function countryKey(a, any) {
+            var m = COUNTRY_RX.exec(a.L);
+            if (m) { var k = COUNTRY_ALIAS[m[1]] || m[1]; if (any || k !== HOMEK || ARRIVING.test(a.L)) return k; }
             var pl = a.places.filter(function (p) { return abroadKey(p.key); })[0];
             if (pl) return pl.key;
             if (a.unknown.length) return S.norm(a.unknown[0]);
@@ -2056,9 +2268,73 @@
             return { paras: linked, removed: removed, dropped: dropped, cited: cited, ok: linked.join(' ').length > 30 };
         }
 
+        // ---------------------------------------------------------------- questions to start with, for one visitor
+        // Built from the visitor's own relatives and offered only when Stuart has a real answer (each is asked here first):
+        // where their ancestors went or came from, who served in a war, a relative with a story, how far back the tree goes.
+        // Not the obvious ones ("Who were my grandparents?"): the tree already shows those.
+        var startersMemo = {};
+        function startersFor(me, n) {
+            n = n || 4;
+            if (!me || !byId[me]) return [];
+            if (startersMemo[me]) return startersMemo[me].slice(0, n);
+            var anc = kin.ancestors(me).map(function (x) { return x.id; }).filter(known);
+            if (!anc.length) return (startersMemo[me] = []);
+            var gone = function (id) { return byId[id] && !byId[id].living; };
+            function top(counts) { var k = Object.keys(counts).sort(function (x, y) { return counts[y] - counts[x] || (x < y ? -1 : 1); }); return k[0] || null; }
+            var went = {}, from = {}, arrived = 0;
+            anc.filter(gone).forEach(function (id) {
+                var p = byId[id];
+                (p.voyages || []).forEach(function (v) {
+                    var c = placeCountry(v.toPlaceId);
+                    if (c && sameCountry(c, HOMEK)) arrived++;
+                    else if (c) went[countryName(c)] = (went[countryName(c)] || 0) + 1;
+                });
+                var bp = p.birth && p.birth.placeId && places[p.birth.placeId];
+                // a home abroad counts as going there only for someone born at home: an emigrant's first home is where they came from
+                var bornHome = !!(bp && bp.country && sameCountry(bp.country, HOMEK));
+                if (bornHome) (p.residences || []).forEach(function (h) { var pl = h.placeId && places[h.placeId]; if (pl && pl.country && abroadPlace(pl) && !sameCountry(pl.country, HOMEK)) went[countryName(pl.country)] = (went[countryName(pl.country)] || 0) + 1; });
+                if (bp && bp.country && abroadPlace(bp) && !sameCountry(bp.country, HOMEK)) from[countryName(bp.country)] = (from[countryName(bp.country)] || 0) + 1;
+            });
+            // a relative with a story to tell: not a parent or grandparent, no longer living, with the most written about them
+            var close = {}; kin.ancestors(me, 2).forEach(function (x) { close[x.id] = 1; });
+            var written = {}; docs.forEach(function (d) { if (d.person) written[d.person] = (written[d.person] || 0) + String(d.text || '').length; });
+            var story = bloodFamily(me).filter(function (id) { return id !== me && gone(id) && !close[id] && written[id]; })
+                .sort(function (x, y) { return written[y] - written[x]; })[0];
+            var cand = [];
+            var wentTo = top(went), cameFrom = top(from);
+            var goQ = wentTo && 'Which of my ancestors went to ' + theCountry(wentTo) + '?', fromQ = cameFrom && cameFrom !== wentTo && 'Which of my ancestors came from ' + theCountry(cameFrom) + '?';
+            if (goQ && fromQ && from[cameFrom] > went[wentTo]) cand.push(fromQ, goQ); else cand.push(goQ, fromQ);
+            if (arrived && !wentTo && !cameFrom) cand.push('Which of my ancestors sailed to ' + HOMET + '?');
+            cand.push('Which of my ancestors served in the war?');
+            // the name as the records write it, without a nickname in quotes: Vincenzo "Vincent" Vigliotti is asked about as Vincenzo Vigliotti
+            var plainName = story && nameOf(story).replace(/\s*["\u201c][^"\u201d]*["\u201d]/g, '').replace(/\s+/g, ' ').trim();
+            if (story) cand.push('How am I related to ' + plainName + '?');
+            cand.push('Who is my earliest known ancestor?');
+            cand.push('Who in my family served in the war?');
+            cand.push('Where were my great-grandparents born?');
+            cand.push('What did my ancestors do for a living?');
+            cand.push('Which of my ancestors lived the longest?');
+            // keep a question only if it is answered from the records and the answer is about someone no longer living
+            var out = [], warAsked = false;
+            cand.filter(Boolean).forEach(function (q) {
+                if (out.length >= Math.max(n, 6)) return;
+                if (/served in the war/.test(q) && warAsked) return;
+                var r;
+                try { r = ask(q, { me: me, turns: [] }); } catch (e) { return; }
+                if (!r || r.confidence !== 'answered' || /^(search|biography|out-of-scope|help|clarify|ancestry|not-found)$/.test(r.type)) return;
+                var text = (r.paras || []).concat(r.bullets || [], (r.list || []).map(function (x) { return '{{p:' + x.id + '}}'; })).join(' ');
+                var ids = (text.match(/\{\{p:([^}]+)\}\}/g) || []).map(function (t) { return t.slice(4, -2); });
+                if (!ids.some(function (id) { return id !== me && gone(id); })) return;
+                if (/served in the war/.test(q)) warAsked = true;
+                out.push(q);
+            });
+            startersMemo[me] = out;
+            return out.slice(0, n);
+        }
+
         return {
             ask: ask, analyse: analyse, kin: kin, PAT: PAT, RON: RON, anchors: ANCH, names: names, places: placeIndex, index: index, byId: byId, sources: sources,
-            checkModelAnswer: checkModelAnswer, examples: kb.examples || [], nameOf: nameOf, docs: docs, KIND_LABEL: KIND_LABEL
+            checkModelAnswer: checkModelAnswer, examples: kb.examples || [], nameOf: nameOf, docs: docs, KIND_LABEL: KIND_LABEL, startersFor: startersFor
         };
     }
 

@@ -4,20 +4,22 @@ Every site has a Settings page for its visitors (`settings.html`), behind a gear
 
 ## The gear
 
-- A round portrait at the far right of the bar, on every page, with a small gold gear badge (see [The portrait](#the-portrait)). A site can ask for the plain gear icon instead. Resting the pointer on it, or reaching it with the keyboard, shows the word "Settings"; screen readers hear "Settings". It is a link to the page, not a menu.
+- A gear icon at the far right of the bar, on every page. A site can ask for a round portrait with a small gear badge instead (see [The portrait](#the-portrait)). Resting the pointer on it, or reaching it with the keyboard, shows the word "Settings"; screen readers hear "Settings". It is a link to the page, not a menu.
 - In the menu on a narrow bar it is the last entry, with its name: Settings.
 - On the Settings page it is lit.
 
 ## The portrait
 
-By default the Settings link is a small round portrait of Edward (the same photograph and crop as Stuart's portrait, `engine/img/stuart-portrait.webp`) in a ring the colour of the bar's links, with a gear badge at its corner. The words "Settings" are in the link, so screen readers say them and the tooltip shows them, as before. In the menu on a narrow bar the entry is the portrait, the badge and the word.
+By default the Settings link is the plain gear icon. A site can show a small round portrait in its place, in a ring the colour of the bar's links, with a gear badge at its corner: Edward (the same photograph and crop as Stuart's portrait, `engine/img/stuart-portrait.webp`) or a picture of its own. The words "Settings" are in the link either way, so screen readers say them and the tooltip shows them. In the menu on a narrow bar the entry is the portrait, the badge and the word.
+
+Engine 2.2 showed Edward's portrait by default. The default is the gear again now, because a portrait of Stuart next to Stuart's own button read as a second Stuart. A site that wants the portrait asks for it with `"edward"`.
 
 `pages.settings.avatar` in `site.config.json` changes it:
 
 | `avatar` | The link shows |
 | --- | --- |
-| missing, or `"edward"` | Edward's portrait (the engine's own file) with the gear badge |
-| `false`, `"gear"` or `"none"` | the plain gear icon, as in 2.0 |
+| missing, `false`, `"gear"` or `"none"` | the plain gear icon |
+| `"edward"` or `true` | Edward's portrait (the engine's own file) with the gear badge |
 | `"images/me.jpg"` or an `https` address | that picture, round, with the gear badge. Give a square picture of at least 64 pixels; it is shown 32 pixels wide and cropped to a circle |
 
 ```json
