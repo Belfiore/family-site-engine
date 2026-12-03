@@ -157,9 +157,15 @@ def site_stories(cfg):
     return stories.collect(cfg['_site_dir'], cfg)
 
 
+def custom_group_name(it):
+    g = it.get('group')
+    return g.strip() if isinstance(g, str) and g.strip() else None
+
+
 def nav_entries(cfg):
     """What the bar shows, in order: ('link', item), ('comment', item), ('group', [(item, spec), ...]) for Research &
-    Discoveries, ('stories', {...}) for Family Stories and ('branches', {...}) for Branches.
+    Discoveries, ('stories', {...}) for Family Stories, ('branches', {...}) for Branches and ('custom', {...}) for a dropdown the site
+    names itself (`"group": "Explore"` on two or more entries).
 
     The Discovery Timeline and the research page become one group, where the first of the two was. Either one alone is a plain link.
     Family Stories takes the place of the first story page (or of a link to the Family Stories page), and lists every story in the
@@ -177,10 +183,22 @@ def nav_entries(cfg):
     br = [i for i in links if i.get('section') == 'branches']
     br_over = next((i for i in br if i.get('overview')), None)
     br_spec = {'overview': br_over, 'items': [i for i in br if i is not br_over]}
-    out, placed, st_placed, br_placed = [], False, False, False
+    # a dropdown the site names itself: two or more entries with the same "group" (one alone stays a plain link)
+    named = {}
+    for i in links:
+        g = custom_group_name(i)
+        if g and i.get('section') not in ('stories', 'branches') and i is not tl and i is not ar: named.setdefault(g, []).append(i)
+    named = {g: members for g, members in named.items() if len(members) > 1}
+    member_of = {id(i): g for g, members in named.items() for i in members}
+    out, placed, st_placed, br_placed, cg_placed = [], False, False, False, set()
     for it in items:
         if 'comment' in it:
             out.append(('comment', it))
+        elif id(it) in member_of:
+            g = member_of[id(it)]
+            if g not in cg_placed:
+                out.append(('custom', {'name': g, 'first': it, 'items': named[g]}))
+                cg_placed.add(g)
         elif it in st_items:
             if not st_placed:
                 out.append(('stories', {'file': sf, 'stories': told}))
@@ -253,10 +271,11 @@ GEAR = ('<path d="M19.18 10.22 L21.50 10.65 L21.50 13.35 L19.18 13.78 L18.34 15.
 CHEVRON = '<svg class="nav-chevron" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>'
 
 
-def list_group_html(cfg, ident, kind, label_key, show_key, all_key, overview, entries, active):
+def list_group_html(cfg, ident, kind, label_key, show_key, all_key, overview, entries, active, named=None):
     """Family Stories or Branches: the name links to the overview page (when there is one) and a small button beside it
-    opens the list; without an overview the name itself is the button. entries: [(href, title markup, detail markup)]."""
-    label, l_attrs = dict_words(cfg, label_key)
+    opens the list; without an overview the name itself is the button. entries: [(href, title markup, detail markup)].
+    named: (the group's name, its language attributes) when the site names the group itself, instead of the engine's word for label_key."""
+    label, l_attrs = named if named else dict_words(cfg, label_key)
     current = active is not None and (active == overview or any(e[0] == active for e in entries))
     lines = ['            <div class="nav-group nav-group--list nav-group--%s%s" data-nav-group>' % (kind, ' has-active' if current else '')]
     if overview:
@@ -313,6 +332,46 @@ def branches_group_html(cfg, spec, active):
     return list_group_html(cfg, 'navGroupBranches', 'branches', 'nav.branches', 'nav.showBranches', 'nav.allBranches', over, entries, active)
 
 
+GEAR_SVG = '<svg class="nav-gear" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">%s</svg>' % GEAR
+
+
+def avatar_setting(cfg):
+    """What pages.settings.avatar asks for: None (the plain gear), 'edward' (the engine's portrait, the default) or the address of a picture."""
+    page = cfg['pages'].get('settings') or {}
+    v = page.get('avatar') if isinstance(page, dict) else None
+    if v is None or v is True: return 'edward'
+    if v is False: return None
+    v = str(v).strip()
+    if v.lower() in ('', 'gear', 'none'): return None
+    if v.lower() == 'edward': return 'edward'
+    if re.search(r'[\s"\'<>()\\]', v): return None          # not an address a picture can have; the checks warn about it
+    if cfg.get('_site_dir') and not stories.site_picture(cfg['_site_dir'], v): return None      # not in the site: the plain gear
+    return v
+
+
+def settings_mark(cfg):
+    """The picture in the Settings link: {'avatar': bool, 'html': markup}. The words "Settings" are in the link either way."""
+    a = avatar_setting(cfg)
+    if not a: return {'avatar': False, 'html': GEAR_SVG}
+    pic = '<span class="nav-avatar"></span>' if a == 'edward' else '<img class="nav-avatar" src="%s" alt="" width="32" height="32" decoding="async">' % esc(a)
+    return {'avatar': True, 'html': '<span class="nav-avatar-wrap">%s<span class="nav-gear-badge">%s</span></span>' % (pic, GEAR_SVG)}
+
+
+def custom_group_html(cfg, spec, active):
+    """A dropdown the site named itself ("group" on its entries): the name opens the list, the pages keep their own addresses."""
+    entries = []
+    for it in spec['items']:
+        t, a = words(cfg, it, 'label')
+        entries.append((it.get('href') or '', '<span%s>%s</span>' % (a, esc(t)) if a else esc(t), ''))
+        # a page lit through "match" lights its own entry
+        if active in (it.get('match') or []): active = it.get('href')
+    name, attrs = words(cfg, spec['first'], 'group')
+    slug = re.sub(r'[^a-z0-9]+', '-', (spec['name'] or '').lower()).strip('-') or 'group'
+    ident = 'navGroup-' + slug
+    label = name or spec['name']
+    return list_group_html(cfg, ident, 'custom', None, None, None, None, entries, active, named=(label, attrs))
+
+
 def nav_html(cfg, active):
     lang = i18n.settings(cfg)['default']
     site = cfg.get('site') or {}
@@ -332,6 +391,8 @@ def nav_html(cfg, active):
             lines += stories_group_html(cfg, it, active)
         elif kind == 'branches':
             lines += branches_group_html(cfg, it, active)
+        elif kind == 'custom':
+            lines += custom_group_html(cfg, it, active)
         else:
             href = it.get('href') or ''
             on = href == active
@@ -339,11 +400,13 @@ def nav_html(cfg, active):
             lines.append('            <a href="%s"%s%s>%s</a>' % (esc(href), ' class="active" aria-current="page"' if on else '', attrs, esc(label)))
     sp = cfg['_pages'].get('settings')
     if sp:
-        # the gear, at the far right: an icon with a tooltip on a wide bar, a labelled entry at the foot of the menu
+        # the gear, at the far right: Edward's portrait (or the site's own picture) with a small gear badge, or a plain gear
+        # (pages.settings.avatar); a tooltip on a wide bar, a labelled entry at the foot of the menu
         on = active == sp
         label, l_attrs = dict_words(cfg, 'nav.settings')
-        lines.append('            <a class="nav-settings%s" href="%s"%s><svg class="nav-gear" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">%s</svg>'
-                     '<span class="nav-settings-label"%s>%s</span></a>' % (' active' if on else '', esc(sp), ' aria-current="page"' if on else '', GEAR, l_attrs, esc(label)))
+        mark = settings_mark(cfg)
+        lines.append('            <a class="nav-settings%s" href="%s"%s>%s'
+                     '<span class="nav-settings-label"%s>%s</span></a>' % (' active' if on else '', esc(sp), ' aria-current="page"' if on else '', mark['html'], l_attrs, esc(label)))
     lines += ['        </div>',
               '        <button class="nav-toggle" id="navToggle" aria-label="%s" aria-expanded="false" aria-controls="navLinks">' % esc(i18n.t(lang, 'nav.openMenu')),
               '            <span></span><span></span><span></span>',

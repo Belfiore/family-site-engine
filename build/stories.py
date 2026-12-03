@@ -360,6 +360,8 @@ def validate_pages(site, cfg):
     """(errors, warnings) for the nav items marked as stories or branches."""
     errors, warnings = [], []
     for n, it in enumerate(cfg.get('nav') or []):
+        if isinstance(it, dict) and it.get('group') and it.get('section'):
+            warnings.append('nav[%d] (%s): "group" is ignored on a page with a "section"; it stays in %s' % (n, it.get('href'), 'Family Stories' if it['section'] == 'stories' else 'Branches'))
         if not isinstance(it, dict) or not it.get('section'): continue
         where = 'nav[%d] (%s)' % (n, it.get('href'))
         meta = it.get('story')

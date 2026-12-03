@@ -324,6 +324,13 @@
         },
         "description": {
          "type": "string"
+        },
+        "avatar": {
+         "type": [
+          "string",
+          "boolean"
+         ],
+         "description": "The picture in the Settings link of the bar. Missing or \"edward\": Edward's portrait with a small gear badge. false or \"gear\": the plain gear. A file in the site (\"images/me.jpg\") or an https address: that picture, round, with the badge."
         }
        },
        "additionalProperties": false
@@ -355,6 +362,10 @@
          "type": "string"
         },
         "description": "Other pages that light up this link (story pages under Branches, say)."
+       },
+       "group": {
+        "type": "string",
+        "description": "Puts this page in a dropdown of the bar with this name (\"Explore\"). Pages with the same group name share one dropdown, which takes the place of the first of them; a name used once stays a plain link. Add \"group_de\" and so on for other languages. A page with a \"section\" stays in Family Stories or Branches."
        },
        "section": {
         "type": "string",

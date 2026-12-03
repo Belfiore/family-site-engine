@@ -30,6 +30,7 @@ function build(tmp, name, flags) {
         two: build(tmp, 'two', ['--stories', '2']),
         six: build(tmp, 'six', ['--stories', '5', '--markdown', '--branches', '--visitor', '--german']),
         twenty: build(tmp, 'twenty', ['--stories', '20']),
+        explore: build(tmp, 'explore', ['--stories', '2', '--branches', '--german', '--explore']),
     };
     const srv = {};
     for (const k of Object.keys(sites)) srv[k] = await H.serveStatic(sites[k]);
@@ -175,6 +176,68 @@ function build(tmp, name, flags) {
         await page.tap('.nav-toggle'); await page.waitForTimeout(250);
         const lbl = page.locator('.nav-links.open .nav-settings-label');
         check(await lbl.isVisible() && (await lbl.innerText()).trim().toUpperCase() === 'SETTINGS', 'phone: the menu has a labelled Settings entry');
+        await page.context().close();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    section('Settings: Edward\'s portrait on the gear');
+    {
+        const page = await open('six', '/index.html');
+        const gear = page.locator('.main-nav .nav-settings');
+        const av = await page.locator('.nav-settings .nav-avatar').evaluate(e => { const c = getComputedStyle(e), r = e.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), radius: c.borderTopLeftRadius, bg: c.backgroundImage, ring: c.boxShadow }; });
+        check(av.w === 32 && av.h === 32 && /50%|16px/.test(av.radius), 'a small round portrait', JSON.stringify(av));
+        check(/stuart-portrait\.webp/.test(av.bg), 'it is Edward\'s portrait from the engine', av.bg);
+        const ok = await page.evaluate(() => new Promise(res => { const m = getComputedStyle(document.querySelector('.nav-avatar')).backgroundImage.match(/url\("?([^")]+)"?\)/); const i = new Image(); i.onload = () => res(i.naturalWidth > 0); i.onerror = () => res(false); i.src = m[1]; }));
+        check(ok, 'and the picture loads');
+        check(await page.locator('.nav-settings .nav-gear-badge .nav-gear').isVisible(), 'a small gear badge on it still reads as settings');
+        check((await gear.evaluate(a => a.textContent.trim())) === 'Settings', 'screen readers hear "Settings"');
+        const gb = await gear.boundingBox(), lb = await page.locator('.nav-links').boundingBox();
+        check(gb && lb && gb.width === 32 && Math.abs((gb.x + gb.width) - (lb.x + lb.width)) < 2, 'the link is still 32 pixels wide, at the far right of the bar');
+        const ring = await page.locator('.nav-settings .nav-avatar').evaluate(e => getComputedStyle(e).boxShadow);
+        check(ring !== 'none' && !/rgba\(0, 0, 0, 0\)/.test(ring), 'it has a ring in the colour of the bar\'s links', ring);
+        await gear.focus(); await page.waitForTimeout(400);
+        check(await page.locator('.nav-settings-label').evaluate(e => getComputedStyle(e).opacity === '1'), 'keyboard focus shows "Settings"');
+        await shot(page, 'gear-avatar');
+        await page.context().close();
+    }
+    {
+        const page = await open('six', '/index.html', 'phone');
+        await page.tap('.nav-toggle'); await page.waitForTimeout(250);
+        const r = await page.evaluate(() => { const l = document.querySelector('.nav-links.open .nav-settings'), a = l.querySelector('.nav-avatar').getBoundingClientRect(), t = l.getBoundingClientRect(); return { aw: Math.round(a.width), th: Math.round(t.height), label: l.querySelector('.nav-settings-label').getBoundingClientRect().width > 0 }; });
+        check(r.aw === 32 && r.th >= 44 && r.label, 'phone: the menu entry has the portrait, the word Settings and a touch-sized row', JSON.stringify(r));
+        check(await fits(page), 'phone: nothing spills sideways');
+        await page.context().close();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    section('A dropdown the site names itself');
+    {
+        const page = await open('explore', '/index.html');
+        const g = page.locator('.nav-group--custom');
+        check(await g.count() === 1 && (await g.locator('.nav-group-label').innerText()).trim().toLowerCase() === 'explore', 'two entries with one "group" are one dropdown, named by the site');
+        check(await page.locator('.nav-links > a[href="family-tree.html"], .nav-links > a[href="map.html"]').count() === 0, 'the two pages are no longer in the bar on their own');
+        await g.locator('.nav-group-toggle').hover(); await page.waitForTimeout(500);
+        check(await g.evaluate(e => e.classList.contains('is-open')) && await g.locator('.nav-panel a').evaluateAll(a => a.map(x => x.getAttribute('href')).join(',')) === 'family-tree.html,map.html', 'it opens on hover with the two pages, in the order of nav');
+        check(await g.locator('.nav-panel a').first().isVisible(), 'and they can be seen');
+        await page.keyboard.press('Escape'); await page.waitForTimeout(250);
+        check(await g.evaluate(e => !e.classList.contains('is-open')), 'Escape closes it');
+        const gb = await page.locator('.nav-settings').boundingBox(), lb = await page.locator('.nav-links').boundingBox();
+        check(gb && lb && Math.abs((gb.x + gb.width) - (lb.x + lb.width)) < 2, 'the gear is still at the far right of the bar');
+        check(await page.locator('.main-nav').getAttribute('data-nav-fit') === null, 'the bar is not folded into the menu');
+        await shot(page, 'group-explore');
+        await page.context().close();
+    }
+    {
+        const page = await open('explore', '/family-tree.html');
+        check(await page.locator('.nav-group--custom').evaluate(e => e.classList.contains('has-active')) && await page.locator('.nav-group--custom a[aria-current="page"]').getAttribute('href') === 'family-tree.html', 'the page being read lights its entry and the dropdown');
+        await page.context().close();
+    }
+    {
+        const page = await open('explore', '/index.html', 'phone');
+        await page.tap('.nav-toggle'); await page.waitForTimeout(250);
+        await page.tap('.nav-links.open .nav-group--custom .nav-group-toggle'); await page.waitForTimeout(400);
+        check(await page.locator('.nav-links.open .nav-group--custom .nav-panel a[href="map.html"]').isVisible(), 'phone: a tap opens it in the menu');
+        check(await fits(page), 'phone: nothing spills sideways');
         await page.context().close();
     }
 

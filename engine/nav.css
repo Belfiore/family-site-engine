@@ -283,9 +283,38 @@
 .nav-settings:hover .nav-settings-label, .nav-settings:focus-visible .nav-settings-label { opacity: 1; transform: none; transition-delay: 0.25s; }
 .nav-settings:focus-visible .nav-settings-label { transition-delay: 0s; }
 
+/* Settings as a portrait (pages.settings.avatar): a round picture in a ring the colour of the bar's links, with a small gold gear badge so
+   it still reads as Settings. The ring takes the link colour, so it stands out on a dark bar and on a light one; the badge brings its own
+   gold and ink, with an ink outline, so it does too. */
+.nav-avatar-wrap { position: relative; display: block; flex: none; width: 2rem; height: 2rem; }
+.nav-avatar {
+    display: block; box-sizing: border-box;
+    width: 100%; height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #d8d1c3 url(img/stuart-portrait.webp) 50% 40% / cover no-repeat;     /* the same photograph and crop as .st-av in stuart.css */
+    box-shadow: 0 0 0 1.5px currentColor;
+    transition: box-shadow 0.2s ease;
+}
+img.nav-avatar { background-image: none; }
+.nav-gear-badge {
+    position: absolute; right: -4px; bottom: -4px;
+    display: flex; align-items: center; justify-content: center;
+    width: 15px; height: 15px;
+    border-radius: 50%;
+    background: var(--gold, var(--h-gold-soft, #d4af37));
+    box-shadow: 0 0 0 1.5px rgb(var(--h-ink-rgb, 26, 26, 46));
+    color: rgb(var(--h-ink-rgb, 26, 26, 46));
+}
+.nav-gear-badge .nav-gear { width: 10px; height: 10px; stroke-width: 2; }
+.nav-settings:hover .nav-avatar, .nav-settings:focus-visible .nav-avatar, .nav-settings.active .nav-avatar { box-shadow: 0 0 0 2px var(--gold, var(--h-gold-soft, #d4af37)); }
+.nav-links a.nav-settings:has(.nav-avatar).active { background: none; }
+.nav-links a.nav-settings:has(.nav-avatar):focus-visible { outline-offset: 4px; }
+
 @media (prefers-reduced-motion: reduce) {
     .nav-panel, .nav-group.is-open .nav-panel, .nav-chevron, .nav-group-toggle::after, .nav-gear, .nav-settings-label { transition: none; }
     .nav-settings:hover .nav-gear, .nav-settings:focus-visible .nav-gear { transform: none; }
+    .nav-avatar { transition: none; }
     .nav-panel { transform: translate(var(--nav-panel-x, 0px), 0); }
 }
 
