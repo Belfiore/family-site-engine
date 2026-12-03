@@ -83,7 +83,7 @@ A page the site writes itself, shown in the bar as Research Archive. Sites used 
 
 ![FitzMaurice discovery timeline](docs/images/page-discoveries.png)
 
-The Discovery Timeline, newest finds first. It is off unless `timeline.enabled` is true. Each card is one find, with a headline, the source, and how sure it is. A visitor sees what is new since their last visit. The page is `discoveries.html`.
+The Discovery Timeline, newest findings first. It is off unless `timeline.enabled` is true. One source is one card: a document Stuart read once, with the twelve facts he took from it stacked under it, each with its own type, evidence and, where the data marks it, its own passage on the page. A finding alone is a card of its own, with a headline, the source, and how sure it is. Each profile in the tree shows the person's findings the same way. A visitor sees what is new since their last visit. The page is `discoveries.html`.
 
 ## Admin and settings
 
@@ -119,7 +119,7 @@ Stuart is pictured by a portrait of Edward, great grandfather of the project's c
 Stuart works from records, and he says how sure he is.
 
 - **The claim ledger.** Every claim in the data can carry a `confidence`: `confirmed` (a record says it), `probable`, `family tradition`, or `unverified`, plus the sources it rests on. The tree draws an unconfirmed parent link dashed, and Stuart says so when a link in an answer is not confirmed. See [the data format](docs/data-format.md).
-- **A headline for every new find.** He writes it in `data/discoveries.json`, or as a `discovery` note on the record: the date, the headline, who found it, the source, and the confidence. The Discovery Timeline shows that sentence. With no note, the build writes a plain headline from the data. The notes file is read by the build and is not published as it stands.
+- **A headline for every new find.** He writes it in `data/discoveries.json`, or as a `discovery` note on the record: the date, the headline, who found it, the source, and the confidence. The Discovery Timeline shows that sentence. One note per fact, and every note from one document has the same `sourceId`, so the document is one card with its findings under it. With no note, the build writes a plain headline from the data. The notes file is read by the build and is not published as it stands.
 - **A pull request the owner approves.** Stuart stages the update on the site repository. Nothing is published until the owner merges it. The site then rebuilds, and GitHub Pages updates when the checks pass.
 
 ```mermaid
@@ -293,6 +293,8 @@ python3 build/validate.py --site sample
 npm ci && npx playwright install chromium
 node tests/check-sample.js
 node tests/check-timeline.js
+python3 tests/test_findings.py
+node tests/check-findings.js
 node tests/check-gate.js
 node tests/check-visitor.js
 node tests/check-access.js

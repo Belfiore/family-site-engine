@@ -149,7 +149,7 @@ def main(argv=None):
     # the timeline's files go only to a site that has the timeline, so any other site's build is as it was
     # (likewise the visitor files go only to a site that turns visitor.enabled on)
     # (the translation files and the language runtime are not sent as they are: step 4 writes the words each script needs into it)
-    not_sent = ([] if tl_on else ['timeline.css', 'timeline.js']) + ([] if cfg.get('_visitor') else ['visitor.js', 'visitor.css', 'visitor-match.js']) + ['i18n', 'i18n.js']
+    not_sent = ([] if tl_on else ['timeline.css', 'timeline.js', 'findings.js']) + ([] if cfg.get('_visitor') else ['visitor.js', 'visitor.css', 'visitor-match.js']) + ['i18n', 'i18n.js']
     # (the files of the Stories and Records pages and of the settings page go only to a site that has that page)
     if not (cfg['pages'].get('stories') or cfg['pages'].get('records')): not_sent.append('content-pages.css')
     if not cfg.get('_admin'): not_sent += ['admin.js', 'admin.css']
@@ -204,6 +204,8 @@ def main(argv=None):
             'window.FamilySite = %s;\n') % (version, json.dumps(settings, ensure_ascii=False, indent=1))
     with open(os.path.join(out, 'site-config.js'), 'w', encoding='utf-8') as f: f.write(body)
     ctx = {'base': base, 'config': 'site-config.js?v=%s' % short_hash(os.path.join(out, 'site-config.js'))}
+    if tl_info:       # the findings grouped by source, for the data-findings blocks in the site's own pages (step 8)
+        ctx['findings'] = {'hist': tl_info['history'], 'full_of': tl_info['full_of'], 'langs': tl_info['langs']}
     theme = cfg.get('theme') or {}
     if theme:
         css = '/* Written by the family site engine from "theme" in site.config.json. */\n:root {\n%s}\n' % ''.join(

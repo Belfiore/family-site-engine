@@ -41,7 +41,7 @@ PAGE_ASSETS = {
             'widget': {'compact': True, 'avoid': '.maplibregl-ctrl-bottom-right, .fm-attrib, .fm-tl, .fm-chips, .fm-key, .fm-key-pill, .fm-note, .fm-edition, .fm-peek, .fm-panel, .fm-sheet, .fm-events, .sp-drawer, .sp-card'}},
     'ask': {'css': [], 'js': ['archive-kin.js', 'archive-dates.js', 'archive-search.js', 'archive-core.js', 'stuart.js'],
             'viewport': 'width=device-width, initial-scale=1.0', 'csp': True, 'widget': None},
-    'timeline': {'css': ['timeline.css'], 'js': ['timeline.js'],
+    'timeline': {'css': ['timeline.css'], 'js': ['timeline.js', 'findings.js'],
                  'viewport': 'width=device-width, initial-scale=1.0, viewport-fit=cover',
                  'widget': {'compact': True}},
     # Stories and the Research Archive: pages made from the site's own files, with no script of their own
@@ -549,8 +549,13 @@ def render_engine_page(kind, template, cfg, ctx, extra=None):
     sheets = page.get('stylesheets') if page.get('stylesheets') is not None else (cfg.get('head') or {}).get('stylesheets') or []
     head += ['<link rel="stylesheet" href="%s">' % esc(s) for s in sheets]
     css, js = assets['css'], assets['js']
-    if kind == 'timeline' and 'tl-thumb-link' in ((extra or {}).get('timelineBody') or ''):
-        css, js = ['records.css'] + css, ['records.js'] + js       # a find with a picture: it opens large in the engine's lightbox
+    if kind == 'timeline' and 'record-link' in ((extra or {}).get('timelineBody') or ''):
+        css, js = ['records.css'] + css, ['records.js'] + js       # a finding with a picture: it opens large in the engine's lightbox
+    if kind == 'tree' and cfg['_pages'].get('timeline'):
+        # each profile shows the person's findings, grouped by source, as the Discovery Timeline does (discoveries/people.json)
+        css = css + ['timeline.css']
+        at = js.index('tree-canvas.js')
+        js = js[:at] + ['findings.js'] + js[at:]
     if cfg.get('_occupations') and kind in OCCUPATION_ASSETS:
         extra_assets = OCCUPATION_ASSETS[kind]
         css = css + [c for c in extra_assets['css'] if c not in css]
@@ -645,6 +650,39 @@ def unlink_off_pages(src, off_files):
     return anchor.sub(lambda m: m.group(1), src)
 
 
+# ------------------------------------------------------------------ findings in a site's own pages
+# <div data-findings="person:john-smith"></div>, "source:<a sources.json id>" or "recent" (with data-limit="5"): the build
+# fills the block with the same source cards as the Discovery Timeline (build/timeline_page.py, grouped by
+# build/findings.py), so a research summary, a story or Stuart's research notes never list one document's facts as
+# separate discoveries. Only on a site with the timeline on; anywhere else, and when there is nothing to show, the block
+# keeps what the page put in it.
+FINDINGS_RE = re.compile(r'(<(div|section|aside)\b[^>]*\bdata-findings="([^"]*)"[^>]*>)(.*?)(</\2>)', re.S | re.I)
+
+
+def findings_blocks(src, cfg, ctx):
+    fx = ctx.get('findings')
+    if not fx or 'data-findings=' not in src: return src, [], []
+    import timeline_page
+    used = {'thumbs': False}
+
+    def fill(m):
+        what = html.unescape(m.group(3)).strip()
+        lim = re.search(r'\bdata-limit="(\d+)"', m.group(1))
+        bodies = [timeline_page.embed_html(fx['hist'], what, cfg['_pages'], cfg, fx['full_of'], lang, int(lim.group(1)) if lim else None) for lang in fx['langs']]
+        if not bodies[0]: return m.group(0)
+        if 'record-link' in bodies[0]: used['thumbs'] = True
+        others = ''.join('<template class="tl-embed-lang" data-lang="%s">%s</template>' % (l, b) for l, b in zip(fx['langs'][1:], bodies[1:]) if b)
+        return m.group(1) + bodies[0] + others + m.group(5)
+    out = FINDINGS_RE.sub(fill, src)
+    if out == src: return src, [], []
+    head = ['<link rel="stylesheet" href="%stimeline.css">' % ctx['base']]
+    tail = ['<script src="%sfindings.js"></script>' % ctx['base']]
+    if used['thumbs'] and not cfg.get('_media') and 'records.js' not in src:        # a picture opens large in the engine's lightbox, as on the timeline
+        head.insert(0, '<link rel="stylesheet" href="%srecords.css">' % ctx['base'])
+        tail.insert(0, '<script src="%srecords.js"></script>' % ctx['base'])
+    return out, head, tail
+
+
 def process_site_page(src, filename, cfg, ctx, widget_opts):
     changed = []
     m = NAV_RE.search(src)
@@ -673,12 +711,13 @@ def process_site_page(src, filename, cfg, ctx, widget_opts):
 
     src = LINK_RE.sub(fix_link, src)
     src = SCRIPT_RE.sub(fix_script, src)
+    src, finds_head, finds_tail = findings_blocks(src, cfg, ctx)
     # the head ends with Stuart's stylesheet, the theme and nav.css
     i = src.lower().rfind('</head>')
     if i >= 0:
-        src = src[:i] + '\n'.join(media_css(cfg, ctx) + tail_css(cfg, ctx) + prefs_head(cfg, ctx) + visitor_head(cfg, ctx)) + '\n' + src[i:]
+        src = src[:i] + '\n'.join(finds_head + media_css(cfg, ctx) + tail_css(cfg, ctx) + prefs_head(cfg, ctx) + visitor_head(cfg, ctx)) + '\n' + src[i:]
     # the body ends with the settings, the menu script, the archival viewer and Stuart's button
-    tail = settings_scripts(ctx) + media_script(cfg, ctx)
+    tail = settings_scripts(ctx) + finds_tail + media_script(cfg, ctx)
     src = mark_assets(src, cfg)
     if widget_opts is not None:
         opts = dict(widget_opts)

@@ -41,6 +41,10 @@ const HISTORY = JSON.parse(fs.readFileSync(path.join(DIST, 'discoveries', 'histo
 const PAGE = JSON.parse(fs.readFileSync(path.join(DIST, 'engine-build.json'))).timeline.file;
 const KEY = 'fse-timeline-visit:/' + PAGE;
 const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+// a finding is a card that stands alone or a finding inside its source's card; a finding that repeats another word for word is shown once
+const UNIT = '.tl-finding, .tl-card:not(.tl-group)';
+const NEW_UNIT = '.tl-finding.is-new, .tl-card:not(.tl-group).is-new';
+const SHOWN = () => HISTORY.filter(e => !e.duplicateOf);
 const newerThan = iso => HISTORY.filter(e => Date.parse(e.published) > Date.parse(iso));
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
@@ -70,6 +74,8 @@ function serve() {
     async function open(opts, visit) {
         const ctx = await browser.newContext(Object.assign({}, DESKTOP, opts || {}));
         await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+        // a real site with "Who are you?" on (DIST=...): this visitor has already chosen not to say, so the page is not covered
+        await ctx.addInitScript(() => { try { localStorage.setItem('fs.visitor.v1:/', JSON.stringify({ v: 1, id: null, skipped: true, at: '2026-11-01' })); } catch (e) {} });
         const page = await ctx.newPage();
         page.errors = [];
         page.on('pageerror', e => page.errors.push(e.message));
@@ -94,9 +100,12 @@ function serve() {
     section('Without JavaScript the whole page is there');
     {
         const page = await open({ javaScriptEnabled: false });
-        const n = await page.locator('.tl-card').count();
-        check(n === HISTORY.length, 'every find is in the page (' + HISTORY.length + ')', String(n));
-        check(await visible(page, '.tl-card') === HISTORY.length, 'and every one is showing, with none folded away');
+        const n = await page.locator(UNIT).count();
+        check(n === SHOWN().length, 'every finding is in the page (' + SHOWN().length + ')', String(n));
+        // (a closed <details> still lays its content out in Chromium, so count what is behind one apart)
+        const behind = await page.$$eval('details.tl-findings-more:not([open]) .tl-finding', e => e.length);
+        const open_ = await page.$$eval('.tl-finding, .tl-card:not(.tl-group)', us => us.filter(u => !u.closest('details.tl-findings-more:not([open])') && getComputedStyle(u).display !== 'none' && !u.closest('[hidden]')).length);
+        check(open_ + behind === SHOWN().length, 'and every one is showing, or one click away in its source\'s card, with no day folded away', open_ + ' + ' + behind);
         check(await visible(page, '#tlBanner, #tlFilters, .tl-more') === 0, 'the banner, filters and "show all" buttons do nothing without a script, so they are not shown');
         check(await page.locator('h1').count() === 1 && await page.locator('nav.main-nav').count() === 1, 'one heading and one navigation bar');
         await page.context().close();
@@ -107,7 +116,7 @@ function serve() {
     {
         const page = await open();
         check(await visible(page, '#tlBanner') === 0, 'no "new since" banner: there is no earlier visit to compare with');
-        check(await page.locator('.tl-card.is-new').count() === 0, 'nothing is marked new');
+        check(await page.locator('.is-new').count() === 0, 'nothing is marked new');
         const stored = await page.evaluate(k => localStorage.getItem(k), KEY);
         check(Math.abs(Date.parse(stored) - NOW.getTime()) < 5000, 'the visit is remembered in this browser only', String(stored));
         const cookies = await page.context().cookies();
@@ -121,19 +130,22 @@ function serve() {
     section('Finds: one action link at most, never on the headline; sources and pictures are links');
     {
         const page = await open();
-        const bad = await page.$$eval('.tl-card', cs => cs.filter(c => c.querySelectorAll('a.tl-action').length > 1).map(c => c.id));
-        check(!bad.length, 'no find has more than one link into the tree or the map', bad.join(', '));
-        const headlineLinks = await page.locator('.tl-headline a, a .tl-headline').count();
-        check(headlineLinks === 0, 'no headline is a link');
+        const bad = await page.$$eval('.tl-finding, .tl-card:not(.tl-group), .tl-group-head', cs => cs.filter(c => c.querySelectorAll('a.tl-action').length > 1).map(c => c.id || c.parentNode.id));
+        check(!bad.length, 'no finding, and no source\'s card, has more than one link into the tree or the map', bad.join(', '));
+        const headlineLinks = await page.locator('.tl-headline:not(.tl-src-title) a, .tl-finding-text a, a .tl-headline').count();
+        check(headlineLinks === 0, 'no headline is a link (a source\'s title links to the original record)');
+        const titles = await page.$$eval('.tl-src-title a', as => as.map(a => ({ href: a.getAttribute('href'), target: a.target, rel: a.rel })));
+        check(titles.every(a => /^https?:\/\//.test(a.href) && a.target === '_blank' && /noopener/.test(a.rel)), 'a source\'s title links to the original record in a new tab', JSON.stringify(titles.slice(0, 2)));
         const links = await page.$$eval('.tl-card a.tl-action', as => as.map(a => a.getAttribute('href') + '|' + a.textContent.trim()));
-        check(links.every(l => /^(family-tree\.html#\/person\/[a-z0-9-]+|map\.html\?(place|person)=[a-z0-9-]+)\|(See it in the tree|Show on the map)$/.test(l)), 'every such link is to one person or place, in words that say where', links.find(l => !/^(family-tree|map)\.html/.test(l)));
-        const other = await page.$$eval('.tl-card a:not(.tl-action):not(.tl-thumb-link):not(.tl-source)', as => as.length);
+        check(links.every(l => /^(family-tree\.html#\/person\/[a-z0-9-]+|map\.html\?(place|person)=[a-z0-9-]+)\|(See it in the tree|See .+ in the tree|Show on the map)$/.test(l)), 'every such link is to one person or place, in words that say where', links.find(l => !/\|(See it in the tree|See .+ in the tree|Show on the map)$/.test(l)));
+        const other = await page.$$eval('.tl-card a:not(.tl-action):not(.tl-thumb-link):not(.tl-source):not(.tl-src-link):not(.tl-passage)', as => as.length);
         const inSource = await page.$$eval('.tl-card .tl-source a', as => as.length);
         check(other === inSource, 'the only other links are a source and a picture');
         // a source address opens in a new tab, and cannot reach back into this page
         const src = await page.$$eval('.tl-card a.tl-source, .tl-card .tl-source a', as => as.map(a => ({ href: a.getAttribute('href'), target: a.target, rel: a.rel })));
         check(src.length > 0 && src.every(a => /^https?:\/\//.test(a.href) && a.target === '_blank' && /noopener/.test(a.rel)), 'a source address is a link that opens in a new tab with rel=noopener', JSON.stringify(src.filter(a => a.target !== '_blank')));
-        const thumbs = await page.$$eval('.tl-card', cs => cs.map(c => ({ img: !!c.querySelector('img'), cls: c.classList.contains('tl-has-thumb'), alt: (c.querySelector('img') || {}).alt, link: !!c.querySelector('a.tl-thumb-link img') })));
+        const thumbs = await page.$$eval('.tl-card', cs => cs.map(c => ({ img: !!c.querySelector('img.tl-thumb'), cls: c.classList.contains('tl-has-thumb'), alt: (c.querySelector('img.tl-thumb') || {}).alt, link: !!c.querySelector('a.tl-thumb-link img') })));
+        check(await page.$$eval('.tl-group', gs => gs.every(g => g.querySelectorAll('img').length <= 1)), 'a source\'s card has one picture, not one for each finding');
         check(thumbs.every(t => t.img === t.cls), 'a picture only where a find has one');
         check(thumbs.filter(t => t.img).every(t => t.alt && t.alt.length > 3), 'each picture says what it shows');
         check(thumbs.filter(t => t.img).every(t => t.link), 'each picture is a link to the full-size image');
@@ -158,6 +170,16 @@ function serve() {
             const href = await link.getAttribute('href');
             const popups = [];
             page.context().on('page', p => popups.push(p));
+            if (await page.evaluate(() => !!(window.FamilyMediaViewer && window.FamilyMediaViewer.wired))) {
+                // a site with the archival viewer on (media.viewer): the viewer opens instead of the plain lightbox
+                await link.click();
+                await page.waitForTimeout(400);
+                check(await page.evaluate(() => window.FamilyMediaViewer.isOpen()), 'a click opens the archival viewer (and no new tab)');
+                check(popups.length === 0, 'the click does not also open a tab');
+                await page.keyboard.press('Escape');
+                check(await page.evaluate(() => !window.FamilyMediaViewer.isOpen()), 'Escape closes it');
+                check(!page.errors.length, 'no page errors', page.errors.join(' | '));
+            } else {
             await link.click();
             const box = page.locator('.record-lightbox');
             check(await box.count() === 1, 'a click opens the lightbox (and no new tab)', String(await box.count()));
@@ -178,6 +200,7 @@ function serve() {
             await link.click({ modifiers: ['Control'] });
             check(await page.locator('.record-lightbox').count() === 0, 'a ctrl-click does not open the lightbox');
             check(!page.errors.length, 'no page errors', page.errors.join(' | '));
+            }
         }
         await page.context().close();
     }
@@ -194,14 +217,16 @@ function serve() {
     section('Since your last visit');
     {
         const visit = '2026-11-12T08:00:00Z';
-        const want = newerThan(visit);
+        const want = newerThan(visit).filter(e => !e.duplicateOf);
+        const srcs = new Set(want.map(e => e.group).filter(Boolean)).size;
         const page = await open({}, visit);
         const text = await page.locator('#tlBannerText').textContent();
         check(await visible(page, '#tlBanner') === 1, 'the banner shows');
-        check(text === plural(want.length, 'new find') + ' since your last visit on 12 Nov.', 'it counts finds published since, in plain words', text);
-        check(await page.locator('.tl-card.is-new').count() === want.length, 'the new finds are marked (' + want.length + ')');
-        check(await page.locator('.tl-card.is-new .tl-new-tag').count() === want.length, 'each says "New"');
-        const firstNew = await page.$eval('.tl-card.is-new', c => c.id);
+        check(text === plural(want.length, 'new finding') + (srcs ? ' from ' + plural(srcs, 'source') : '') + ' since your last visit on 12 Nov.', 'it counts findings and their sources published since, in plain words', text);
+        check(await page.locator(NEW_UNIT).count() === want.length, 'the new findings are marked (' + want.length + ')');
+        check(await page.$$eval(NEW_UNIT, us => us.filter(u => [...u.querySelectorAll('.tl-new-tag')].some(t => t.textContent === 'New')).length) === want.length, 'each says "New"');
+        check(await page.$$eval('.tl-group', gs => gs.every(g => g.classList.contains('is-new') === !!g.querySelector('.tl-finding.is-new'))), 'a source\'s card is marked when any of its findings is new');
+        const firstNew = await page.$eval(NEW_UNIT, c => c.id);
         await page.click('#tlJump');
         await page.waitForTimeout(700);
         const at = await page.evaluate(() => { const c = document.activeElement; const r = c.getBoundingClientRect(); return { id: c.id, top: Math.round(r.top), inView: r.top >= 0 && r.bottom <= innerHeight }; });
@@ -209,12 +234,12 @@ function serve() {
         await shot(page, 'desktop-new-since');
         await page.reload();
         await page.waitForSelector('.tl-root');
-        check(await page.locator('.tl-card.is-new').count() === want.length && await visible(page, '#tlBanner') === 1, 'a reload during the same visit keeps the marks');
+        check(await page.locator(NEW_UNIT).count() === want.length && await visible(page, '#tlBanner') === 1, 'a reload during the same visit keeps the marks');
         const again = await page.context().newPage();
         await again.clock.install({ time: NOW });
         await again.goto(URL + PAGE);
         await again.waitForSelector('.tl-root');
-        check(await again.locator('.tl-card.is-new').count() === 0, 'a later visit, with the first one now remembered, starts clean');
+        check(await again.locator('.is-new').count() === 0, 'a later visit, with the first one now remembered, starts clean');
         await page.context().close();
     }
 
@@ -223,10 +248,10 @@ function serve() {
     if (MADE_UP) {
         const page = await open({}, '2026-11-26T12:00:00Z');
         const want = newerThan('2026-11-26T12:00:00Z');
-        check(await page.locator('.tl-card.is-new').count() === want.length && want.length === 3, 'the afternoon\'s three finds are new');
-        const folded = await page.$eval('.tl-card.is-new', c => getComputedStyle(c).display === 'none');
+        check(await page.locator(NEW_UNIT).count() === want.length && want.length === 3, 'the afternoon\'s three findings are new');
+        const folded = await page.$eval(NEW_UNIT, c => getComputedStyle(c.closest('.tl-card')).display === 'none');
         check(folded, 'the first of them starts out folded away behind "Show all"');
-        const id = await page.$eval('.tl-card.is-new', c => c.id);
+        const id = await page.$eval(NEW_UNIT, c => c.id);
         await page.click('#tlJump');
         await page.waitForTimeout(700);
         const state = await page.evaluate(id => { const c = document.getElementById(id); const r = c.getBoundingClientRect(); return { shown: getComputedStyle(c).display !== 'none', inView: r.top >= 0 && r.bottom <= innerHeight, focused: document.activeElement === c, button: document.querySelector('.tl-day[data-date="2026-11-26"] .tl-more').textContent }; }, id);
@@ -252,8 +277,9 @@ function serve() {
         for (const date of busy) {
             const total = await page.locator('.tl-day[data-date="' + date + '"] .tl-card').count();
             const sel = '.tl-day[data-date="' + date + '"]';
+            const findings = await page.locator(sel + ' .tl-finding, ' + sel + ' .tl-card:not(.tl-group)').count();
             check(await visible(page, sel + ' .tl-card') === 5, date + ': five show', String(await visible(page, sel + ' .tl-card')));
-            check((await page.locator(sel + ' .tl-more').textContent()) === 'Show all ' + total + ' finds', date + ': the button says "Show all ' + total + ' finds"');
+            check((await page.locator(sel + ' .tl-more').textContent()) === 'Show all ' + findings + ' findings', date + ': the button says "Show all ' + findings + ' findings"');
             await shot(page, 'desktop-folded-day');
             await page.click(sel + ' .tl-more');
             check(await visible(page, sel + ' .tl-card') === total && (await page.locator(sel + ' .tl-more').getAttribute('aria-expanded')) === 'true', date + ': it opens to all ' + total);
@@ -274,29 +300,40 @@ function serve() {
         await page.click('#tlFilters summary');
         const lines = await page.$$eval('.tl-chips[data-filter="line"] .tl-chip', bs => bs.map(b => b.dataset.value));
         check(lines.length >= 3, 'a chip for each family line, and "All lines"', lines.join(','));
-        const total = await page.locator('.tl-card').count();
+        const total = await page.locator(UNIT).count();
         const line = lines[lines.length - 1];
-        const expected = HISTORY.filter(e => (e.lines || []).includes(line)).length;
+        const expected = SHOWN().filter(e => (e.lines || []).includes(line)).length;
         await shot(page, 'desktop-filters-open');
         await page.click('.tl-chips[data-filter="line"] .tl-chip[data-value="' + line + '"]');
-        check(await visible(page, '.tl-card') === expected, 'one line: ' + expected + ' finds, the rest hidden', String(await visible(page, '.tl-card')));
+        const shownNow = await page.$$eval(UNIT, us => us.filter(u => !u.hidden && !u.closest('[hidden]')).length);
+        check(shownNow === expected, 'one line: ' + expected + ' findings, the rest hidden', String(shownNow));
         const labels = await page.$$eval('.tl-day:not([hidden]) .tl-summary', ss => ss.map(s => s.textContent));
-        check(labels.every(l => /^\d+ new finds? in .+\.$/.test(l)), 'each day\'s sentence is written again for what is showing', labels[0]);
+        check(labels.every(l => /^\d+ new findings?( across \d+ sources?|, \d+ of them from \d+ sources?)?, in .+\.$/.test(l)), 'each day\'s sentence is written again for what is showing', labels[0]);
         const sum = labels.reduce((n, l) => n + parseInt(l, 10), 0);
-        check(sum === expected, 'and the numbers add up', sum + ' vs ' + expected);
+        // a day counts what was found that day; a source's card can also show the same source's earlier findings
+        const sameDay = await page.$$eval('.tl-day:not([hidden])', ds => ds.reduce((n, d) => {
+            const on = [...d.querySelectorAll('.tl-finding, .tl-card:not(.tl-group)')].filter(u => !u.hidden && !u.closest('[hidden]'));
+            const today = on.filter(u => u.dataset.day === d.dataset.date);
+            return n + (today.length || on.length);
+        }, 0));
+        check(sum === sameDay, 'and the numbers add up', sum + ' vs ' + sameDay);
         check(await visible(page, '.tl-day') === await page.$$eval('.tl-day:not([hidden])', d => d.length), 'days with nothing left are gone');
         check((await page.locator('#tlFilters').getAttribute('data-active')) !== null, 'the closed filter bar shows that one is on');
         await shot(page, 'desktop-filtered');
         const type = await page.$$eval('.tl-chips[data-filter="type"] .tl-chip', bs => bs.map(b => b.dataset.value));
         check(type.length > 2, 'a chip for each type of find that exists', type.join(','));
         await page.click('.tl-chips[data-filter="type"] .tl-chip[data-value="place"]');
-        check(await visible(page, '#tlEmpty') === 1 && await visible(page, '.tl-card') === 0, 'a combination with no finds says so');
+        check(await visible(page, '#tlEmpty') === 1 && await visible(page, '.tl-card') === 0, 'a combination with no findings says so');
         await page.click('.tl-chips[data-filter="line"] .tl-chip[data-value=""]');
         await page.click('.tl-chips[data-filter="type"] .tl-chip[data-value="place"]');
-        const placeCount = HISTORY.filter(e => e.type === 'place').length;
-        check(await visible(page, '.tl-card') === placeCount, 'type alone: ' + placeCount, String(await visible(page, '.tl-card')));
+        const placeCount = SHOWN().filter(e => e.type === 'place').length;
+        const places = () => page.$$eval(UNIT, us => us.filter(u => !u.hidden && !u.closest('[hidden]')).length);
+        check(await places() === placeCount, 'type alone: ' + placeCount, String(await places()));
         await page.click('.tl-chips[data-filter="type"] .tl-chip[data-value=""]');
-        check(await visible(page, '.tl-card') === total - (await page.$$eval('.tl-extra.is-folded', e => e.length)), 'clearing both brings every find back (folded days fold again)');
+        const away = await page.$$eval('.tl-extra.is-folded', cs => cs.reduce((n, c) => n + (c.classList.contains('tl-group') ? c.querySelectorAll('.tl-finding').length : 1), 0));
+        const out_ = await page.$$eval('.tl-finding, .tl-card:not(.tl-group)', us => us.filter(u => !u.closest('details.tl-findings-more:not([open])') && !u.closest('.is-folded') && getComputedStyle(u).display !== 'none' && !u.closest('[hidden]')).length);
+        const behind = await page.$$eval('.tl-card:not(.is-folded) details.tl-findings-more:not([open]) .tl-finding', e => e.length);
+        check(out_ === total - away - behind, 'clearing both brings every finding back (folded days fold again)', out_ + ' vs ' + (total - away - behind));
         check((await page.locator('#tlFilters').getAttribute('data-active')) === null, 'and the filter bar stops saying a filter is on');
         const pressed = await page.$$eval('.tl-chip[aria-pressed="true"]', b => b.length);
         check(pressed === 2, 'chips tell assistive technology which are pressed', String(pressed));

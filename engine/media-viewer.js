@@ -2,7 +2,9 @@
 /* Family site engine: the archival media viewer. One viewer for every archival picture on the site: the family tree's
  * documents and photographs, the map's records, the timeline's finds, stories and the site's own pages.
  *
- *   FamilyMediaViewer.open(items, index, { opener, label })   show items[index]; items are plain objects (below)
+ *   FamilyMediaViewer.open(items, index, { opener, label, highlight })   show items[index]; items are plain objects (below).
+ *                                      highlight: the id of one of the picture's highlights to select and zoom to, when the
+ *                                      data has it verified (a finding's own passage); otherwise the picture opens as usual
  *   FamilyMediaViewer.close()
  *   FamilyMediaViewer.isOpen()
  *   FamilyMediaViewer.asset(path)      a promise of the asset the build made for a file (media-assets.json), or null
@@ -204,6 +206,7 @@
             el.layer.style.width = V.iw + 'px'; el.layer.style.height = V.ih + 'px';
             el.stage.classList.remove('is-loading');
             fitView(false);
+            wanted();
         });
         // the pointer: drag to pan when zoomed in, swipe to the next item when not, two fingers to pinch, tap twice to zoom
         var st = el.stage, ptrs = {}, start = null, pinch = null, lastTap = 0;
@@ -287,6 +290,7 @@
         build();
         var wasOpen = !root.hidden;
         V.items = items; V.label = opts.label || '';
+        V.want = opts.highlight || null;      // a finding's own passage, selected once the picture and its data are in
         if (!wasOpen) {
             V.opener = opts.opener || doc.activeElement;
             V.scroll = { x: window.scrollX, y: window.scrollY };
@@ -311,6 +315,7 @@
     function close() {
         if (!root || root.hidden) return;
         root.hidden = true;
+        V.want = null;
         html.classList.remove('mv-open'); doc.body.classList.remove('lb-open');
         el.img.removeAttribute('src'); el.ph.removeAttribute('src');
         var o = V.opener, sc = V.scroll;
@@ -320,6 +325,7 @@
     }
     function go(i) {
         if (i < 0 || i >= V.items.length || i === V.i) return;
+        V.want = null;
         show(i);
     }
     function show(i) {
@@ -332,6 +338,7 @@
             if (V.items[V.i] !== raw || root.hidden) return;
             var a = findAsset(t, raw);
             if (a) { V.current = enrich(raw, a); render(V.current, true); }
+            wanted();
         });
         // the next and the previous load quietly, nothing else
         [i - 1, i + 1].forEach(function (k) { var n = V.items[k]; if (n) { var im = new Image(); im.decoding = 'async'; im.src = n.file; } });
@@ -372,6 +379,13 @@
                 r.type === 'rect' ? '<rect x="' + r.x + '" y="' + r.y + '" width="' + r.w + '" height="' + r.h + '"/>' : '';
             return shape ? '<g class="mv-box" data-hl="' + esc(h.id) + '"><title>' + lab + '</title>' + shape + '</g>' : '';
         }).join('');
+    }
+    function wanted() {
+        if (!V.want || !V.iw || el.stage.classList.contains('is-loading')) return;
+        var w = V.want, m = V.current || {};
+        if (!(m.highlights || []).some(function (x) { return x.id === w; })) return;       // not verified, or held back: the picture as usual
+        V.want = null;
+        select(w, true);
     }
     function select(id, move) {
         var m = V.current || {}, h = (m.highlights || []).filter(function (x) { return x.id === id; })[0];

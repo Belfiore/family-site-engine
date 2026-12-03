@@ -697,8 +697,24 @@ class TestSitesWithoutTheTimeline(unittest.TestCase):
         # the tree, the map and Stuart are the same pages whether or not the timeline is on, apart from the navigation bar
         nav = re.compile(r'<nav\b.*?</nav>', re.S)
         ver = re.compile(r'\?v=[0-9a-f]+')        # the settings file's version tag, which changes with the settings
+        # the tree gains one thing: each profile shows the person's findings by source, so it loads the cards' stylesheet and findings.js
+        finds = re.compile(r'\n\s*<link rel="stylesheet" href="engine/[^"]+/timeline\.css">|\n\s*<script src="engine/[^"]+/findings\.js"></script>')
         for page in ('family-tree.html', 'map.html', 'ask.html'):
-            self.assertEqual(ver.sub('', nav.sub('', read(os.path.join(a, page)))), ver.sub('', nav.sub('', read(os.path.join(on, page)))), page)
+            self.assertEqual(ver.sub('', nav.sub('', read(os.path.join(a, page)))), finds.sub('', ver.sub('', nav.sub('', read(os.path.join(on, page))))), page)
+        self.assertEqual(len(finds.findall(read(os.path.join(on, 'family-tree.html')))), 2)
+
+
+def cards_of(page):
+    """The cards of a timeline page: <li class="tl-card ..."> to its own </li>, counting the findings' <li>s inside."""
+    out = []
+    for m in re.finditer(r'<li class="tl-card', page):
+        depth, i = 0, m.start()
+        for t in re.finditer(r'<li\b|</li>', page[m.start():]):
+            depth += 1 if t.group(0) == '<li' else -1
+            if depth == 0:
+                out.append(page[m.start():m.start() + t.end()])
+                break
+    return out
 
 
 class TestPage(Chain):
@@ -706,7 +722,15 @@ class TestPage(Chain):
         return read(os.path.join(self.out[n], 'discoveries.html'))
 
     def cards(self, n):
-        return re.findall(r'<li class="tl-card[^"]*".*?</li>', self.page(n), re.S)
+        """Every card, a source's card whole with its findings."""
+        return cards_of(self.page(n))
+
+    def units(self, n):
+        """Every finding: a card that stands alone, or a finding inside a source's card."""
+        out = []
+        for c in self.cards(n):
+            out += re.findall(r'<li class="tl-finding[^"]*".*?</li>', c, re.S) if 'tl-group' in c.split('>', 1)[0] else [c]
+        return out
 
     def test_the_page_and_its_place_in_the_navigation(self):
         page = self.page('v7')
@@ -721,14 +745,19 @@ class TestPage(Chain):
         days = re.findall(r'<time datetime="(\d{4}-\d{2}-\d{2})">([^<]+)</time>', page)
         self.assertEqual([d for d, _ in days], sorted((d for d, _ in days), reverse=True))
         self.assertEqual(days[0], ('2026-11-26', 'Thursday, 26 November 2026'))
-        self.assertIn('8 new finds across The Hartleys and The Moreaus.', page)
+        self.assertIn('8 new findings across 8 sources, in The Hartleys and The Moreaus.', page)
 
     def test_a_find_has_at_most_one_action_link_and_the_headline_is_never_a_link(self):
-        # the quiet "See it in the tree" link is one per find. A source address and a picture can also be links (below), and nothing else is.
+        # the quiet "See it in the tree" link is one per finding, and one on a source's card for the person most of it is about.
+        # A source address and a picture can also be links (below), and nothing else is. A finding's headline is never a link; a
+        # source's title links to the original record, in a new tab.
         for n in self.out:
-            for c in self.cards(n):
+            for c in self.units(n):
                 self.assertLessEqual(c.count('class="tl-action"'), 1, c)
-                self.assertFalse(re.search(r'<h3[^>]*>\s*<a', c))
+                self.assertFalse(re.search(r'<h3 class="tl-headline">\s*<a', c))
+            for c in self.cards(n):
+                head = re.sub(r'<ol class="tl-findings">.*', '', c, flags=re.S)
+                self.assertLessEqual(head.count('class="tl-action"'), 1, head)
                 for a in re.findall(r'<a\b[^>]*>', c):
                     self.assertTrue('tl-action' in a or 'tl-source' in a or 'tl-thumb-link' in a or 'target="_blank"' in a, a)
         c = next(c for c in self.cards('v3') if 'Ilkley' in c)
@@ -736,7 +765,7 @@ class TestPage(Chain):
         self.assertIn('Show on the map', c)
         c = next(c for c in self.cards('v3') if 'Ruth Hartley' in c)
         self.assertIn('href="family-tree.html#/person/ruth-hartley"', c)
-        self.assertIn('See it in the tree', c)
+        self.assertRegex(c, r'See (it|Ruth Hartley) in the tree')
 
     def test_a_card_has_a_type_a_source_and_a_confidence_and_a_picture_only_when_it_has_one(self):
         cards = self.cards('v5')
@@ -779,8 +808,8 @@ class TestPage(Chain):
         page = self.page('v7')
         day = re.search(r'<li class="tl-day" data-date="2026-11-26".*?</section></li>', page, re.S).group(0)
         self.assertEqual(day.count('<li class="tl-card'), 8)
-        self.assertEqual(day.count('tl-extra'), 3)         # the first five show; the rest wait behind "Show all 8 finds"
-        self.assertIn('Show all 8 finds', day)
+        self.assertEqual(day.count('tl-extra'), 3)         # the first five show; the rest wait behind "Show all 8 findings"
+        self.assertIn('Show all 8 findings', day)
         quiet = re.search(r'<li class="tl-day" data-date="2026-11-16".*?</section></li>', page, re.S).group(0)
         self.assertNotIn('tl-more', quiet)
 
@@ -897,7 +926,7 @@ class TestPage(Chain):
               'lines': ['a'], 'personIds': [], 'placeIds': [], 'source': None, 'confidence': None}]
         html = timeline_page.render_body(e, [{'id': 'a', 'label': 'A'}], {}, {})
         self.assertNotIn('tlFilters', html)
-        self.assertIn('1 new find.', html)
+        self.assertIn('1 new finding.', html)
         self.assertNotIn('across', html)
 
     def test_validation(self):
