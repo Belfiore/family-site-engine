@@ -237,6 +237,15 @@ function buildSite(tmp) {
         check(look === 'rgb(58, 47, 36) | Georgia, serif | 3px', 'the group name takes the colour, type and spacing of the links', look);
         await ctx.close();
     }
+    {
+        // the same on a phone: the links are hidden while the bar is measured, so the menu copies their look when it opens
+        const { ctx, page } = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, 'index.html');
+        await page.addStyleTag({ content: '.nav-links a { color: rgb(58, 47, 36) !important; }' });
+        await tap(page, '.nav-toggle'); await sleep(450);
+        const c = await page.evaluate(() => getComputedStyle(document.querySelector('.nav-group-toggle')).color);
+        check(c === 'rgb(58, 47, 36)', 'phone: in the open menu the group name has the colour of the links', c);
+        await ctx.close();
+    }
 
     section('Phone, landscape: a short screen');
     {

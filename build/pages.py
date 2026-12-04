@@ -162,6 +162,76 @@ def custom_group_name(it):
     return g.strip() if isinstance(g, str) and g.strip() else None
 
 
+# ------------------------------------------------------------------ the standard bar
+# Every site's bar has the same places in the same order, whatever order its own "nav" list gives:
+#   Home, Family Tree, Family Map, Branches, Family Stories, Research & Discoveries, Ask Stuart (and the gear)
+# Home, the tree, the map and Ask Stuart say the engine's words, and the tree and the map are never inside a dropdown. A page that fits
+# none of the places (a page about one family line the site has not marked as a branch, say) stays a plain link, after the map: it is
+# not research, so it does not go into that dropdown. navigation.standard: false keeps the site's own list as it is.
+SLOTS = ('home', 'tree', 'map', 'other', 'branches', 'stories', 'research', 'ask')
+SLOT_WORDS = {'home': 'nav.home', 'tree': 'nav.familyTree', 'map': 'nav.map', 'ask': 'nav.ask'}
+RESEARCH_STEMS = ARCHIVE_STEMS | {'discoveries', 'timeline', 'discovery-timeline', 'research-notes', 'notes'}
+# what a link's own words say it is, for a page the settings do not name: (slot, pattern on the label)
+SLOT_RULES = (
+    ('home', r'^home$'),
+    ('tree', r'\btree\b|\bcanvas\b|\bstammbaum'),
+    ('map', r'\bmap\b|\bkarte\b|\batlas\b'),
+    ('ask', r'\bask\b|\bstuart\b'),
+    ('branches', r'\bbranch(es)?\b|\bfamily lines?\b'),
+    ('stories', r'\bstor(y|ies)\b'),
+    ('research', r'\bresearch\b|\brecords?\b|\bsources?\b|\barchive\b|\bdiscover(y|ies)\b|\btimeline\b|\bnotes\b'),
+)
+
+
+def standard_on(cfg):
+    nav = cfg.get('navigation')
+    return not (isinstance(nav, dict) and nav.get('standard') is False)
+
+
+def page_file(href):
+    return (href or '').split('#')[0].split('?')[0]
+
+
+def nav_slot(cfg, it):
+    """Where an entry of the site's nav goes in the standard bar: one of SLOTS."""
+    P = cfg['_pages']
+    href = page_file(it.get('href'))
+    if it.get('section') == 'branches': return 'branches'
+    if it.get('section') == 'stories' or (P.get('stories') and href == P['stories']): return 'stories'
+    for kind in ('home', 'tree', 'map', 'ask'):
+        if P.get(kind) and href == P[kind]: return kind
+    if P.get('timeline') and href == P['timeline']: return 'research'
+    if P.get('records') and href == P['records']: return 'research'
+    stem = href[:-5].lower() if href.endswith('.html') and '/' not in href else ''
+    if stem in RESEARCH_STEMS: return 'research'
+    label = str(it.get('label') or '').strip().lower()
+    for slot, rx in SLOT_RULES:
+        if re.search(rx, label): return slot
+    return 'other'
+
+
+def standard_items(cfg, items):
+    """The site's nav entries in the standard order, with the engine's words on Home, the tree, the map and Ask Stuart, and no
+    dropdown around the tree and the map. A comment stays just before the entry it came before."""
+    buckets = {s: [] for s in SLOTS}
+    pending = []
+    for it in items:
+        if 'comment' in it:
+            pending.append(it)
+            continue
+        slot = nav_slot(cfg, it)
+        if slot in SLOT_WORDS:
+            spec = {'title': SLOT_WORDS[slot]}
+            it = own_words(it, spec)
+            it.pop('group', None)
+            for k in [k for k in it if k.startswith('group_')]: it.pop(k)
+        elif slot == 'research':
+            it = dict(it); it.pop('group', None)
+        buckets[slot] += pending + [it]
+        pending = []
+    return [it for s in SLOTS for it in buckets[s]] + pending
+
+
 def nav_entries(cfg):
     """What the bar shows, in order: ('link', item), ('comment', item), ('group', [(item, spec), ...]) for Research &
     Discoveries, ('stories', {...}) for Family Stories, ('branches', {...}) for Branches and ('custom', {...}) for a dropdown the site
@@ -171,6 +241,8 @@ def nav_entries(cfg):
     Family Stories takes the place of the first story page (or of a link to the Family Stories page), and lists every story in the
     order of the events. Branches takes the place of its first page. A site that marks no page and has no story gets neither."""
     items = nav_items(cfg)
+    std = standard_on(cfg)
+    if std: items = standard_items(cfg, items)
     links = [i for i in items if 'comment' not in i]
     tl_file = cfg['_pages'].get('timeline')
     tl = next((i for i in links if tl_file and i.get('href') == tl_file), None)
@@ -189,6 +261,11 @@ def nav_entries(cfg):
         g = custom_group_name(i)
         if g and i.get('section') not in ('stories', 'branches') and i is not tl and i is not ar: named.setdefault(g, []).append(i)
     named = {g: members for g, members in named.items() if len(members) > 1}
+    if std and len(told) == 1 and sf:
+        # one story: a plain "Family Stories" link to the stories page, not a dropdown of one; the story's page lights it too
+        told_one = own_words({'href': sf, '_lights': [told[0]['file']]}, {'title': 'nav.familyStories'})
+    else:
+        told_one = None
     member_of = {id(i): g for g, members in named.items() for i in members}
     out, placed, st_placed, br_placed, cg_placed = [], False, False, False, set()
     for it in items:
@@ -201,7 +278,7 @@ def nav_entries(cfg):
                 cg_placed.add(g)
         elif it in st_items:
             if not st_placed:
-                out.append(('stories', {'file': sf, 'stories': told}))
+                out.append(('link', told_one) if told_one else ('stories', {'file': sf, 'stories': told}))
                 st_placed = True
         elif it in br and br_spec['items']:
             if not br_placed:
@@ -220,7 +297,7 @@ def nav_entries(cfg):
         # only Markdown stories, and no link in nav: the dropdown goes before Ask Stuart, else at the end
         ask = cfg['_pages'].get('ask')
         at = next((n for n, e in enumerate(out) if e[0] == 'link' and ask and e[1].get('href') == ask), len(out))
-        out.insert(at, ('stories', {'file': sf, 'stories': told}))
+        out.insert(at, ('link', told_one) if told_one else ('stories', {'file': sf, 'stories': told}))
     return out
 
 
@@ -395,7 +472,7 @@ def nav_html(cfg, active):
             lines += custom_group_html(cfg, it, active)
         else:
             href = it.get('href') or ''
-            on = href == active
+            on = href == active or (active is not None and active in (it.get('_lights') or []))
             label, attrs = words(cfg, it, 'label')
             lines.append('            <a href="%s"%s%s>%s</a>' % (esc(href), ' class="active" aria-current="page"' if on else '', attrs, esc(label)))
     sp = cfg['_pages'].get('settings')

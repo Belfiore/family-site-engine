@@ -7,7 +7,7 @@ Copies sample/ to DEST and adds N made-up story pages of the site's own (story-p
 "section": "stories" in nav, with dates from 1780 to 1990 so that a long list spans more than one century. Every
 story is about the made-up Hartley and Moreau family and uses the sample's own pictures. --branches adds an overview
 page and three branch pages; --german offers German beside English; --visitor turns "Who are you?" on; --markdown adds
-one Markdown story as well, so both kinds are in one list; --explore puts the tree and the map in a dropdown the site names itself ("group": "Explore"). Nothing here is about a real person.
+one Markdown story as well, so both kinds are in one list; --explore puts the tree and the map in a dropdown the site names itself ("group": "Explore", with the standard bar off). Nothing here is about a real person.
 """
 import argparse, json, os, shutil, sys
 
@@ -81,6 +81,8 @@ def make(dest, stories=2, branches=False, german=False, visitor=False, markdown=
                     'coverAlt: A made-up passenger list\n---\nArthur crossed to Dover in April 1899, with one trunk and a letter of introduction. '
                     'The passenger list, made up for this sample, has him in the second class.\n')
     if explore:
+        # a dropdown around the tree and the map is only for the site's own bar: the standard bar keeps them as plain links
+        cfg['navigation'] = {'standard': False}
         for i in nav:
             if i.get('href') in ('family-tree.html', 'map.html'): i['group'] = 'Explore'
             if german and i.get('group'): i['group_de'] = 'Entdecken'

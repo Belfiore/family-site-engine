@@ -85,7 +85,7 @@ Optional. The settings page at `/admin/`: a static page where people with write 
 
 ## nav
 
-The navigation bar, in order. It is the same on every page, built by the engine, and replaces whatever bar a page had:
+The pages in the navigation bar. It is the same on every page, built by the engine, and replaces whatever bar a page had. Unless the site turns it off, the engine lays these pages out as [the standard bar](#the-standard-bar), the same on every site, whatever order `nav` gives them in:
 
 ```json
 "nav": [
@@ -135,7 +135,24 @@ Reading time is counted from the page's words (230 a minute), leaving out the ba
 
 **Branches** (`"section": "branches"`). The pages of the family's lines. With `"overview": true` on one of them, the name Branches links to that page and it is first in the list as All Branches; without one, the name opens the list. The pages are listed in the order of `nav`.
 
+### The standard bar
+
+Every site's bar has the same places, in the same order and the same words:
+
+**Home · Family Tree · Family Map · Branches ▾ · Family Stories ▾ · Research & Discoveries ▾ · Ask Stuart · ⚙**
+
+- The engine says the words for Home, the tree, the map and Ask Stuart (`nav.home`, `nav.familyTree`, `nav.map`, `nav.ask`, in every language it has: in German Startseite, Stammbaum, Familienkarte, Stuart fragen), whatever `label` says. The tree page keeps its own heading (`pages.tree.heading`, "Family Tree Canvas" on most sites) and the line under it on how to move about.
+- The tree and the map are never inside a dropdown: a `group` on them is ignored.
+- Branches and Family Stories appear only when the site has them. With one story, Family Stories is a plain link to the stories page, and the story's page lights it.
+- Research & Discoveries holds the Discovery Timeline and the research page (whatever its label: Research, Records, Sources, Research & Records). With only one of them it is a plain link.
+- Where an entry goes is worked out from the page it links to (the files in `pages`, `section`, the research and timeline pages), and for any other page from its words (`pages.nav_slot()` in `build/pages.py`). A page that fits none of the places (a page about one family line that is not marked as a branch, say) stays a plain link, after the map.
+- `comment` entries stay just before the entry they were before.
+
+`"navigation": { "standard": false }` turns it off: the bar then follows `nav` exactly, in its order and its words, as it did before engine 2.5.
+
 ### Your own dropdowns
+
+With the standard bar on, a `group` works for pages that are not Home, the tree, the map, Ask Stuart or research.
 
 A bar that is too long for a laptop folds into the menu button, and the Settings gear goes with it. To keep it short, give two or more entries the same `group`: they become one dropdown with that name, standing where the first of them was. The pages keep their file names and addresses.
 
@@ -147,6 +164,8 @@ A bar that is too long for a laptop folds into the menu button, and the Settings
   { "href": "ask.html", "label": "Ask Stuart" }
 ]
 ```
+
+This example needs `"navigation": { "standard": false }`: the standard bar keeps the tree and the map as plain links.
 
 - The name opens the list (there is no overview page; use Branches for that). The page being read lights its own entry and the dropdown, and `match` works as it does for a plain link.
 - A name used once stays a plain link. Use `group_de` (and so on) beside `group` on the first entry for other languages.
