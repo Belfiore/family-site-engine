@@ -2,6 +2,10 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 2.5.0
+
+- The standard bar: the same menu on every site (#49) by @Belfiore
+
 ## 2.4.0
 
 - Plain gear for Settings, the whole name list, and Stuart starters from your own family (#48) by @Belfiore
