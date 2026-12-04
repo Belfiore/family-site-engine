@@ -14,6 +14,9 @@
     function set(p, open) {
         if (!p.list) return;
         p.list.classList.toggle('open', open);
+        // the menu's links were hidden when the bar was measured: copy their colour and type to the dropdown buttons now,
+        // or a button keeps the bar's default colour (light words on a light menu)
+        if (open) { var bar = p.list.closest('.main-nav'); if (bar) match(bar, p.list); }
         p.btn.setAttribute('aria-expanded', open ? 'true' : 'false');
         p.btn.setAttribute('aria-label', I.t(open ? 'nav.closeMenu' : 'nav.openMenu'));
         if (!open) closeGroups(null);

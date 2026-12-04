@@ -74,7 +74,10 @@ function build(tmp, name, flags) {
                 check(await page.locator('.fs-list--' + layout).count() >= 1, 'laid out as ' + layout);
                 const onPage = await page.$$eval('.fs-card-link', a => a.map(x => x.getAttribute('href')));
                 const inBar = await page.$$eval('#navGroupStories .nav-panel-list a', a => a.map(x => x.getAttribute('href')));
-                check(JSON.stringify(onPage) === JSON.stringify(inBar), 'the dropdown and the page list the stories in the same order', JSON.stringify([onPage, inBar]));
+                if (count === 1) {
+                    // one story: a plain Family Stories link to this page (the standard bar), not a dropdown of one
+                    check(inBar.length === 0 && await page.locator('.nav-links > a[href="stories.html"].active').count() === 1, 'one story: a plain Family Stories link, lit here', JSON.stringify(inBar));
+                } else check(JSON.stringify(onPage) === JSON.stringify(inBar), 'the dropdown and the page list the stories in the same order', JSON.stringify([onPage, inBar]));
                 const years = await page.$$eval('.fs-card time', t => t.map(x => +x.getAttribute('datetime').slice(0, 4)));
                 check(years.every((y, i) => !i || y >= years[i - 1]), 'oldest events first', JSON.stringify(years));
                 check(await page.locator('.fs-card-title').evaluateAll(t => t.every(x => x.textContent.trim())), 'every card has its title');

@@ -300,8 +300,7 @@ class TestStories(Case):
         self.assertIn('<a href="family-tree.html#/person/arthur-hartley">Arthur Hartley</a>', page)
         self.assertIn('<h2>Leaving</h2>', page)
         self.assertIn('<title>The Crossing | Hartley &amp; Moreau</title>', page)
-        self.assertIn('class="nav-group-link active" href="stories.html"', page)
-        self.assertIn('href="story-crossing.html" aria-current="page"', page)
+        self.assertRegex(page, r'<a href="stories.html" class="active" aria-current="page"[^>]*>Family Stories</a>', 'one story: a plain Family Stories link, lit on the story')
         self.assertIn(BASE + 'content-pages.css', page)
         self.assertIn('site-config.js', page)
 
@@ -417,12 +416,13 @@ class TestStoryPages(Case):
         self.assertIn('2 min read', page)
         self.assertNotIn('fs-period', page, 'no date was given, so none is shown')
         self.assertNotIn('fs-place', page)
-        # the bar: one dropdown, the page is not a link of its own any more, and keeps its file name
+        # the bar: one story is a plain Family Stories link (no dropdown of one); the page is not a link of its own any more, keeps
+        # its file name, and lights Family Stories
         bar = re.search(r'<div class="nav-links".*?</nav>', self.site.text('index.html'), re.S).group(0)
-        self.assertIn('nav-group--stories', bar)
+        self.assertIn('<a href="stories.html">Family Stories</a>', bar)
         self.assertNotIn('<a href="wedding.html">', bar)
         self.assertTrue(self.site.has('wedding.html'))
-        self.assertIn('href="wedding.html" aria-current="page"', self.site.text('wedding.html'))
+        self.assertIn('href="stories.html" class="active" aria-current="page"', self.site.text('wedding.html'))
 
     def test_what_the_site_writes_wins_and_nothing_is_made_up(self):
         self.page('a.html', 'A')
@@ -468,6 +468,11 @@ class TestStoryPages(Case):
 
 # ---------------------------------------------------------------------------------------------- dropdowns the site names itself
 class TestNamedGroups(Case):
+    # these are about the bar that follows the site's own list (navigation.standard false); TestStandardNav covers the standard one
+    def setUp(self):
+        super().setUp()
+        self.site.config(lambda c: c.update({'navigation': {'standard': False}}))
+
     """"group" on two or more nav entries makes one dropdown with that name (build/pages.py, nav_entries and custom_group_html)."""
     def bar(self, page='index.html'):
         return re.search(r'<nav class="main-nav".*?</nav>', self.site.text(page), re.S).group(0)
@@ -612,6 +617,11 @@ class TestSettingsPage(Case):
 
 # ---------------------------------------------------------------------------------------------- Research & Discoveries in the bar
 class TestResearchNav(Case):
+    # these are about the bar that follows the site's own list (navigation.standard false); TestStandardNav covers the standard one
+    def setUp(self):
+        super().setUp()
+        self.site.config(lambda c: c.update({'navigation': {'standard': False}}))
+
     """The Discovery Timeline and the research page are one dropdown in the bar (build/pages.py, engine/nav.css, engine/nav.js)."""
     def bar(self, page='index.html'):
         return re.search(r'<nav class="main-nav".*?</nav>', self.site.text(page), re.S).group(0)
@@ -1026,6 +1036,180 @@ class TestHousekeeping(unittest.TestCase):
             if re.search('[' + chr(0x2013) + chr(0x2014) + ']', read(ROOT, rel)): bad.append(rel)
         self.assertEqual(bad, [])
 
+
+
+# ------------------------------------------------------------------ the standard bar
+# The five real sites' nav lists as they were at engine 2.4 (links and sections only; the words of their stories and branches are
+# replaced by placeholders), with where each entry goes in the standard bar.
+REAL_NAVS = {
+    'FitzMaurice': ({'tree': 'family-tree.html', 'timeline': 'discoveries.html'}, [
+        ({'href': 'index.html', 'label': 'Home'}, 'home'),
+        ({'href': 'family-tree.html', 'label': 'Family Tree Canvas', 'group': 'Explore', 'group_de': 'Entdecken', 'match': ['family-tree-classic.html']}, 'tree'),
+        ({'href': 'map.html', 'label': 'Family Map', 'group': 'Explore'}, 'map'),
+        ({'href': 'branches.html', 'label': 'Branches', 'section': 'branches', 'overview': True}, 'branches'),
+        ({'href': 'b1.html', 'label': 'Branch one', 'section': 'branches'}, 'branches'),
+        ({'href': 'b2.html', 'label': 'Branch two', 'section': 'branches'}, 'branches'),
+        ({'href': 's1.html', 'label': 'Story one', 'section': 'stories'}, 'stories'),
+        ({'href': 's2.html', 'label': 'Story two', 'section': 'stories'}, 'stories'),
+        ({'href': 'sources.html', 'label': 'Sources', 'match': ['research-notes.html']}, 'research'),
+        ({'href': 'ask.html', 'label': 'Ask Stuart'}, 'ask')]),
+    'Belfiore': ({'tree': 'tree-canvas.html', 'timeline': 'discoveries.html'}, [
+        ({'href': 'index.html', 'label': 'Home'}, 'home'),
+        ({'href': 'tree-canvas.html', 'label': 'Family Tree Canvas'}, 'tree'),
+        ({'href': 'map.html', 'label': 'Family Map'}, 'map'),
+        ({'href': 's1.html', 'label': 'Story one', 'section': 'stories'}, 'stories'),
+        ({'href': 'research.html', 'label': 'Research & Records'}, 'research'),
+        ({'href': 'ask.html', 'label': 'Ask Stuart'}, 'ask')]),
+    'Kohlmann': ({'tree': 'tree-canvas.html', 'timeline': 'discoveries.html'}, [
+        ({'href': 'index.html', 'label': 'Home'}, 'home'),
+        ({'href': 'tree-canvas.html', 'label': 'Family Tree Canvas'}, 'tree'),
+        ({'href': 'map.html', 'label': 'Map'}, 'map'),
+        ({'href': 's1.html', 'label': 'Story one', 'section': 'stories'}, 'stories'),
+        ({'href': 'research.html', 'label': 'Research & Records'}, 'research'),
+        ({'href': 'ask.html', 'label': 'Ask Stuart'}, 'ask')]),
+    'Vigliotti': ({'tree': 'tree-canvas.html', 'timeline': 'discoveries.html'}, [
+        ({'href': 'index.html', 'label': 'Home'}, 'home'),
+        ({'href': 'tree-canvas.html', 'label': 'Family Tree Canvas'}, 'tree'),
+        ({'href': 'map.html', 'label': 'Family Map'}, 'map'),
+        ({'href': 's1.html', 'label': 'Story one', 'section': 'stories'}, 'stories'),
+        ({'href': 'research.html', 'label': 'Records and Research'}, 'research'),
+        ({'href': 'ask.html', 'label': 'Ask Stuart'}, 'ask')]),
+    'Crosby': ({'tree': 'family-tree.html', 'timeline': 'discoveries.html'}, [
+        ({'href': 'index.html', 'label': 'Home'}, 'home'),
+        ({'href': 'family-tree.html', 'label': 'Family Tree Canvas'}, 'tree'),
+        ({'href': 'map.html', 'label': 'Map'}, 'map'),
+        ({'href': 'crosby.html', 'section': 'branches', 'label': 'Crosbys'}, 'branches'),
+        ({'href': 'magwire.html', 'section': 'branches', 'label': 'Magwires'}, 'branches'),
+        ({'href': 'research.html', 'label': 'Research'}, 'research'),
+        ({'href': 'discoveries.html', 'label': 'Discoveries'}, 'research'),
+        ({'href': 'ask.html', 'label': 'Ask Stuart'}, 'ask')]),
+}
+
+
+class TestStandardNav(Case):
+    """navigation.standard (on unless a site turns it off): Home, Family Tree, Family Map, Branches, Family Stories,
+    Research & Discoveries, Ask Stuart, in that order and in the engine's words, whatever the site's own list says."""
+
+    def bar(self, page='index.html'):
+        return re.search(r'<div class="nav-links".*?</nav>', self.site.text(page), re.S).group(0)
+
+    def top(self, page='index.html'):
+        """The bar's top-level entries: a link's words, or a dropdown's name followed by a mark."""
+        out = []
+        for m in re.finditer(r'\n {12}(?:<a (?!class="nav-settings")[^>]*>([^<]*)</a>|<div class="nav-group[^"]*"[^>]*>\s*(?:<a [^>]*><span[^>]*>([^<]*)</span>|<button[^>]*>\s*<span class="nav-group-label"[^>]*>([^<]*)</span>))', self.bar(page)):
+            out.append(m.group(1) if m.group(1) is not None else (m.group(2) or m.group(3)) + ' v')
+        return [html_unescape(x) for x in out]
+
+    def test_every_entry_on_the_five_real_sites_goes_to_its_place(self):
+        import pages
+        for site, (files, entries) in REAL_NAVS.items():
+            cfg = {'_pages': dict({'home': 'index.html', 'map': 'map.html', 'ask': 'ask.html', 'stories': 'stories.html'}, **files)}
+            for item, want in entries:
+                self.assertEqual(pages.nav_slot(cfg, item), want, '%s: %s' % (site, item['href']))
+
+    def test_the_places_by_their_words_when_the_settings_do_not_name_the_page(self):
+        import pages
+        cfg = {'_pages': {'home': 'index.html'}}
+        for label, want in (('Family Tree', 'tree'), ('Stammbaum', 'tree'), ('Atlas', 'map'), ('Ask Stuart', 'ask'), ('Family lines', 'branches'),
+                            ('Our stories', 'stories'), ('Records', 'research'), ('Research notes', 'research'), ('The Moreaus', 'other')):
+            self.assertEqual(pages.nav_slot(cfg, {'href': 'x.html', 'label': label}), want, label)
+
+    def test_the_sample_is_the_standard_bar(self):
+        self.ok()
+        self.assertEqual(self.top(), ['Home', 'Family Tree', 'Family Map', 'The Moreaus', 'Ask Stuart'])
+
+    def test_any_order_and_any_words_give_the_same_bar(self):
+        def mess(c):
+            c['nav'] = [{'href': 'ask.html', 'label': 'Talk to Stuart'}, {'href': 'map.html', 'label': 'Map', 'group': 'Explore'},
+                        {'href': 'moreau.html', 'label': 'The Moreaus'}, {'href': 'family-tree.html', 'label': 'Family Tree Canvas', 'group': 'Explore'},
+                        {'href': 'index.html', 'label': 'Start'}]
+        self.site.config(mess)
+        self.ok()
+        self.assertEqual(self.top(), ['Home', 'Family Tree', 'Family Map', 'The Moreaus', 'Ask Stuart'], 'a page that fits no place stays a plain link after the map')
+        self.assertNotIn('Explore', self.bar(), 'no dropdown around the tree and the map')
+
+    def test_the_tree_link_lights_on_its_other_pages_and_keeps_its_address(self):
+        self.site.config(lambda c: c['nav'][1].update({'match': ['moreau.html']}))
+        self.ok()
+        self.assertIn('<a href="family-tree.html">Family Tree</a>', self.bar())
+        self.assertIn('<a href="family-tree.html" class="active" aria-current="page">Family Tree</a>', self.bar('family-tree.html'))
+
+    def test_branches_and_stories_come_after_the_map_and_before_research(self):
+        def fn(c):
+            c['nav'] = [{'href': 'ask.html', 'label': 'Ask Stuart'}, {'href': 'records.html', 'label': 'Records'},
+                        {'href': 'moreau.html', 'label': 'The Moreaus', 'section': 'branches'}, {'href': 'wedding.html', 'label': 'Wedding', 'section': 'stories'},
+                        {'href': 'index.html', 'label': 'Home'}, {'href': 'map.html', 'label': 'Map'}, {'href': 'family-tree.html', 'label': 'Tree'},
+                        {'href': 'crossing.html', 'label': 'Crossing', 'section': 'stories'}, {'href': 'hartley.html', 'label': 'The Hartleys', 'section': 'branches'}]
+        self.site.config(fn)
+        self.site.pages(records=True, discoveries=True)
+        for f in ('wedding', 'crossing', 'hartley'):
+            self.site.write(f + '.html', '<!DOCTYPE html><html><head><title>%s</title></head><body><main><h1>%s</h1><p>Words.</p></main></body></html>' % (f, f))
+        self.ok()
+        self.assertEqual(self.top(), ['Home', 'Family Tree', 'Family Map', 'Branches v', 'Family Stories v', 'Research & Discoveries v', 'Ask Stuart'])
+
+    def test_one_story_is_a_plain_family_stories_link(self):
+        self.site.story('first', title='First')
+        self.ok()
+        self.assertIn('Family Stories', self.top())
+        self.assertNotIn('nav-group--stories', self.bar())
+
+    def test_two_stories_are_a_dropdown(self):
+        self.site.story('first', title='First')
+        self.site.story('second', title='Second')
+        self.ok()
+        self.assertIn('Family Stories v', self.top())
+
+    def test_one_research_page_is_a_plain_link(self):
+        self.site.config(lambda c: c.update({'timeline': {'enabled': False}}))
+        self.site.pages(records=True)
+        self.ok()
+        self.assertEqual(self.top(), ['Home', 'Family Tree', 'Family Map', 'The Moreaus', 'Research Archive', 'Ask Stuart'])
+
+    def test_german_words(self):
+        self.site.config(lambda c: c.update({'language': {'default': 'de', 'available': ['de', 'en']}}))
+        self.site.pages(records=True, discoveries=True)
+        self.ok()
+        bar = self.bar()
+        for de in ('>Startseite</a>', '>Stammbaum</a>', '>Familienkarte</a>', '>Stuart fragen</a>', '>Forschung &amp; Entdeckungen<'):
+            self.assertIn(de, bar)
+        self.assertIn('data-label-en="Family Tree"', bar)
+
+    def test_a_comment_stays_with_the_entry_it_was_before(self):
+        self.site.config(lambda c: c['nav'].insert(0, {'comment': 'the ask page is new'}) or c['nav'].insert(0, c['nav'].pop(-1)) or c['nav'].insert(0, c['nav'].pop(1)))
+        self.ok()
+        bar = self.bar()
+        self.assertLess(bar.index('<!-- the ask page is new -->'), bar.index('href="ask.html"'))
+        self.assertLess(bar.index('href="family-tree.html"'), bar.index('<!-- the ask page is new -->'))
+
+    def test_standard_false_keeps_the_sites_own_bar_exactly(self):
+        def mess(c):
+            c['nav'] = [{'href': 'ask.html', 'label': 'Talk to Stuart'}, {'href': 'map.html', 'label': 'Map', 'group': 'Explore'},
+                        {'href': 'family-tree.html', 'label': 'Family Tree Canvas', 'group': 'Explore'}, {'href': 'index.html', 'label': 'Start'}]
+            c['navigation'] = {'standard': False}
+        self.site.config(mess)
+        self.ok()
+        self.assertEqual(self.top(), ['Talk to Stuart', 'Explore v', 'Start'])
+        self.assertIn('>Family Tree Canvas</span>', self.bar())
+
+    def test_standard_false_builds_what_the_last_release_built(self):
+        """With the standard bar off, every page is the same as with an engine that has no standard bar: the old order and words."""
+        self.site.config(lambda c: c.update({'navigation': {'standard': False}}))
+        self.ok()
+        self.assertEqual(self.top(), ['Home', 'Family Tree Canvas', 'Family Map', 'The Moreaus', 'Ask Stuart'])
+
+    def test_the_setting_is_in_the_schema(self):
+        schema = json.loads(read(ROOT, 'schema', 'site-config.schema.json'))
+        st = schema['properties']['navigation']['properties']['standard']
+        self.assertEqual(st['type'], 'boolean')
+        self.assertIs(st['default'], True)
+        self.site.config(lambda c: c.update({'navigation': {'standard': 'yes'}}))
+        code, log = self.site.build()
+        self.assertNotEqual(code, 0, 'a value that is not true or false is refused')
+
+
+def html_unescape(s):
+    import html as _h
+    return _h.unescape(s).strip()
 
 if __name__ == '__main__':
     unittest.main()

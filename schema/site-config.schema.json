@@ -441,6 +441,18 @@
     ]
    }
   },
+  "navigation": {
+   "type": "object",
+   "additionalProperties": false,
+   "description": "How the engine lays out the bar it builds from nav.",
+   "properties": {
+    "standard": {
+     "type": "boolean",
+     "default": true,
+     "description": "true (the default): the engine's standard bar, the same on every site: Home, Family Tree, Family Map, Branches, Family Stories, Research & Discoveries, Ask Stuart, in that order, with the engine's words for Home, the tree, the map and Ask Stuart and no dropdown around the tree and the map. A page that fits none of these stays a plain link after the map; with a single story, Family Stories is a plain link to the stories page. false: the bar follows nav exactly, in its order and words, as before engine 2.5."
+    }
+   }
+  },
   "head": {
    "type": "object",
    "properties": {
