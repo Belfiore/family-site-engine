@@ -108,7 +108,25 @@ The full list of fields is in [the data format](data-format.md#dataassetsjson). 
 
 **What the build checks** (`build/validate.py`, `media.check`). On every site, with or without `data/assets.json`: the size cap, on the asset table as derived and on the box of each occupation's evidence (`image.highlight`). Also on every site, as warnings: a region that marks a person (it names a `field` or `claim`, or its words hold the surname of someone the picture is attached to) with no `supports.personId`; more than 8 regions on one picture; regions on a photograph; regions on a record attached to a living person; an asset that says `highlightsNeeded: false` and has regions all the same. Every message names ids, never people. For a site with `data/assets.json`, also: `highlightsNeeded: false` needs a `highlightNote` (the build stops without it); the schema; ids unique; a file used by one entry only; a file that is not in the site is a warning, and an error when the entry has highlights; every region inside the picture; `personIds`, `sourceIds` and `supports` name people and sources that exist; `verified` needs `verifiedBy` and `method`; overlay highlights on a baked picture are a warning (they are not drawn).
 
-**The review report.** Every build prints the highlights that are not drawn, for the researcher: "highlights awaiting review" (unchecked and disputed), verified ones held back because they support a living or hidden person, and those on baked pictures. A missing or unverified highlight is a research item that shows, not a silent gap.
+**The highlights report.** Every build, on every site with or without `data/assets.json`, prints where each document picture stands. A document picture is an asset that is a picture (not a PDF) and not a photograph. Each one is in exactly one of five places:
+
+| | |
+| --- | --- |
+| With verified regions | at least one region that is `verified`, usable and under the size cap |
+| Flagged as needing none | `"highlightsNeeded": false` with a `highlightNote` |
+| With boxes in the pixels | a baked file; it needs a clean file before anything else |
+| About a living person | attached to a living person and with no verified regions: no region is added, and none is asked for |
+| With neither regions nor a reason | everything else. This is the list to work through |
+
+The counts come first, then the last list grouped by kind of record (`recordType`, or the build's guess: census, manifest, register, certificate, service, directory, newspaper, memorial, papers, other), then the baked files, then the regions that are in the data and not drawn: awaiting review (`unchecked` and `disputed`), and verified ones held back because they support a living or hidden person. The lines are in the build log as `note:` lines, and the same report is printed by:
+
+```sh
+python3 build/media.py --site path/to/site
+```
+
+A site with at least one document in the last list also gets one `warning:` line with the count. It is a warning and a report line, never an error: the build never stops because a document has no regions. The engine has no other report output (no admin or review page takes build reports), so the build log and this command are where it lives.
+
+**No names.** The report and every warning about regions use asset ids, highlight ids, person ids and file names only. A highlight's label is the site's own words and may hold a name, so it is never printed. A record may be about someone living, and a build log is read by more people than the site.
 
 ## Highlights: the rules for the researcher
 
@@ -151,6 +169,6 @@ FamilyMediaViewer.asset(path)     // a promise of the asset the build made for a
 
 `build/media.py` (the table, the checks, what the browser gets), `engine/media-selectors.json` (the one list), `engine/media-viewer.js` and `.css`, `schema/family-data.schema.json` (`asset`, `highlight`, `assetsFile`), `tools/suggest-highlights.py`.
 
-- `python3 tests/test_media.py`: the table, the checks, what is published, privacy, the review report, the suggestion tool, the words, and off means unchanged.
+- `python3 tests/test_media.py`: the table, the checks, the size cap, the new asset fields, what is published, privacy, the highlights report, the suggestion tool, the words, and off means unchanged.
 - `node tests/check-media.js`: the viewer from the tree, the map, the timeline, a Markdown story and a page of the site's own; highlights, the toggle, alignment at 1, 2 and 4 times and after a pan, zoom at the pointer, the pan limit, previous and next, the keys, a swipe, the panel, Escape, a phone, less motion, German, a living person. Made-up data only (`tests/media_fixtures.py`).
 - `DIST=path node tests/check-archival-wiring.js`: every archival picture on a built site is wired (fails otherwise), and the ones that need data are listed. Without `DIST` it checks the made-up site.

@@ -34,6 +34,7 @@ BAKED_NAME = re.compile(r'highlight|boxed', re.I)      # the two names the resea
 # own share in media.highlightMaxArea. The browser's copy of the rule is FamilyHighlights.tooBig in engine/media-viewer.js.
 HIGHLIGHT_MAX_AREA = 0.85
 MAX_REGIONS = 8                 # more boxes than this on one picture is a wall of boxes: the build warns
+IMAGE = re.compile(r'\.(jpe?g|png|gif|webp|avif|tiff?|bmp)$', re.I)       # a PDF or a page is not a picture a region can sit on
 RESEARCH_ONLY = ('highlightsNeeded', 'highlightNote', 'recordType')        # for the researcher and the build's report, never sent to the browser
 RECORD_TYPES = ('census', 'manifest', 'register', 'certificate', 'service', 'directory', 'newspaper', 'memorial', 'papers', 'photo', 'other')
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -170,7 +171,9 @@ def check(site, cfg, by_person=None, source_ids=None, places=None):
     errors, warnings = check_assets_file(site, doc, by_person, source_ids, places) if doc is not None else ([], [])
     if by_person is None:
         by_person = {p['id']: p for p in (_load(site, cfg, 'people.json') or {}).get('people') or [] if isinstance(p, dict) and p.get('id')}
-    return errors, warnings + region_warnings(site, cfg, by_person, doc)
+    warnings += region_warnings(site, cfg, by_person, doc)
+    missing = missing_warning(review(site, cfg))
+    return errors, warnings + ([missing] if missing else [])
 
 
 def fold(s):
@@ -179,6 +182,32 @@ def fold(s):
     s = unicodedata.normalize('NFKD', str(s or ''))
     s = ''.join(c for c in s if not unicodedata.combining(c)).lower().replace('ß', 'ss')
     return re.sub(r'[^a-z0-9]+', ' ', s).strip()
+
+
+def edit_distance(a, b, most=3):
+    """How many single letters must change, be added or be taken out to turn a into b; stops counting above `most`."""
+    if abs(len(a) - len(b)) > most: return most + 1
+    row = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        new = [i]
+        for j, cb in enumerate(b, 1):
+            new.append(min(row[j] + 1, new[j - 1] + 1, row[j - 1] + (ca != cb)))
+        if min(new) > most: return most + 1
+        row = new
+    return row[-1]
+
+
+def loosely(a, b):
+    """True when two words are the same name read a little differently: case and accents do not count, and a word of
+    five letters or more may be one letter out, one of nine or more two (Hartley and Hartly, Vigliotti and Vigliotto).
+    Shorter words must match exactly, or every short word would match every other. For the research tools, which
+    compare what a page says with what OCR or a clerk made of it; nothing a visitor sees is decided by this."""
+    a, b = fold(a).replace(' ', ''), fold(b).replace(' ', '')
+    if not a or not b: return False
+    if a == b: return True
+    n = min(len(a), len(b))
+    allowed = 2 if n >= 9 else 1 if n >= 5 else 0
+    return allowed > 0 and edit_distance(a, b, allowed) <= allowed
 
 
 # The kind of record a picture is, for the missing highlights report (it groups by this) and for the researcher, who
@@ -431,7 +460,10 @@ def public(site, cfg, table=None):
     table = table if table is not None else derive(site, cfg, list(people.values()), list(sources.values()))
     tree = (cfg.get('pages') or {}).get('tree')
     limit = max_area(cfg)
-    report = {'awaiting': [], 'withheld': [], 'baked': []}
+    # awaiting, withheld, baked: regions that are in the data and not drawn. The rest is the missing highlights report:
+    # every document picture is in exactly one of done, notNeeded, bakedFiles, living and missing.
+    report = {'awaiting': [], 'withheld': [], 'baked': [],
+              'documents': 0, 'photos': 0, 'done': 0, 'notNeeded': 0, 'bakedFiles': [], 'living': [], 'missing': []}
     out = {}
     for k, a in table.items():
         b = {x: v for x, v in a.items() if x not in ('personIds', 'highlights', 'collections') + RESEARCH_ONLY and v not in (None, '', [])}
@@ -451,16 +483,18 @@ def public(site, cfg, table=None):
         if src:
             s = src[0]
             b['source'] = {x: s[x] for x in ('id', 'title', 'repository', 'date', 'url', 'file', 'note', 'type') if s.get(x)}
-        hs = []
+        hs, verified = [], 0
         for h in a.get('highlights') or []:
             if not isinstance(h, dict): continue
             state = h.get('verification') or 'unchecked'
-            item = {'asset': a.get('id'), 'file': k, 'highlight': h.get('id'), 'label': h.get('label') or '', 'verification': state}
+            sp = (h.get('supports') or {}).get('personId') if isinstance(h.get('supports'), dict) else None
+            # ids only: a label is the site's own words and may hold a name, and this list goes to the build log
+            item = {'asset': a.get('id'), 'file': k, 'highlight': h.get('id'), 'person': sp or '', 'verification': state}
             if a.get('bakedHighlight'):
                 report['baked'].append(item); continue
             if state != 'verified':
                 report['awaiting'].append(item); continue
-            sp = (h.get('supports') or {}).get('personId')
+            if not region_problem(h.get('region')) and not too_large(h['region'], limit): verified += 1
             if sp and (not _shown(people.get(sp), cfg) or (people.get(sp) or {}).get('isLiving')):
                 report['withheld'].append(dict(item, reason='supports a person the site does not show in full')); continue
             if region_problem(h.get('region')) or too_large(h['region'], limit): continue       # the page, not the evidence: never drawn (check() says so)
@@ -468,25 +502,94 @@ def public(site, cfg, table=None):
         if hs and a.get('type') != 'photo':
             b['highlights'] = hs
         out[k] = b
+        # the missing highlights report: where this picture stands
+        kind = record_type(a, sources)
+        if kind == 'photo':
+            report['photos'] += 1
+        elif IMAGE.search(k):
+            report['documents'] += 1
+            entry = {'asset': a.get('id'), 'file': k, 'kind': kind}
+            waiting = sum(1 for h in a.get('highlights') or [] if isinstance(h, dict) and (h.get('verification') or 'unchecked') != 'verified')
+            living = [pid for pid in a.get('personIds') or [] if (people.get(pid) or {}).get('isLiving')]
+            if a.get('bakedHighlight'): report['bakedFiles'].append(entry)                 # needs a clean file first, whatever else is true of it
+            elif a.get('highlightsNeeded') is False and str(a.get('highlightNote') or '').strip(): report['notNeeded'] += 1
+            elif verified: report['done'] += 1
+            elif living: report['living'].append(dict(entry, people=living))              # no region is added on a record about a living person
+            else: report['missing'].append(dict(entry, waiting=waiting))
     return out, report
 
 
+def review(site, cfg):
+    """The report alone (what public() returns second), or None when the site's data cannot be read."""
+    try: return public(site, cfg)[1]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError): return None
+
+
+def missing_warning(report):
+    """The one warning the build gives for documents with neither regions nor a reason, or None. Never an error."""
+    n = len((report or {}).get('missing') or [])
+    if not n: return None
+    return ('media: %d document picture%s neither verified regions nor "highlightsNeeded": false with a highlightNote. '
+            'The build log lists %s by kind of record (docs/archival-media.md)' % (n, ' has' if n == 1 else 's have', 'it' if n == 1 else 'them'))
+
+
 def report_lines(report):
-    """The build's notes about highlights, for the researcher: none for a site with no highlights."""
+    """The build's notes about highlights, for the researcher: counts first, then the items. Asset ids, highlight ids,
+    person ids and file names only: never a label or a name, because a build log is read by more people than the site's
+    owner and a record may be about someone living. None for a site with no document pictures and no regions."""
+    def n(count, one, many): return '%d %s' % (count, one if count == 1 else many)
     lines = []
+    docs = report.get('documents') or 0
+    missing, baked_files, living = report.get('missing') or [], report.get('bakedFiles') or [], report.get('living') or []
+    if docs:
+        lines.append('media: highlights on %s (%s not counted): %d with verified regions, %d flagged as needing none, %d with boxes in the pixels, '
+                     '%d about a living person, %d with neither regions nor a reason' % (
+                         n(docs, 'document picture', 'document pictures'), n(report.get('photos') or 0, 'photograph', 'photographs'),
+                         report.get('done') or 0, report.get('notNeeded') or 0, len(baked_files), len(living), len(missing)))
+    if missing:
+        kinds = [k for k in RECORD_TYPES if any(i['kind'] == k for i in missing)]
+        lines.append('media: %s with neither verified regions nor "highlightsNeeded": false, by kind of record (%s):' % (
+            n(len(missing), 'document picture', 'document pictures'), ', '.join('%s %d' % (k, sum(1 for i in missing if i['kind'] == k)) for k in kinds)))
+        for k in kinds:
+            lines.append('  %s:' % k)
+            for i in missing:
+                if i['kind'] == k:
+                    lines.append('    %s  %s%s' % (i['asset'], i['file'], '  (%s waiting for approval)' % n(i['waiting'], 'region', 'regions') if i.get('waiting') else ''))
+    if baked_files:
+        lines.append('media: %s with boxes in the pixels. No overlay is drawn on them until a clean file replaces each:' % n(len(baked_files), 'document picture', 'document pictures'))
+        for i in baked_files:
+            lines.append('    %s  %s  (%s)' % (i['asset'], i['file'], i['kind']))
+    if living:
+        lines.append('media: %s about a living person. No region is added on these:' % n(len(living), 'document picture', 'document pictures'))
+        for i in living:
+            lines.append('    %s  %s  (%s)' % (i['asset'], i['file'], ', '.join(i['people'])))
     if report['awaiting']:
-        lines.append('media: %d highlight%s awaiting review (not drawn until verified):' % (len(report['awaiting']), '' if len(report['awaiting']) == 1 else 's'))
+        lines.append('media: %s awaiting review (not drawn until the owner marks them verified):' % n(len(report['awaiting']), 'region', 'regions'))
         for i in report['awaiting']:
-            lines.append('  %s %s: %s (%s)' % (i['asset'], i['highlight'], i['label'] or 'no label', i['verification']))
+            lines.append('    %s %s  (%s%s)' % (i['asset'], i['highlight'], i['verification'], ', supports %s' % i['person'] if i.get('person') else ''))
     if report['withheld']:
-        lines.append('media: %d verified highlight%s held back, because %s a living person or one the tree does not show:' % (
-            len(report['withheld']), '' if len(report['withheld']) == 1 else 's', 'it supports' if len(report['withheld']) == 1 else 'they support'))
+        lines.append('media: %s held back, because %s a living person or one the tree does not show:' % (
+            n(len(report['withheld']), 'verified region', 'verified regions'), 'it supports' if len(report['withheld']) == 1 else 'they support'))
         for i in report['withheld']:
-            lines.append('  %s %s: %s' % (i['asset'], i['highlight'], i['label'] or 'no label'))
+            lines.append('    %s %s  (supports %s)' % (i['asset'], i['highlight'], i.get('person') or 'no one named'))
     if report['baked']:
-        lines.append('media: %d highlight%s on images whose boxes are already in the pixels; not drawn until a clean image is the file' % (
-            len(report['baked']), '' if len(report['baked']) == 1 else 's'))
+        lines.append('media: %s in the data for pictures whose boxes are already in the pixels; not drawn until a clean image is the file' % n(len(report['baked']), 'region', 'regions'))
     return lines
+
+
+def main(argv=None):
+    """python3 build/media.py --site <folder>: print the highlights report for a site, as the build log has it."""
+    import argparse, sitecfg
+    ap = argparse.ArgumentParser(description='Print the highlights report for a site: which document pictures have regions, which need none, which are still to do.')
+    ap.add_argument('--site', default='.', help='the site folder (the one with site.config.json)')
+    args = ap.parse_args(argv)
+    report = review(args.site, sitecfg.load(args.site))
+    if report is None:
+        print('The site\'s data could not be read. Run build/validate.py to see why.')
+        return 1
+    lines = report_lines(report)
+    print('\n'.join(lines) if lines else 'No document pictures and no regions: nothing to report.')
+    return 0
 
 
 def write(site, out, cfg):
@@ -496,3 +599,8 @@ def write(site, out, cfg):
     with open(os.path.join(out, name), 'w', encoding='utf-8') as f:
         json.dump({'version': 1, 'assets': assets}, f, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
     return name, report
+
+
+if __name__ == '__main__':
+    import sys
+    sys.exit(main())

@@ -44,6 +44,9 @@ a:focus-visible { outline: 2px solid var(--gold-dark, #6b5022); outline-offset: 
 .photos { display: flex; flex-wrap: wrap; gap: 1.5rem; }
 .photos figure { margin: 0; }
 .photos img { display: block; max-width: 100%; height: auto; }
+figure.record { margin: 1rem 0 0; }
+figure.record img { display: block; max-width: 100%; height: auto; border: 1px solid rgba(0, 0, 0, .18); }
+figure.record figcaption { margin-top: .4rem; font-size: .9rem; }
 .photos figcaption { font-style: italic; font-size: 1rem; }
 
 .site-footer {

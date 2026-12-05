@@ -390,9 +390,140 @@ class TestPublic(Case):
     def test_the_review_report_is_in_the_build_log(self):
         code, log = build(self.site, self.out)
         self.assertEqual(code, 0, log)
-        self.assertIn('media: 2 highlights awaiting review', log)
-        self.assertIn('h-unchecked: A line not yet checked (unchecked)', log)
-        self.assertIn('h-living', log)
+        self.assertIn('media: 2 regions awaiting review', log)
+        self.assertIn('census-1881-leeds-large h-unchecked  (unchecked)', log)
+        self.assertIn('census-1881-leeds-large h-living  (supports susan-hartley)', log)
+        self.assertNotIn('A line not yet checked', log, 'a label is the site\'s own words and may hold a name: the log has ids only')
+
+
+# ---------------------------------------------------------------------------------------------- the missing highlights report
+class TestMissingReport(Case):
+    """Every document picture has verified regions or a reason. The build lists the ones with neither, by kind of
+    record, as a warning and never as an error; with ids and file names, and no one's name."""
+    def report(self):
+        return media.public(self.site, self.cfg())[1]
+
+    def missing(self):
+        return sorted(i['asset'] for i in self.report()['missing'])
+
+    def test_every_document_is_in_exactly_one_place(self):
+        r = self.report()
+        self.assertEqual(r['documents'], 5)
+        self.assertEqual(r['photos'], 3, 'photographs never get regions, so they are never missing any')
+        self.assertEqual(r['done'], 1, 'the large census page has verified regions')
+        self.assertEqual([i['asset'] for i in r['bakedFiles']], ['census-1881-leeds-large-highlighted'])
+        self.assertEqual(self.missing(), ['images-records-census-1881-leeds', 'images-records-marriage-1874', 'images-records-passenger-list-1899'])
+        self.assertEqual(r['documents'], r['done'] + r['notNeeded'] + len(r['bakedFiles']) + len(r['living']) + len(r['missing']))
+        self.assertEqual({i['asset']: i['kind'] for i in r['missing']},
+                         {'images-records-census-1881-leeds': 'census', 'images-records-marriage-1874': 'register', 'images-records-passenger-list-1899': 'manifest'})
+
+    def test_a_reason_takes_a_document_off_the_list(self):
+        self.assets(lambda d: d['assets'].append({'id': 'marriage-1874', 'file': 'images/records/marriage-1874.png', 'highlightsNeeded': False, 'highlightNote': 'single entry certificate'}))
+        r = self.report()
+        self.assertNotIn('marriage-1874', self.missing())
+        self.assertEqual(len(r['missing']), 2)
+        self.assertEqual(r['notNeeded'], 1)
+        code, log = build(self.site, self.out)
+        self.assertEqual(code, 0, log)
+        self.assertNotIn('marriage-1874', log)
+        self.assertIn('1 flagged as needing none', log)
+
+    def test_a_reason_with_no_words_does_not_count(self):
+        self.assets(lambda d: d['assets'].append({'id': 'marriage-1874', 'file': 'images/records/marriage-1874.png', 'highlightsNeeded': False}))
+        self.assertIn('marriage-1874', self.missing())
+
+    def test_verified_regions_take_a_document_off_the_list_and_unchecked_ones_do_not(self):
+        region = {'type': 'rect', 'x': 0.1, 'y': 0.3, 'w': 0.6, 'h': 0.1}
+        self.assets(lambda d: d['assets'].append({'id': 'passenger-list', 'file': 'images/records/passenger-list-1899.png', 'highlights': [{'id': 'p1', 'label': 'Line 14', 'region': region}]}))
+        r = self.report()
+        item = [i for i in r['missing'] if i['asset'] == 'passenger-list'][0]
+        self.assertEqual(item['waiting'], 1)
+        self.assertIn('passenger-list  images/records/passenger-list-1899.png  (1 region waiting for approval)', '\n'.join(media.report_lines(r)))
+        self.assets(lambda d: d['assets'][-1]['highlights'][0].update(verification='verified', verifiedBy='the sample owner', method='read against the page'))
+        self.assertNotIn('passenger-list', self.missing())
+        # a verified region that is never drawn (it covers the page) is not a region the document has
+        self.assets(lambda d: d['assets'][-1]['highlights'][0].update(region={'type': 'rect', 'x': 0, 'y': 0, 'w': 1, 'h': 1}))
+        self.assertIn('passenger-list', self.missing())
+
+    def test_a_record_about_a_living_person_is_not_asked_for_regions(self):
+        self.assets(lambda d: d['assets'][0].update(highlights=[]))
+        r = self.report()
+        self.assertEqual([(i['asset'], i['people']) for i in r['living']], [('census-1881-leeds-large', ['susan-hartley'])])
+        self.assertNotIn('census-1881-leeds-large', self.missing())
+
+    def test_a_photograph_and_a_file_that_is_not_a_picture_are_not_documents(self):
+        def fn(d):
+            d['assets'].append({'id': 'a-pdf', 'file': 'images/records/passenger-list-1899.pdf', 'type': 'document'})
+            d['assets'].append({'id': 'a-photo', 'file': 'images/records/marriage-1874.png', 'type': 'photo'})
+        self.assets(fn)
+        r = self.report()
+        self.assertNotIn('a-pdf', self.missing())
+        self.assertNotIn('a-photo', self.missing())
+        self.assertEqual(r['photos'], 4)
+
+    def test_it_runs_with_no_assets_json_and_with_the_viewer_off(self):
+        for on in (True, False):
+            site = media_fixtures.make(os.path.join(self.tmp, 'bare-%s' % on), on=on, assets=False)
+            out = os.path.join(self.tmp, 'bare-out-%s' % on)
+            code, log = build(site, out)
+            self.assertEqual(code, 0, log)
+            self.assertIn('warning: media: 3 document pictures have neither verified regions nor "highlightsNeeded": false', log)
+            # (the picture with boxes in its pixels is on no person and no source here, so it is not an asset at all)
+            self.assertIn('note: media: highlights on 4 document pictures (3 photographs not counted): 0 with verified regions, 0 flagged as needing none, 0 with boxes in the pixels, 1 about a living person, 3 with neither regions nor a reason', log)
+            self.assertIn('by kind of record (census 1, manifest 1, register 1):', log)
+            self.assertIn('note:     images-records-marriage-1874  images/records/marriage-1874.png', log)
+            self.assertIn('note:     images-records-census-1881-leeds-large  images/records/census-1881-leeds-large.png  (susan-hartley)', log)
+
+    def test_a_baked_picture_is_listed_apart(self):
+        lines = media.report_lines(self.report())
+        at = [i for i, l in enumerate(lines) if 'with boxes in the pixels. No overlay' in l]
+        self.assertEqual(len(at), 1, lines)
+        self.assertEqual(lines[at[0] + 1].strip(), 'census-1881-leeds-large-highlighted  images/records/census-1881-leeds-large-highlighted.png  (census)')
+
+    def test_counts_first_then_items(self):
+        lines = media.report_lines(self.report())
+        self.assertTrue(lines[0].startswith('media: highlights on 5 document pictures'), lines[0])
+        self.assertTrue(lines[1].startswith('media: 3 document pictures with neither'), lines[1])
+        self.assertIn('census 1, manifest 1, register 1', lines[1])
+        kinds = [l.strip().rstrip(':') for l in lines if l.startswith('  ') and not l.startswith('    ')]
+        self.assertEqual(kinds, ['census', 'manifest', 'register'], 'grouped by kind of record, in the order of the list of kinds')
+
+    def test_no_name_of_anyone_is_in_the_report_or_the_log(self):
+        """Ids and file names only. The fixture has a living person (Susan Hartley) on a record with a region about her."""
+        people = json.loads(read(self.site, 'data', 'people.json'))['people']
+        names = set()
+        for p in people:
+            for n in (p.get('displayName'), p.get('givenNames'), p.get('surname')):
+                for part in str(n or '').split(' '):
+                    if len(part) > 2: names.add(part)
+        self.assertIn('Susan', names)
+        code, log = build(self.site, self.out)
+        self.assertEqual(code, 0, log)
+        report = [l for l in log.splitlines() if 'media:' in l or l.startswith('note:   ') or 'assets.json' in l]
+        self.assertTrue(len(report) > 8, log)
+        for line in report:
+            for n in names:
+                self.assertNotRegex(line, r'(?<![a-z-])%s(?![a-z-])' % n, 'a name in the build log: ' + line)
+
+    def test_it_is_a_warning_and_never_an_error(self):
+        r = self.check()
+        self.assertEqual(r['errors'], [])
+        self.assertEqual(len([w for w in r['warnings'] if 'neither verified regions nor' in w]), 1)
+        code, log = build(self.site, self.out)
+        self.assertEqual(code, 0, log)
+
+    def test_nothing_is_said_when_nothing_is_missing(self):
+        def fn(d):
+            for i, f in enumerate(('census-1881-leeds.png', 'marriage-1874.png', 'passenger-list-1899.png')):
+                d['assets'].append({'id': 'n%d' % i, 'file': 'images/records/' + f, 'highlightsNeeded': False, 'highlightNote': 'single entry'})
+        self.assets(fn)
+        self.assertEqual([w for w in self.check()['warnings'] if 'neither verified regions nor' in w], [])
+        self.assertIsNone(media.missing_warning(self.report()))
+
+    def test_the_command_line_prints_the_same_report(self):
+        p = subprocess.run([sys.executable, os.path.join(ROOT, 'build', 'media.py'), '--site', self.site], capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(p.stdout.strip().splitlines(), media.report_lines(self.report()))
 
 
 # ---------------------------------------------------------------------------------------------- the build
@@ -452,16 +583,18 @@ class TestBuild(Case):
         self.assertIn('occupations.js', page)
         self.assertNotIn('media-viewer', page)
 
-    def test_off_with_no_assets_json_is_the_same_as_the_sample_today(self):
-        """The sample site (no media key, no assets.json) builds every page but the tree byte for byte as the
-        sample with the media setting removed, so nothing but the tree changes for a site that has not opted in."""
+    def test_off_with_no_assets_json_is_the_same_as_no_media_setting_at_all(self):
+        """A site with no media key and no assets.json (the sample without its own archival example) builds every
+        page byte for byte as the same site with the viewer switched off by name, so nothing changes for a site that
+        has not opted in."""
         a, b = os.path.join(self.tmp, 'a'), os.path.join(self.tmp, 'b')
-        code, log = build(os.path.join(ROOT, 'sample'), a)
+        s1 = media_fixtures.plain(os.path.join(self.tmp, 's1'))
+        self.assertNotIn('media', json.loads(read(s1, 'site.config.json')))
+        self.assertFalse(os.path.exists(os.path.join(s1, 'data', 'assets.json')))
+        code, log = build(s1, a)
         self.assertEqual(code, 0, log)
-        s2 = os.path.join(self.tmp, 's2')
-        shutil.copytree(os.path.join(ROOT, 'sample'), s2)
-        p = os.path.join(s2, 'site.config.json')
-        c = json.load(open(p)); c['media'] = {'viewer': False}; json.dump(c, open(p, 'w'), indent=1)
+        s2 = media_fixtures.plain(os.path.join(self.tmp, 's2'))
+        self.config(lambda c: c.update(media={'viewer': False}), s2)
         code, log = build(s2, b)
         self.assertEqual(code, 0, log)
         diff = []

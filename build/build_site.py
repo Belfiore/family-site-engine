@@ -143,6 +143,7 @@ def main(argv=None):
     exclude.append(sitecfg.STORIES_DIR.replace(os.sep, '/'))
     exclude.append('occupations.suggestions.json')     # a researcher's list written by tools/backfill-occupations.py; never published
     exclude.append('highlights.suggestions.json')      # likewise tools/suggest-highlights.py
+    exclude += ['highlights.check.html', '*.regions.json']      # and the contact sheet (tools/check-highlights.py) and recovered regions (tools/regions-from-baked.py)
     if tl_on:      # the researcher's notes and the backfill script's suggestions are read here, never published as they are
         exclude += [os.path.relpath(timeline.curated_path(site, cfg), site), 'discoveries.suggestions.json']
     n = copy_site(site, out, exclude)
@@ -190,8 +191,7 @@ def main(argv=None):
         cfg['_media'] = {'assets': '%s?v=%s' % (name, short_hash(os.path.join(out, name))), 'selectors': media.selectors()}
         cfg['_media_index'] = media.index(site, cfg)
     else:
-        try: media_report = media.public(site, cfg)[1] if os.path.exists(os.path.join(site, (cfg.get('data') or {}).get('dir') or 'data', 'assets.json')) else None
-        except (OSError, ValueError): media_report = None
+        media_report = media.review(site, cfg)      # every site, with or without data/assets.json
     for line in media.report_lines(media_report) if media_report else []:
         print('note: ' + line)
 

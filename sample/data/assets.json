@@ -1,0 +1,112 @@
+{
+ "assets": [
+  {
+   "id": "census-1881-park-row",
+   "file": "images/records/census-1881-park-row.png",
+   "type": "document",
+   "recordType": "census",
+   "title": "1881 census, Park Row, Leeds: the whole page (sample, made up)",
+   "title_de": "Volkszählung 1881, Park Row, Leeds: die ganze Seite (Beispiel, erfunden)",
+   "description": "A made-up census page with five households on Park Row. The Hartleys are schedule 42, on lines 4 to 6.",
+   "date": "1881-04-03",
+   "place": "Park Row, Leeds",
+   "language": "en",
+   "establishes": "Thomas, Mary Ann and Ellen Hartley were one household at 14 Park Row on census night in 1881.",
+   "sourceIds": [
+    "census-1881-leeds"
+   ],
+   "personIds": [
+    "thomas-hartley",
+    "mary-ann-briggs",
+    "ellen-hartley"
+   ],
+   "transcription": "Thomas Hartley, Head, Mar., 33, Wool Merchant, Yorks. Leeds\nMary Ann do., Wife, Mar., 31, Yorks. Bradford\nEllen do., Daur., 3, Yorks. Leeds",
+   "highlights": [
+    {
+     "id": "row-thomas",
+     "label": "Thomas Hartley, head, line 4",
+     "region": {
+      "type": "rect",
+      "x": 0.0356,
+      "y": 0.3411,
+      "w": 0.9289,
+      "h": 0.0403
+     },
+     "supports": {
+      "personId": "thomas-hartley",
+      "sourceId": "census-1881-leeds"
+     },
+     "transcription": "Thomas Hartley, Head, Mar., 33, Wool Merchant, Yorks. Leeds",
+     "verification": "verified",
+     "locatedBy": "owner",
+     "verifiedBy": "the sample owner",
+     "method": "counted the rows from the first line under the headings and read each against the page"
+    },
+    {
+     "id": "row-mary-ann",
+     "label": "Mary Ann Hartley, wife, line 5",
+     "region": {
+      "type": "rect",
+      "x": 0.0356,
+      "y": 0.3863,
+      "w": 0.9289,
+      "h": 0.0403
+     },
+     "supports": {
+      "personId": "mary-ann-briggs",
+      "sourceId": "census-1881-leeds"
+     },
+     "transcription": "Mary Ann do., Wife, Mar., 31, Yorks. Bradford",
+     "verification": "verified",
+     "locatedBy": "owner",
+     "verifiedBy": "the sample owner",
+     "method": "counted the rows from the first line under the headings and read each against the page"
+    },
+    {
+     "id": "row-ellen",
+     "label": "Ellen Hartley, daughter, line 6",
+     "region": {
+      "type": "rect",
+      "x": 0.0356,
+      "y": 0.4315,
+      "w": 0.9289,
+      "h": 0.0403
+     },
+     "supports": {
+      "personId": "ellen-hartley",
+      "sourceId": "census-1881-leeds"
+     },
+     "transcription": "Ellen do., Daur., 3, Yorks. Leeds",
+     "verification": "verified",
+     "locatedBy": "owner",
+     "verifiedBy": "the sample owner",
+     "method": "counted the rows from the first line under the headings and read each against the page"
+    }
+   ]
+  },
+  {
+   "id": "census-1881-leeds",
+   "file": "images/records/census-1881-leeds.png",
+   "type": "document",
+   "recordType": "census",
+   "highlightsNeeded": false,
+   "highlightNote": "a crop of one household, the whole picture is the entry"
+  },
+  {
+   "id": "marriage-1874",
+   "file": "images/records/marriage-1874.png",
+   "type": "document",
+   "recordType": "certificate",
+   "highlightsNeeded": false,
+   "highlightNote": "single entry certificate"
+  },
+  {
+   "id": "passenger-list-1899",
+   "file": "images/records/passenger-list-1899.png",
+   "type": "document",
+   "recordType": "manifest",
+   "highlightsNeeded": false,
+   "highlightNote": "a blank sample page with no entry to mark"
+  }
+ ]
+}

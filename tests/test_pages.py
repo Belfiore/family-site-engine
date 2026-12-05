@@ -820,6 +820,7 @@ class TestRecords(Case):
         p = os.path.join(self.site.dir, 'data', 'sources.json')
         doc = json.loads(read(p)); doc['sources'] = []
         with open(p, 'w', encoding='utf-8') as f: json.dump(doc, f)
+        os.remove(os.path.join(self.site.dir, 'data', 'assets.json'))      # the sample's archival example cites the sources this test takes away
         self.site.pages(records=True)
         self.ok()
         self.assertIn('No records have been added', self.site.text('records.html'))
