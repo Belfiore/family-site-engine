@@ -21,7 +21,7 @@ The same rules, for the browser, are in engine/media-viewer.js (it only draws wh
 page patterns that make a picture archival is engine/media-selectors.json, read here and by the browser script.
 See docs/archival-media.md. No dependencies.
 """
-import json, os, re
+import json, os, re, unicodedata
 from urllib.parse import unquote
 
 ID = re.compile(r'^[a-z0-9][a-z0-9-]*$')
@@ -34,6 +34,7 @@ BAKED_NAME = re.compile(r'highlight|boxed', re.I)      # the two names the resea
 # own share in media.highlightMaxArea. The browser's copy of the rule is FamilyHighlights.tooBig in engine/media-viewer.js.
 HIGHLIGHT_MAX_AREA = 0.85
 MAX_REGIONS = 8                 # more boxes than this on one picture is a wall of boxes: the build warns
+RESEARCH_ONLY = ('highlightsNeeded', 'highlightNote', 'recordType')        # for the researcher and the build's report, never sent to the browser
 RECORD_TYPES = ('census', 'manifest', 'register', 'certificate', 'service', 'directory', 'newspaper', 'memorial', 'papers', 'photo', 'other')
 HERE = os.path.dirname(os.path.abspath(__file__))
 SELECTORS_FILE = os.path.join(os.path.dirname(HERE), 'engine', 'media-selectors.json')
@@ -172,6 +173,75 @@ def check(site, cfg, by_person=None, source_ids=None, places=None):
     return errors, warnings + region_warnings(site, cfg, by_person, doc)
 
 
+def fold(s):
+    """Words for comparing: lower case, accents folded (Müller and Muller, Circelli and Circèlli are the same word),
+    everything that is not a letter or a digit turned into a space."""
+    s = unicodedata.normalize('NFKD', str(s or ''))
+    s = ''.join(c for c in s if not unicodedata.combining(c)).lower().replace('ß', 'ss')
+    return re.sub(r'[^a-z0-9]+', ' ', s).strip()
+
+
+# The kind of record a picture is, for the missing highlights report (it groups by this) and for the researcher, who
+# works through one kind at a time. An asset may say its own (recordType). Otherwise it is a guess from the type of the
+# asset and of its source, then from its title and file name: good enough to group a list, never used to decide what a
+# visitor sees. The first match wins, so the order matters (a "burial register" is a register, not a memorial).
+RECORD_WORDS = (
+    ('photo', ('photo', 'photograph', 'portrait', 'snapshot', 'postcard')),
+    ('census', ('census', 'enumeration', '1939 register', 'population schedule')),
+    ('manifest', ('manifest', 'passenger', 'ship list', 'ships list', 'arrival', 'emigration', 'immigration', 'crew list')),
+    ('newspaper', ('newspaper', 'clipping', 'obituary', 'gazette', 'article', 'press')),
+    ('directory', ('directory', 'electoral', 'voter', 'almanac', 'phone book', 'telephone book', 'address book')),
+    ('service', ('military', 'draft', 'service record', 'army', 'navy', 'regiment', 'enlistment', 'muster', 'war', 'pension', 'medal')),
+    ('register', ('register', 'parish', 'baptism', 'christening', 'burial', 'civil record', 'civil registration', 'stato civile', 'index', 'calendar', 'roll', 'ledger')),
+    ('certificate', ('certificate', 'vital record', 'licence', 'license')),
+    ('memorial', ('memorial', 'grave', 'headstone', 'gravestone', 'tombstone', 'cemetery', 'monument', 'plaque')),
+    ('papers', ('letter', 'will', 'probate', 'deed', 'passport', 'naturalisation', 'naturalization', 'diary', 'family document', 'papers', 'correspondence', 'contract', 'petition', 'bible')),
+)
+
+
+def _record_words(text):
+    t = ' %s ' % fold(text)
+    for kind, words in RECORD_WORDS:
+        if any(' %s ' % w in t or ' %ss ' % w in t for w in words): return kind
+    return None
+
+
+def record_type(asset, sources=None):
+    """One of RECORD_TYPES for an asset: what it says (recordType), else the guess described above, else 'other'."""
+    own = asset.get('recordType')
+    if own in RECORD_TYPES: return own
+    t = asset.get('type')
+    if t == 'photo': return 'photo'
+    if t == 'clipping': return 'newspaper'
+    for sid in asset.get('sourceIds') or []:
+        kind = _record_words(((sources or {}).get(sid) or {}).get('type'))
+        if kind: return kind
+    if t == 'map': return 'other'
+    for text in (asset.get('title'), os.path.splitext(os.path.basename(asset.get('file') or ''))[0]):
+        kind = _record_words(text)
+        if kind and (kind != 'photo' or not t): return kind       # a document called "photograph of the register" is still a document
+    return 'other'
+
+
+def is_photo(asset, sources=None):
+    """A photograph never has regions (rule: never on an ordinary photograph), so it is never missing any."""
+    return record_type(asset, sources) == 'photo'
+
+
+def marks_a_person(h, asset, by_person):
+    """True when a region is evidence about a person: it says which field or claim of a person it supports, or its
+    words (label, transcription) hold the surname of someone the picture is attached to. Such a region names the
+    person in supports.personId, so the site can hold it back when that person is living or hidden."""
+    sup = h.get('supports') if isinstance(h.get('supports'), dict) else {}
+    if sup.get('field') or sup.get('claim'): return True
+    words = ' %s ' % fold(' '.join(str(v) for k, v in h.items() if isinstance(v, str) and (k.split('_')[0] in ('label', 'transcription'))))
+    for pid in asset.get('personIds') or []:
+        p = (by_person or {}).get(pid) or {}
+        names = [p.get('surname')] + [str(p.get('displayName') or '').split(' ')[-1]]
+        if any(n and len(fold(n)) > 2 and ' %s ' % fold(n) in words for n in names): return True
+    return False
+
+
 def pct(a):
     """A share of the picture as a whole percentage, for a message."""
     return '%d%%' % round(a * 100)
@@ -187,12 +257,25 @@ def region_warnings(site, cfg, by_person, assets_doc=None):
     try: table = derive(site, cfg, list(by_person.values()), None, assets_doc if assets_doc is not None else {})
     except (OSError, ValueError): return out          # a data file that cannot be read: the build's own checks say so
     for k, a in table.items():
-        for h in a.get('highlights') or []:
-            if not isinstance(h, dict): continue
+        hs = [h for h in a.get('highlights') or [] if isinstance(h, dict)]
+        where = 'assets.json %s' % a.get('id')
+        for h in hs:
             area = region_area(h.get('region'))
             if area is not None and too_large(h['region'], limit):
-                out.append('assets.json %s.highlights.%s: the region covers %s of the picture (the limit is %s), so it is not drawn. '
-                           'A region marks the evidence, never the page' % (a.get('id'), h.get('id'), pct(area), pct(limit)))
+                out.append('%s.highlights.%s: the region covers %s of the picture (the limit is %s), so it is not drawn. '
+                           'A region marks the evidence, never the page' % (where, h.get('id'), pct(area), pct(limit)))
+            sup = h.get('supports') if isinstance(h.get('supports'), dict) else {}
+            if not sup.get('personId') and marks_a_person(h, a, by_person):
+                out.append('%s.highlights.%s: marks a person but does not say who. A region that marks a person names them in supports.personId' % (where, h.get('id')))
+        if len(hs) > MAX_REGIONS:
+            out.append('%s: %d regions on one picture (more than %d is hard to read). Keep the lines the site cites' % (where, len(hs), MAX_REGIONS))
+        if hs and a.get('type') == 'photo':
+            out.append('%s: a photograph has no regions (its type is photo), so its %d %s not drawn' % (where, len(hs), 'is' if len(hs) == 1 else 'are'))
+        if hs and a.get('highlightsNeeded') is False:
+            out.append('%s: says it needs no regions (highlightsNeeded is false) but has %d. Take out one or the other' % (where, len(hs)))
+        living = [pid for pid in a.get('personIds') or [] if (by_person.get(pid) or {}).get('isLiving')]
+        if hs and living:
+            out.append('%s: has regions, and the record is attached to a living person (%s). No region is added on a record about a living person' % (where, ', '.join(living)))
     for pid, p in by_person.items():
         for i, o in enumerate(p.get('occupations') or []):
             for j, e in enumerate((o or {}).get('evidence') or []):
@@ -243,6 +326,8 @@ def check_assets_file(site, doc, by_person=None, source_ids=None, places=None):
             if source_ids is not None and sid not in source_ids: errors.append('%s.sourceIds: %s is not in sources.json' % (where, sid))
         if a.get('placeId') and places is not None and a['placeId'] not in places:
             warnings.append('%s.placeId: %s is not in places.json' % (where, a['placeId']))
+        if a.get('highlightsNeeded') is False and not str(a.get('highlightNote') or '').strip():
+            errors.append('%s: highlightsNeeded is false, so highlightNote must say why (for example "single entry certificate")' % where)
         if a.get('bakedHighlight') and hs:
             warnings.append('%s: the boxes are already in the pixels (bakedHighlight), so its overlay highlights would be drawn twice; they are not drawn' % where)
         hids = set()
@@ -349,7 +434,7 @@ def public(site, cfg, table=None):
     report = {'awaiting': [], 'withheld': [], 'baked': []}
     out = {}
     for k, a in table.items():
-        b = {x: v for x, v in a.items() if x not in ('personIds', 'highlights', 'collections') and v not in (None, '', [])}
+        b = {x: v for x, v in a.items() if x not in ('personIds', 'highlights', 'collections') + RESEARCH_ONLY and v not in (None, '', [])}
         folks = []
         for pid in a.get('personIds') or []:
             p = people.get(pid)

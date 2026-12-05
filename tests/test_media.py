@@ -61,6 +61,11 @@ class Case(unittest.TestCase):
         cfg = self.cfg()
         return validate.validate_site(self.site, cfg)
 
+    def bad(self, fn, words):
+        self.assets(fn)
+        r = self.check()
+        self.assertTrue(any(words in e for e in r['errors']), (words, r['errors']))
+
 
 # ---------------------------------------------------------------------------------------------- the table
 class TestTable(Case):
@@ -126,10 +131,6 @@ class TestChecks(Case):
         r = self.check()
         self.assertEqual([e for e in r['errors']], [])
 
-    def bad(self, fn, words):
-        self.assets(fn)
-        r = self.check()
-        self.assertTrue(any(words in e for e in r['errors']), (words, r['errors']))
 
     def hl(self, d): return d['assets'][0]['highlights'][0]
 
@@ -259,6 +260,98 @@ class TestSizeCap(Case):
         code, log = build(self.site, self.out)
         self.assertEqual(code, 0, log)
         self.assertIn('image.highlight (asset images-records-census-1881-leeds)', log)
+
+
+# ---------------------------------------------------------------------------------------------- the data model
+class TestDataModel(Case):
+    """highlightsNeeded, highlightNote and recordType on an asset; a region that marks a person says who; not too many."""
+    def test_the_new_fields_are_in_the_schema(self):
+        self.assets(lambda d: d['assets'][1].update(highlightsNeeded=False, highlightNote='single entry certificate', recordType='certificate'))
+        r = self.check()
+        self.assertEqual(r['errors'], [])
+        self.assertEqual([w for w in r['warnings'] if 'unknown field' in w], [])
+        self.bad(lambda d: d['assets'][1].update(recordType='scroll'), 'recordType')
+        self.bad(lambda d: d['assets'][1].update(recordType='census', highlightsNeeded='no'), 'highlightsNeeded')
+
+    def test_no_regions_needed_must_say_why(self):
+        self.bad(lambda d: d['assets'][1].update(highlightsNeeded=False), 'highlightNote must say why')
+        self.bad(lambda d: d['assets'][1].update(highlightsNeeded=False, highlightNote='   '), 'highlightNote must say why')
+        self.assets(lambda d: d['assets'][1].update(highlightNote='letter, the whole page is relevant'))
+        self.assertEqual(self.check()['errors'], [])
+
+    def test_no_regions_needed_but_regions_given_is_a_warning(self):
+        self.assets(lambda d: d['assets'][0].update(highlightsNeeded=False, highlightNote='single entry'))
+        r = self.check()
+        self.assertEqual(r['errors'], [])
+        self.assertTrue(any('census-1881-leeds-large' in w and 'needs no regions' in w for w in r['warnings']), r['warnings'])
+
+    def test_the_researchers_fields_never_reach_the_browser(self):
+        self.assets(lambda d: d['assets'][1].update(highlightsNeeded=False, highlightNote='single entry certificate', recordType='certificate'))
+        code, log = build(self.site, self.out)
+        self.assertEqual(code, 0, log)
+        table = read(self.out, 'media-assets.json')
+        for word in ('highlightsNeeded', 'highlightNote', 'single entry certificate', 'recordType'):
+            self.assertNotIn(word, table)
+
+    def test_a_region_that_marks_a_person_says_who(self):
+        def fn(d):
+            d['assets'][0]['highlights'] += [
+                {'id': 'h-field', 'label': 'Line 9', 'region': {'type': 'rect', 'x': 0.1, 'y': 0.6, 'w': 0.5, 'h': 0.03}, 'supports': {'field': 'occupation'}},
+                {'id': 'h-named', 'label': 'Thomas Härtley, head', 'region': {'type': 'rect', 'x': 0.1, 'y': 0.64, 'w': 0.5, 'h': 0.03}},
+                {'id': 'h-words', 'label': 'Line 11', 'transcription': 'HARTLEY, Mary A.', 'region': {'type': 'rect', 'x': 0.1, 'y': 0.68, 'w': 0.5, 'h': 0.03}},
+                {'id': 'h-stamp', 'label': 'The registrar\'s stamp', 'region': {'type': 'rect', 'x': 0.8, 'y': 0.05, 'w': 0.1, 'h': 0.05}},
+                {'id': 'h-partly', 'label': 'Chartley Street', 'region': {'type': 'rect', 'x': 0.1, 'y': 0.8, 'w': 0.3, 'h': 0.03}}]
+        self.assets(fn)
+        r = self.check()
+        self.assertEqual(r['errors'], [])
+        w = [x for x in r['warnings'] if 'supports.personId' in x]
+        named = sorted(x.split('.highlights.')[1].split(':')[0] for x in w)
+        self.assertEqual(named, ['h-field', 'h-named', 'h-words'], w)
+        self.assertNotIn('h-thomas', ' '.join(w), 'a region that says who is fine')
+        for x in w:
+            self.assertNotIn('Hartley', x, 'ids only: no name in a warning')
+            self.assertNotIn('Härtley', x)
+
+    def test_more_than_eight_regions_on_one_picture_is_a_warning(self):
+        def fn(n):
+            def go(d):
+                d['assets'][0]['highlights'] = [{'id': 'r%d' % i, 'label': 'Line %d' % i, 'region': {'type': 'rect', 'x': 0.1, 'y': 0.05 + i * 0.04, 'w': 0.5, 'h': 0.03}} for i in range(n)]
+            return go
+        self.assets(fn(media.MAX_REGIONS))
+        self.assertEqual([w for w in self.check()['warnings'] if 'regions on one picture' in w], [])
+        self.assets(fn(media.MAX_REGIONS + 1))
+        r = self.check()
+        self.assertEqual(r['errors'], [])
+        self.assertEqual(len([w for w in r['warnings'] if '9 regions on one picture' in w and 'census-1881-leeds-large' in w]), 1, r['warnings'])
+
+    def test_regions_on_a_photograph_or_a_record_about_a_living_person_are_named(self):
+        r = self.check()
+        w = [x for x in r['warnings'] if 'living person' in x]
+        self.assertEqual(len(w), 1, r['warnings'])
+        self.assertIn('susan-hartley', w[0])
+        self.assertNotIn('Susan', w[0], 'the id, never the name')
+        self.assets(lambda d: d['assets'][0].update(type='photo'))
+        self.assertTrue(any('a photograph has no regions' in x for x in self.check()['warnings']))
+
+    def test_the_kind_of_record(self):
+        src = {'c': {'type': 'Census'}, 'm': {'type': 'passenger manifest'}, 'r': {'type': 'civil register'}, 'b': {'type': 'burial register'}, 'v': {'type': 'vital record'},
+               'd': {'type': 'draft card'}, 'e': {'type': 'electoral register'}, 'n': {'type': 'obituary'}, 'g': {'type': 'headstone'}, 'f': {'type': 'family document'},
+               'p': {'type': 'photograph'}, 'w': {'type': 'web'}, 'i': {'type': 'death index'}}
+        kind = lambda a: media.record_type(a, src)
+        for sid, want in (('c', 'census'), ('m', 'manifest'), ('r', 'register'), ('b', 'register'), ('v', 'certificate'), ('d', 'service'), ('e', 'directory'),
+                          ('n', 'newspaper'), ('g', 'memorial'), ('f', 'papers'), ('p', 'photo'), ('w', 'other'), ('i', 'register')):
+            self.assertEqual(kind({'file': 'a.jpg', 'sourceIds': [sid]}), want, sid)
+        self.assertEqual(kind({'file': 'a.jpg', 'type': 'photo', 'sourceIds': ['c']}), 'photo', 'a photograph is a photograph whatever it is filed under')
+        self.assertEqual(kind({'file': 'a.jpg', 'type': 'clipping'}), 'newspaper')
+        self.assertEqual(kind({'file': 'images/1881-census-leeds.jpg'}), 'census', 'with no source, the name of the file')
+        self.assertEqual(kind({'file': 'a.jpg', 'title': 'Marriage certificate, 1874'}), 'certificate', 'or its title')
+        self.assertEqual(kind({'file': 'scan-0042.jpg'}), 'other', 'nothing to go on is other, never a made-up kind')
+        self.assertEqual(kind({'file': 'a.jpg', 'sourceIds': ['c'], 'recordType': 'directory'}), 'directory', 'what the asset says wins')
+        self.assertEqual(kind({'file': 'a.jpg', 'sourceIds': ['c'], 'recordType': 'scroll'}), 'census', 'an unknown kind is not used')
+        for k in set(kind({'file': 'a.jpg', 'sourceIds': [s]}) for s in src):
+            self.assertIn(k, media.RECORD_TYPES)
+        schema = json.loads(read(ROOT, 'schema', 'family-data.schema.json'))
+        self.assertEqual(tuple(schema['$defs']['asset']['properties']['recordType']['enum']), media.RECORD_TYPES, 'the schema and the build keep one list')
 
 
 # ---------------------------------------------------------------------------------------------- what the browser gets
