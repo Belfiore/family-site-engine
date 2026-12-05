@@ -158,6 +158,14 @@ What each of them means in practice:
 
 The choice is the visitor's, and there is one of it for the whole site. It is kept with the site's other visitor settings (`engine/prefs.js`: the `highlights` value in `localStorage` under `fse-prefs.v1:<path of the site>`, so two sites at one address keep their own), which means it holds across previous and next, across pages and across visits, and the boxes on a picture in an ordinary page follow it too. A site with no Settings page keeps the same value under the same key. `FamilyHighlights` in `engine/media-viewer.js` is the one place that reads and writes it (`on()`, `set()`, `onChange()`); on the page it is the class `fse-hl-off` on `<html>`. Before engine 2.6.0 the choice lasted only for the visit.
 
+![The viewer with highlights on: one household's three rows marked on the sample's made-up census page](images/highlights/after-desktop-on.png)
+
+On a phone the button keeps its word and its state:
+
+![The viewer on a phone with highlights on](images/highlights/after-phone-on.png)
+
+The pictures in `docs/images/highlights/` show the sample's made-up census page before engine 2.6.0 and after it, on a computer and on a phone 390 pixels wide, with highlights on and off.
+
 **The Settings page** has the same choice, "Highlights on records: On / Off" under Appearance ([settings](settings.md)), on a site that draws at least one highlight. It is the same value, so the button and the page never disagree.
 
 **The owner's switch.** `"media": { "highlights": false }` in `site.config.json` switches every highlight off for the site: no region is drawn in the viewer, on a picture in a page or on an occupation's evidence; there is no Highlights button and no row on the Settings page; and the build prints one note instead of the highlights report and does not warn about documents without regions. The findings of a record stay in "About this item" as words, and choosing one still goes to the passage. A picture with boxes in its pixels still says so. Missing or `true` is the default: highlights are drawn, and each visitor chooses for themselves. The owner's `/admin/` page has no control for it yet.
