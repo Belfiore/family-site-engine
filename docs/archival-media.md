@@ -7,8 +7,8 @@ What the five sites show today, and where, is in [the audit](archival-media-audi
 ## The rules
 
 1. Every meaningful archival picture is wired to the one viewer through the shared selector list (`engine/media-selectors.json`); a page generator may not bypass it.
-2. Highlights come from data, only verified ones show, coordinates are fractions of the clean file, and the original scan is never modified.
-3. A picture with boxes drawn into its pixels is kept until a clean one exists.
+2. Highlights come from data, only verified ones show, coordinates are fractions of the clean file, and the original scan is never modified. Every document gets regions or a reason, and a region marks the evidence, never the page ([the rules for the researcher](#highlights-the-rules-for-the-researcher)).
+3. A picture with boxes drawn into its pixels (a file whose name contains `highlight` or `boxed`) is kept until a clean one exists, and gets no overlay until then.
 4. Every viewer string exists in English and German.
 5. Living people are never more exposed in the viewer than on the tree.
 6. Locating a region is research work done when the asset is prepared, never guessed in the browser or the build.
@@ -130,14 +130,29 @@ A site with at least one document in the last list also gets one `warning:` line
 
 ## Highlights: the rules for the researcher
 
-These are the same in spirit as the rules for occupations ([occupations](occupations.md)).
+These are the same in spirit as the rules for occupations ([occupations](occupations.md)). The same five paragraphs are in the engine's `CLAUDE.md`; a test keeps the two copies word for word the same.
 
-- **Only verified highlights are drawn.** `unchecked` and `disputed` draw nothing. A highlight is `verified` when a person has looked at the region on the page and agrees it shows what the label says; `verifiedBy` says who and `method` how ("read against the page", "compared with the index").
-- **A region is measured on the clean file**, as fractions, so it stays on its words at every size. Never on a thumbnail or a crop.
-- **Never on an ordinary photograph** with no documentary evidence. A photograph's type is `photo`, and its highlights are not drawn.
-- **Never edit the scan.** No box is drawn into a picture, no picture is recompressed or overwritten. A picture with boxes in its pixels is kept until a clean one exists; the viewer shows it with the toggle off and a note.
-- **A region that cannot be placed with certainty is left out**, and noted in the asset's highlight `note` or in the research notes. A wrong box is worse than none.
-- **Living people.** A highlight that supports a living person is not drawn, whatever its verification. Their name may appear in the people list, as on the tree; nothing else.
+<!-- the rule: start -->
+**Every document gets regions or a reason.** When a record with an image is added, its entry in `data/assets.json` must have either `highlights` (one region for each line, entry or field that the site cites from it) or `"highlightsNeeded": false` with a `highlightNote` saying why (for example "single entry certificate", "letter, the whole page is relevant", "photograph"). The build lists every document that has neither, by type, as a warning. It never fails the build for this.
+
+**Box the evidence, never the page.** A region marks the line, row group, entry, stamp or article that the site cites, and nothing more. A region covering most of the picture is not drawn. A single entry record is flagged `highlightsNeeded: false` rather than boxed.
+
+**Clean file, regions in data.** `file` is the clean image exactly as fetched. Regions are fractions of that file. No box, tint or mark is ever drawn into an image that goes on a site. A file whose name contains `highlight` or `boxed` is treated as baked and gets no overlay until a clean file replaces it.
+
+**Placed, checked, then approved.** Every region is placed by reading the page, anchored to something countable (the line number, the first and last row of the household, the column headers), with the words it should contain in `transcription`. It is crop checked with `tools/check-highlights.py`, and the contact sheet goes in the PR. It is drawn only once the owner has marked it `verified` with `verifiedBy` and `method`. A region that cannot be placed with certainty is left out and noted. No box is better than a wrong box.
+
+**People.** A region that marks a person names them in `supports.personId`. No region is added on a record about a living person.
+<!-- the rule: end -->
+
+What each of them means in practice:
+
+- **Regions or a reason.** The reason is for a record where a box would add nothing: a certificate with one entry, a letter, a memorial card. `recordType` may say what kind of record it is where the engine's guess is wrong ([the data format](data-format.md)). The build's highlights report (above) is the list of what is still to do; `python3 build/media.py --site <site>` prints it on its own.
+- **The evidence, never the page.** The size cap is 85% of the picture (`media.highlightMaxArea`); more than eight regions on one picture is a warning too, because a wall of boxes marks nothing.
+- **Clean file.** The file is never recompressed, overwritten or marked. A picture with boxes in its pixels is kept until a clean one exists; the viewer shows it with the Highlights button switched off and a note. A file that only has such a word in its name can say `"bakedHighlight": false`.
+- **Only verified highlights are drawn.** `unchecked` and `disputed` draw nothing. A highlight is `verified` when a person has looked at the region on the page and agrees it shows what the label says; `verifiedBy` says who and `method` how ("read against the page", "compared with the index"). A new region arrives `unchecked`. The one exception is a region recovered exactly from a marked copy the site already published (`tools/regions-from-baked.py`, below): the owner approved that box when the marked copy went live, so it may arrive `verified` with `"method": "recovered-from-published-marked-copy"` and the owner as `verifiedBy`. A box round the whole page is never recovered.
+- **Left out and noted.** What could not be placed is said in the asset's `highlightNote`, a highlight's `note` or the research notes, never guessed.
+- **Never on an ordinary photograph** with no documentary evidence. A photograph's type is `photo`; it has no regions and needs no reason.
+- **Living people.** No region is added on a record about a living person, and the build warns when one is. As a second safeguard, a highlight that supports a living or hidden person is never drawn, whatever its verification. Their name may appear in the people list, as on the tree; nothing else.
 
 **The Highlights button.** One button in the viewer's tools, with the word "Highlights" and its state beside it ("On" or "Off"), on a phone too. It is on by default and works at once. The H key does the same, and the change is announced to a screen reader ("Highlights on", "Highlights off"). It is shown only where there is something to turn off: a picture with no regions has no button, and on a baked picture it is switched off with a short note.
 
@@ -172,8 +187,11 @@ Locating regions (reading the handwriting, the layout, OCR) is not done in the b
 2. **The transcription** (as written) and, for a record in another language, **the translation**.
 3. **`personIds`** for everyone the record names who is on the tree, and **`sourceIds`** for its citation in `sources.json`.
 4. **What it shows, what it establishes, and why it matters**, in words he can defend from the record itself.
-5. **The regions**: a `rect` or `polygon` for each person's line or the fact that matters, with `"verification": "unchecked"` and `"locatedBy": "stuart"`, written into `data/assets.json`. The owner checks each against the page and marks it `verified` with `verifiedBy` and `method`.
-6. **What he could not place**, noted, and left out of `highlights`.
+5. **Regions or a reason**, in the record's entry in `data/assets.json`. Either the regions: a `rect` or `polygon` for each line, entry or field the site cites from the record, each anchored to something countable on the page (the line number, the first and last row of the household, the column headers), each with the words it should contain in `transcription`, the person it marks in `supports.personId`, `"verification": "unchecked"` and `"locatedBy": "stuart"`. Or, for a record with one entry or one where the whole page is the evidence, `"highlightsNeeded": false` with a short `highlightNote` saying why. Never a box round the page, and no region on a record about a living person.
+6. **The crop check**: `python3 tools/check-highlights.py --site .`, with every row of the contact sheet read against its words, and the sheet attached to the pull request. The owner checks each region against the page and marks it `verified` with `verifiedBy` and `method`; only then is it drawn.
+7. **What he could not place**, noted, and left out of `highlights`. No box is better than a wrong box.
+
+A record that arrives with neither regions nor a reason is not an error: the build lists it in the highlights report, by kind of record, until it has one or the other.
 
 ### The tools
 

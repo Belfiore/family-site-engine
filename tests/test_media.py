@@ -652,6 +652,46 @@ class TestSwitchAndSettingsRow(Case):
         self.assertIn('html.fse-hl-off .occ-hl', occ, 'and follows the visitor\'s choice')
 
 
+
+# ---------------------------------------------------------------------------------------------- the rule, written down
+class TestTheRule(unittest.TestCase):
+    """The rule for highlights is in two places a researcher reads: the guide, and the engine's CLAUDE.md."""
+    HEADS = ('Every document gets regions or a reason.', 'Box the evidence, never the page.', 'Clean file, regions in data.',
+             'Placed, checked, then approved.', 'People.')
+
+    def rule(self):
+        doc = read(ROOT, 'docs', 'archival-media.md')
+        start, end = '<!-- the rule: start -->', '<!-- the rule: end -->'
+        self.assertEqual((doc.count(start), doc.count(end)), (1, 1))
+        return doc[doc.index(start) + len(start):doc.index(end)].strip()
+
+    def test_the_guide_has_the_five_paragraphs_under_the_rules_for_the_researcher(self):
+        doc, rule = read(ROOT, 'docs', 'archival-media.md'), self.rule()
+        paragraphs = [p for p in rule.split('\n\n') if p.strip()]
+        self.assertEqual(len(paragraphs), 5)
+        for p, head in zip(paragraphs, self.HEADS):
+            self.assertTrue(p.startswith('**%s**' % head), p[:60])
+        self.assertLess(doc.index('## Highlights: the rules for the researcher'), doc.index('<!-- the rule: start -->'))
+        self.assertLess(doc.index('<!-- the rule: end -->'), doc.index('## The handoff'))
+
+    def test_claude_md_has_the_same_words(self):
+        claude = read(ROOT, 'CLAUDE.md')
+        self.assertIn(self.rule(), claude, 'the rule in CLAUDE.md and in docs/archival-media.md must be word for word the same')
+        self.assertLess(claude.index('## Archival media'), claude.index(self.rule()))
+
+    def test_the_rule_names_what_the_engine_really_has(self):
+        rule = self.rule()
+        for name in ('highlightsNeeded', 'highlightNote', 'supports.personId', 'verifiedBy', 'method', 'transcription', 'tools/check-highlights.py'):
+            self.assertIn(name, rule)
+        self.assertTrue(os.path.exists(os.path.join(ROOT, 'tools', 'check-highlights.py')))
+        for word in ('highlight', 'boxed'):
+            self.assertIn('`%s`' % word, rule)
+            self.assertTrue(media.BAKED_NAME.search('page-%s.jpg' % word), word)
+        asset = validate.schema('family-data.schema.json')['$defs']['asset']['properties']
+        for field in ('highlightsNeeded', 'highlightNote'):
+            self.assertIn(field, asset)
+
+
 # ---------------------------------------------------------------------------------------------- the build
 class TestBuild(Case):
     def test_on_writes_the_table_the_settings_and_marks_the_pictures(self):

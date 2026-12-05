@@ -12,12 +12,16 @@ The proposal is [`proposals/crosby-with-record.patch`](proposals/crosby-with-rec
 
 ## Images with boxes in their pixels
 
-These files have their highlight boxes drawn into the pixels (the build marks every file whose name contains `highlight`; the table counts what the data attaches, which is more than the pages show). The viewer shows them as they are, with the Highlights toggle switched off and a note. To give a record overlay highlights, Stuart needs the clean page:
+These files have their highlight boxes drawn into the pixels. The build marks every file whose name contains `highlight` or `boxed` (engine 2.6.0; before that only `highlight`, which missed the English site's `-boxed` files); the table counts what the data attaches, which is more than the pages show. The viewer shows them as they are, with the Highlights button switched off and a note, and every build lists them in its highlights report under "boxes in the pixels".
 
-1. Fetch the clean page again from the record's own source, as a new file (`...-clean.jpg` or the page name without `-highlighted`). Never overwrite or edit the baked file; it stays until the clean one is live.
+The engine side of this is done in 2.6.0: the rule ([the rules for the researcher](archival-media.md#highlights-the-rules-for-the-researcher)), the report, and the two tools below. What is left is work in each family's own repository, one pull request per site, after 2.6.0 is released. To give a record overlay highlights, Stuart needs the clean page:
+
+1. Find the clean page. If the site still has it (a marked copy is sometimes kept beside the clean file it was made from), use that. Otherwise fetch it again from the record's own source, as a new file (`...-clean.jpg` or the page name without `-highlighted` or `-boxed`). Never overwrite or edit the baked file; it stays until the clean one is live.
 2. Point the media entry (and the asset in `data/assets.json`) at the clean file; keep the baked file as `original` only if the owner wants it kept.
-3. Locate each region on the clean page by reading it, write it to `highlights` with `"verification": "unchecked"` and `"locatedBy": "stuart"`, and list it for the owner, who checks it against the page and marks it `verified` with `verifiedBy` and `method`.
-4. A record that is only on a subscription site is not bought. Look for a free copy (FamilySearch, the archive itself); if there is none, leave the baked image as it is and say so.
+3. Get the regions. Where the clean file and the marked copy are the same capture, `python3 tools/regions-from-baked.py --clean <clean> --marked <marked>` recovers each painted box exactly, as a fraction of the clean file. It refuses when the two do not line up, and it never recovers a box round the whole page. A region recovered this way was already approved when the marked copy was published, so it may be written `verified` with `"method": "recovered-from-published-marked-copy"` and the owner as `verifiedBy`. Any other region is located on the clean page by reading it and written with `"verification": "unchecked"` and `"locatedBy": "stuart"`, for the owner to check and mark `verified`.
+4. A record with a single entry, where the marked copy boxed the whole certificate or card, gets no region: flag it `"highlightsNeeded": false` with a `highlightNote` ("single entry certificate").
+5. Run `python3 tools/check-highlights.py --site .` and put the contact sheet in the pull request.
+6. A record that is only on a subscription site is not bought, and is not downloaded again from Ancestry, Fold3 or any other subscription site. Look for a free copy (FamilySearch, the archive itself); if there is none, leave the baked image as it is and say so.
 
 Order: the records attached to the most people on the tree first, then by file name. The region to locate is the entry the baked box marks today: the line or lines of the person or people in the "People on the tree" count.
 
@@ -25,7 +29,11 @@ Order: the records attached to the most people on the tree first, then by file n
 | --- | --- | --- | --- | --- |
 | Crosby | 45 | 22 | 22 | 1 |
 | Vigliotti | 34 | 14 | 18 | 2 |
+| English | 19 | 3 | 16 | 0 |
 | Belfiore & Circelli | 1 | 0 | 0 | 1 |
+| Kohlmann | 0 | | | |
+
+The English site's 19 are its `-boxed` files, counted from engine 2.6.0. Suggested order of the site pull requests: English, Crosby, Vigliotti, Belfiore & Circelli, Kohlmann (which has no baked file, only documents that need regions or a reason).
 
 The list file by file, in order, with each record's citation and where to fetch it, is kept outside this repository: its file names and citations carry people's names, and some of the people in the most recent records may be living (rule 3). The maintainer has it; Stuart works from the site's own `sources.json`, which holds the same citations and addresses.
 
