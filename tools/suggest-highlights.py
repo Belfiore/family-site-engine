@@ -6,7 +6,8 @@
 For each document in the site's asset table (build/media.py) that has a transcription and names people, this script
 lists the people it could look for on the page. When an OCR program (tesseract) is installed, it also reads the clean
 image and suggests a box around each line where a person's surname appears, as fractions of the picture, the same
-form as `highlights` in data/assets.json. Without OCR it suggests no boxes at all: a region is never guessed.
+form as `highlights` in data/assets.json. The surname is matched loosely, because OCR and clerks both misread: upper
+and lower case are the same, accents are folded, and a longer name may be a letter or two out (Hartley, HARTLY). Without OCR it suggests no boxes at all: a region is never guessed.
 
 It changes nothing. It writes one file, which a researcher reads through. Every suggestion is "unchecked" and
 "locatedBy": "suggestion". To use one, open the record, look at the box on the page, correct it, and copy it into the
@@ -15,12 +16,13 @@ drawn for visitors.
 
 Rules it keeps:
   * people who are living, placeholders, and people in a hidden region (tree.hiddenRegions) are left out;
-  * photographs are skipped (highlights are for documents), and so are images whose boxes are already in the pixels;
+  * photographs are skipped (highlights are for documents), and so are images whose boxes are already in the pixels
+    and records the site has flagged as needing no regions ("highlightsNeeded": false);
   * an asset that already has a highlight for a person is not suggested again for that person;
   * the file never goes to the published site (the build skips highlights.suggestions.json);
   * no network and no model; OCR only if it is already installed.
 """
-import argparse, json, os, re, shutil, subprocess, sys
+import argparse, json, os, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE_ROOT = os.path.dirname(HERE)
@@ -54,6 +56,7 @@ def suggest(site, cfg, use_ocr=True):
     out = []
     for key, a in table.items():
         if a.get('type') == 'photo' or a.get('bakedHighlight'): continue
+        if a.get('highlightsNeeded') is False: continue          # the site says this record needs no regions, and why
         have = {(h.get('supports') or {}).get('personId') for h in a.get('highlights') or [] if isinstance(h, dict)}
         who = [people[i] for i in a.get('personIds') or [] if i in people and i not in have]
         who = [p for p in who if not p.get('isLiving') and media._shown(p, cfg)]
@@ -66,7 +69,7 @@ def suggest(site, cfg, use_ocr=True):
         for p in who:
             sur = (p.get('surname') or str(p.get('displayName') or '').split(' ')[-1] or '').strip()
             if not sur or not words: continue
-            hits = [w for w in words if re.sub(r'[^a-z]', '', w[0].lower()) == re.sub(r'[^a-z]', '', sur.lower())]
+            hits = [w for w in words if media.loosely(w[0], sur)]        # case and accents do not count, and a letter or two may be out (media.loosely)
             for n, (t, x, y, w, h, W, H) in enumerate(hits[:3]):
                 pad = h * 0.6
                 entry['highlights'].append({

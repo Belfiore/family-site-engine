@@ -33,6 +33,12 @@ jobs:
       - name: Archival media
         run: python3 tests/test_media.py
 
+      # the research tools open pictures with Pillow; the site build itself never does, so it is installed for this step only
+      - name: The highlight tools (recovering painted boxes, the contact sheet)
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 tests/test_highlight_tools.py
+
       - name: The automatic release
         run: python3 tests/test_autorelease.py
 

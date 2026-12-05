@@ -21,7 +21,7 @@ The shared engine behind three public family history sites. Each site keeps its 
 | `schema/` | `family-data.schema.json` and `site-config.schema.json` |
 | `sample/` | Made-up family used by tests and as a starter site |
 | `tests/` | `test_build.py` and `test_discoveries.py` (Python), `test_access.py` (Python), `test_i18n.py` (Python), `check-i18n.js` (Playwright, with `i18n_fixtures.py`), `check-sample.js`, `check-timeline.js`, `check-gate.js`, `check-visitor.js`, `check-access.js`, `check-map-relations.js` and `check-map-follow.js` (Playwright and Node), `timeline_fixtures.py` (seven made-up versions of a family), `access_fixtures.py` (the sample with access and visitor on, plus extra made-up people), `gate-server.js` (runs the real `_worker.js` locally), `helpers.js`, `test_themes.py` (heritage styles, with `themes_fixtures.py`), `check-themes.js`, `test_occupations.py`, `check-occupations.js` (with `occupation_fixtures.py`), `check-stories.js` (Family Stories, Branches and Settings, with `stories_fixtures.py`), `test_findings.py` and `check-findings.js` (findings grouped by source, with `findings_fixtures.py`) |
-| `tools/` | Map fonts and styles, Street View viewpoints, `backfill-discoveries.py`, `build-theme-fonts.py` (copies the heritage styles' free fonts from `@fontsource`), `backfill-occupations.py` (suggestions only) |
+| `tools/` | Map fonts and styles, Street View viewpoints, `backfill-discoveries.py`, `build-theme-fonts.py` (copies the heritage styles' free fonts from `@fontsource`), `backfill-occupations.py` (suggestions only), and the highlight tools: `suggest-highlights.py` (suggestions only), `regions-from-baked.py` (recovers painted boxes as regions), `check-highlights.py` (the contact sheet; reports, never decides), `make-sample-census.py` (the sample's made-up census page) |
 | `channels.json` | Which engine version each channel (canary, beta, stable) builds with |
 | `sites.json` | Sites to notify when `channels.json` changes |
 | `VERSION`, `CHANGELOG.md` | Current version and release notes |
@@ -89,6 +89,7 @@ node tests/check-themes.js              # every page in every style, desktop and
 python3 tests/test_occupations.py       # occupations: the rules, the data checks, the browser script against the build, off means unchanged, Stuart, the timeline, the backfill
 node tests/check-occupations.js         # the Occupation line, the evidence panel, the map pin, German; SHOTS=dir for screenshots
 python3 tests/test_media.py             # archival media: the asset table, assets.json checks, highlights, privacy, off means unchanged
+python3 tests/test_highlight_tools.py   # the highlight tools: recovering painted boxes, the contact sheet (needs Pillow: pip install pillow)
 node tests/check-media.js               # the archival viewer from every page; SHOTS=dir for screenshots
 node tests/check-archival-wiring.js     # every archival picture wired; DIST=path for a real site built with media.viewer on
 node tests/check-stories.js             # Family Stories at 1, 2, 6 and 20 stories, Branches, the gear and Settings; SHOTS=dir for screenshots

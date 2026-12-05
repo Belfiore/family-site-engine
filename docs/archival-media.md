@@ -152,7 +152,35 @@ Locating regions (reading the handwriting, the layout, OCR) is not done in the b
 5. **The regions**: a `rect` or `polygon` for each person's line or the fact that matters, with `"verification": "unchecked"` and `"locatedBy": "stuart"`, written into `data/assets.json`. The owner checks each against the page and marks it `verified` with `verifiedBy` and `method`.
 6. **What he could not place**, noted, and left out of `highlights`.
 
-`tools/suggest-highlights.py --site <site>` helps with step 5: it lists, for each document, the people to look for, and when OCR (`tesseract`) is installed it suggests a box where a surname appears. It writes `highlights.suggestions.json` only (never published), marks every suggestion `unchecked`, skips living people, photographs and baked pictures, and never edits a data file. Without OCR it suggests no boxes.
+### The tools
+
+Three scripts in `tools/` help with the regions. They are for the researcher, in the family's own site repository. None of them edits a picture or a data file, none of them marks anything verified by its own judgment, and what they write is never published (the build leaves out `highlights.suggestions.json`, `highlights.check.html` and any `*.regions.json`). Two of them open pictures and need Pillow, which the site build does not:
+
+```sh
+python3 -m pip install pillow
+```
+
+**Recover the boxes of a marked copy.** When a record's picture has its boxes painted in (a baked file) and the clean original of the same capture exists at the same pixel size, the boxes do not have to be placed again by eye:
+
+```sh
+python3 path/to/engine/tools/regions-from-baked.py --baked images/records/page-highlighted.jpg --clean images/records/page.jpg --out page.regions.json
+python3 path/to/engine/tools/regions-from-baked.py --baked images/records/page-highlighted.jpg --clean images/records/page.jpg --out page.regions.json --verified-by "The owner's name"
+```
+
+It compares the two pictures and writes each painted box as a region in fractions of the clean file. Without `--verified-by` the regions are `unchecked`, like any new region. With it they are `verified` with `"method": "recovered-from-published-marked-copy"`: the one case where a region may arrive verified, because the box was already on the published site in exactly this place. `label`, `transcription` and `supports.personId` are left for the researcher to fill in. It refuses, and says why, when the two pictures are not the same size, when they do not differ or differ all over (another scan, another crop, a re-processed copy), and when the difference is not box shaped. A box that covers 85% of the page or more is never recovered. It exits 0 when it recovered at least one box and 2 when it refused.
+
+**Check every region against its words.** Before a pull request that adds or changes regions:
+
+```sh
+python3 path/to/engine/tools/check-highlights.py --site . --out highlights.check.html
+python3 path/to/engine/tools/check-highlights.py --site . --asset census-1881-leeds --out highlights.check.html
+python3 path/to/engine/tools/check-highlights.py --site . --regions page.regions.json --out highlights.check.html
+python3 path/to/engine/tools/check-highlights.py --site . --ocr --out highlights.check.html
+```
+
+It crops each region out of its clean picture, with one line of the page above and below and the band of column headings when it finds one, and writes a single HTML contact sheet: the crop with the region outlined (on the crop, never on the site's picture), the words it should contain (`transcription`), the person it supports (by id), the region's id and the share of the picture it covers. It flags a region that is not usable or over the size cap, one with no transcription, and one that marks a person without `supports.personId`. A region that supports a living person, or one the tree does not show, is listed by id with no crop and no words, because the sheet is shared in a pull request. `--regions` checks the output of the recovery tool before it is in the data. `--ocr` adds a second opinion from `tesseract` when it is installed: it can cross-check printed text, it cannot read handwriting, and it never places or moves a box. The script reports and never decides: its exit code is always 0, and the owner reads the sheet. Attach the sheet to the pull request.
+
+**Suggestions.** `tools/suggest-highlights.py --site <site>` lists, for each document, the people to look for, and when OCR (`tesseract`) is installed it suggests a box where a surname appears. The surname is matched loosely, as the contact sheet's OCR is: upper and lower case are the same, accents are folded, and a name of five letters or more may be a letter out (one of nine or more, two). It writes `highlights.suggestions.json` only (never published), marks every suggestion `unchecked`, skips living people, photographs, baked pictures and records flagged `"highlightsNeeded": false`, and never edits a data file. Without OCR it suggests no boxes.
 
 ## For other scripts
 
@@ -169,6 +197,7 @@ FamilyMediaViewer.asset(path)     // a promise of the asset the build made for a
 
 `build/media.py` (the table, the checks, what the browser gets), `engine/media-selectors.json` (the one list), `engine/media-viewer.js` and `.css`, `schema/family-data.schema.json` (`asset`, `highlight`, `assetsFile`), `tools/suggest-highlights.py`.
 
+- `python3 tests/test_highlight_tools.py`: the recovery tool on a made-up pair of pictures (the boxes come back where they were painted, and each case it must refuse), the contact sheet, the looser name match, and the sample's census page. The tests that open a picture need Pillow and are skipped without it.
 - `python3 tests/test_media.py`: the table, the checks, the size cap, the new asset fields, what is published, privacy, the highlights report, the suggestion tool, the words, and off means unchanged.
 - `node tests/check-media.js`: the viewer from the tree, the map, the timeline, a Markdown story and a page of the site's own; highlights, the toggle, alignment at 1, 2 and 4 times and after a pan, zoom at the pointer, the pan limit, previous and next, the keys, a swipe, the panel, Escape, a phone, less motion, German, a living person. Made-up data only (`tests/media_fixtures.py`).
 - `DIST=path node tests/check-archival-wiring.js`: every archival picture on a built site is wired (fails otherwise), and the ones that need data are listed. Without `DIST` it checks the made-up site.
