@@ -298,8 +298,8 @@ class TestContactSheet(unittest.TestCase):
 class TestLooseMatch(unittest.TestCase):
     """Case and accents never count; a longer name may be a letter or two out; a short one must match."""
     def test_the_rule(self):
-        for a, b in (('Hartley', 'HARTLEY,'), ('Hartley', 'hartly'), ('Müller', 'Muller'), ('Circelli', 'Circèlli'), ('Vigliotti', 'Vigliotto'),
-                     ('Vigliotti', 'Viglioti'), ('Smith', 'Smyth'), ('Kohlmann', 'Kohlman'), ('Weiß', 'Weiss')):
+        for a, b in (('Hartley', 'HARTLEY,'), ('Hartley', 'hartly'), ('Müller', 'Muller'), ('Moreau', 'Moréau'), ('Pemberton', 'Pembertan'),
+                     ('Pemberton', 'Pemberon'), ('Smith', 'Smyth'), ('Hoffmann', 'Hoffman'), ('Weiß', 'Weiss')):
             self.assertTrue(media.loosely(a, b), (a, b))
         for a, b in (('Lee', 'Leo'), ('Hart', 'Hurt'), ('Hartley', 'Bartlett'), ('Moreau', 'Moore'), ('Smith', ''), ('', ''), ('Hartley', 'Hardcastle')):
             self.assertFalse(media.loosely(a, b), (a, b))

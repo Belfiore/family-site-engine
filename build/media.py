@@ -178,7 +178,7 @@ def check(site, cfg, by_person=None, source_ids=None, places=None):
 
 
 def fold(s):
-    """Words for comparing: lower case, accents folded (Müller and Muller, Circelli and Circèlli are the same word),
+    """Words for comparing: lower case, accents folded (Müller and Muller, Moreau and Moréau are the same word),
     everything that is not a letter or a digit turned into a space."""
     s = unicodedata.normalize('NFKD', str(s or ''))
     s = ''.join(c for c in s if not unicodedata.combining(c)).lower().replace('ß', 'ss')
@@ -200,7 +200,7 @@ def edit_distance(a, b, most=3):
 
 def loosely(a, b):
     """True when two words are the same name read a little differently: case and accents do not count, and a word of
-    five letters or more may be one letter out, one of nine or more two (Hartley and Hartly, Vigliotti and Vigliotto).
+    five letters or more may be one letter out, one of nine or more two (Hartley and Hartly, Pemberton and Pembertan).
     Shorter words must match exactly, or every short word would match every other. For the research tools, which
     compare what a page says with what OCR or a clerk made of it; nothing a visitor sees is decided by this."""
     a, b = fold(a).replace(' ', ''), fold(b).replace(' ', '')
