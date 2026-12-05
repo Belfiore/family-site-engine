@@ -65,9 +65,9 @@ def header_band(im, x0, x1, top):
     from PIL import Image
     if top < 12 or x1 - x0 < 40: return None
     strip = im.crop((x0, 0, x1, top)).convert('L')
-    paper = sorted(strip.resize((64, 64)).getdata())[int(64 * 64 * 0.7)]            # the paper is the common, lighter tone
+    paper = sorted(strip.resize((64, 64)).tobytes())[int(64 * 64 * 0.7)]            # the paper is the common, lighter tone (one byte a pixel in 'L')
     dark = strip.point(lambda v: 255 if v < paper - 28 else 0)
-    rows = list(dark.resize((1, strip.size[1]), Image.BOX).getdata())               # for each row, how much of it is dark
+    rows = list(dark.resize((1, strip.size[1]), Image.BOX).tobytes())               # for each row, how much of it is dark
     rules, y = [], 0
     while y < len(rows):
         if rows[y] >= 0.7 * 255:

@@ -222,7 +222,8 @@ class TestContactSheet(unittest.TestCase):
         self.assertGreater(im.size[0], 1000)
         self.assertGreater(im.size[1], 3 * 50, 'the region, a line above, a line below, and the headings')
         self.assertLess(im.size[1], 0.3 * full.size[1], 'a crop, not the page')
-        red = sum(1 for r, g, b in im.convert('RGB').resize((200, 60)).getdata() if r > 150 and g < 90 and b < 90)
+        px = im.convert('RGB').resize((200, 60)).tobytes()                               # r, g, b for each pixel in turn
+        red = sum(1 for i in range(0, len(px), 3) if px[i] > 150 and px[i + 1] < 90 and px[i + 2] < 90)
         self.assertGreater(red, 20, 'the region is outlined on the crop')
 
     def test_the_site_picture_is_never_touched(self):
