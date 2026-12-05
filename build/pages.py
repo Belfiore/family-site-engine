@@ -638,6 +638,11 @@ def render_engine_page(kind, template, cfg, ctx, extra=None):
         css = css + [c for c in extra_assets['css'] if c not in css]
         at = js.index(extra_assets['before'])
         js = js[:at] + [j for j in extra_assets['js'] if j not in js] + js[at:]
+        # the box on an occupation's evidence asks FamilyHighlights, the one rule for a region, which is in media-viewer.js.
+        # The tree always has that script; the map gets it here, and only on a site whose evidence has such a box.
+        if kind == 'map' and cfg.get('_occupation_boxes') and 'media-viewer.js' not in js:
+            at = js.index('occupations.js')
+            js = js[:at] + ['media-viewer.js'] + js[at:]
     head += ['<link rel="stylesheet" href="%s%s">' % (ctx['base'], c) for c in css]
     if cfg.get('_media') and 'media-viewer.css' not in css:
         head += media_css(cfg, ctx)

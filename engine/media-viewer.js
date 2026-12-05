@@ -20,10 +20,53 @@
  * over the picture inside the same transform, so they stay on their words at every zoom. The picture is never changed.
  * Markup: #lightbox, #lbImg and .lb-text are kept from the tree's earlier viewer, which the sites' own tests read.
  * See docs/archival-media.md.
+ *
+ * FamilyHighlights, below, is the one place the browser keeps the rules for a region: the viewer, a picture in a page
+ * and the box on an occupation's evidence (occupations.js) all ask it, so they cannot disagree.
+ *
+ *   FamilyHighlights.area(region)      the share of the picture the region's bounding box covers, or null when the
+ *                                      region is missing or not usable
+ *   FamilyHighlights.tooBig(region)    true when that share is the limit or more: the region marks the page, not the
+ *                                      evidence, and is never drawn (build/media.py has the same rule, too_large)
+ *   FamilyHighlights.drawable(region)  true only for a usable region under the limit. Nothing else is ever drawn:
+ *                                      a missing region is no box, never the whole picture
+ *   FamilyHighlights.maxArea()         the limit: 0.85, or the site's own media.highlightMaxArea
  */
 (function () {
     'use strict';
+    if (window.FamilyHighlights) return;
+    var MAX_AREA = 0.85;            // the same number as HIGHLIGHT_MAX_AREA in build/media.py (tests/test_media.py holds them together)
+    function num(v) { return typeof v === 'number' && isFinite(v); }
+    function settings() { return (window.FamilySite || {}).highlights || {}; }
+    function maxArea() { var v = settings().maxArea; return num(v) && v > 0 && v <= 1 ? v : MAX_AREA; }
+    function area(r) {
+        if (!r || typeof r !== 'object') return null;
+        if (r.type === 'rect') {
+            if (!(num(r.x) && num(r.y) && num(r.w) && num(r.h))) return null;
+            if (r.x < 0 || r.y < 0 || r.w <= 0 || r.h <= 0 || r.x + r.w > 1.0001 || r.y + r.h > 1.0001) return null;
+            return r.w * r.h;
+        }
+        if (r.type === 'polygon' && Array.isArray(r.points) && r.points.length >= 3) {
+            var x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+            for (var i = 0; i < r.points.length; i++) {
+                var p = r.points[i];
+                if (!(Array.isArray(p) && p.length === 2 && num(p[0]) && num(p[1]) && p[0] >= 0 && p[0] <= 1 && p[1] >= 0 && p[1] <= 1)) return null;
+                x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]);
+            }
+            return (x1 - x0) * (y1 - y0);
+        }
+        return null;
+    }
+    function tooBig(r) { var a = area(r); return a !== null && a >= maxArea() - 1e-9; }
+    window.FamilyHighlights = {
+        MAX_AREA: MAX_AREA, maxArea: maxArea, area: area, tooBig: tooBig,
+        drawable: function (r) { return area(r) !== null && !tooBig(r); }
+    };
+})();
+(function () {
+    'use strict';
     if (window.FamilyMediaViewer) return;
+    var HL = window.FamilyHighlights;
     var I = window.FamilyI18n, doc = document, html = doc.documentElement;
     var me = doc.currentScript, ROOT = '/';
     try { if (me && me.src) ROOT = new URL('../../', me.src).pathname; } catch (_) {}
@@ -365,8 +408,14 @@
         if (!again || !V.tab) V.tab = m.transcription ? 'transcription' : m.translation ? 'translation' : m.summary ? 'summary' : null;
         side();
     }
+    // the regions of an item that are drawn: none on a baked picture, and never one that is unusable or covers the page.
+    // The overlay, the list of findings and "Show the passage" all read this, so a region is in all three or in none.
+    function regions(m) {
+        if (!m || m.bakedHighlight) return [];
+        return (m.highlights || []).filter(function (h) { return h && HL.drawable(h.region); });
+    }
     function highlights(m) {
-        var hs = m.highlights || [];
+        var hs = regions(m);
         var baked = !!m.bakedHighlight;
         el.hlToggle.hidden = !hs.length && !baked;
         el.hlToggle.disabled = baked;
@@ -383,12 +432,12 @@
     function wanted() {
         if (!V.want || !V.iw || el.stage.classList.contains('is-loading')) return;
         var w = V.want, m = V.current || {};
-        if (!(m.highlights || []).some(function (x) { return x.id === w; })) return;       // not verified, or held back: the picture as usual
+        if (!regions(m).some(function (x) { return x.id === w; })) return;       // not verified, held back or too large to draw: the picture fitted, as usual
         V.want = null;
         select(w, true);
     }
     function select(id, move) {
-        var m = V.current || {}, h = (m.highlights || []).filter(function (x) { return x.id === id; })[0];
+        var m = V.current || {}, h = regions(m).filter(function (x) { return x.id === id; })[0];
         if (!h) return;
         V.sel = id;
         Array.prototype.forEach.call(el.hl.querySelectorAll('[data-hl]'), function (g) { g.classList.toggle('is-selected', g.getAttribute('data-hl') === id); });
@@ -422,7 +471,7 @@
         if (pick(m, 'establishes')) out += row(I.t('media.establishes'), para(pick(m, 'establishes')));
         if (pick(m, 'significance')) out += row(I.t('media.significance'), para(pick(m, 'significance')));
         if (m.language) out += row(I.t('media.language'), para(I.has && I.has('lang.' + m.language) ? I.t('lang.' + m.language) : m.language));
-        var hs = (m.highlights || []).filter(function () { return !m.bakedHighlight; });
+        var hs = regions(m);
         if (hs.length) {
             out += row(I.t('media.findings'), '<p class="mv-hint">' + esc(I.t('media.findingHint')) + '</p><ul class="mv-findings">' + hs.map(function (h) {
                 var on = V.sel === h.id;
@@ -519,7 +568,7 @@
             var asset = findAsset(t || {}, { file: img.getAttribute('src'), thumb: img.getAttribute('src') });
             if (a && isImageHref(a.getAttribute('href') || '') && !asset) asset = findAsset(t || {}, { file: a.getAttribute('href') });
             if (!asset) img.setAttribute('data-mv-needs', 'data');
-            else if (asset.highlights && asset.highlights.length && !asset.bakedHighlight) inline(img, asset);
+            else if (regions(asset).length) inline(img, asset);
         });
     }
     function openFrom(img) {
@@ -581,8 +630,8 @@
         }
         var svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
         svg.setAttribute('viewBox', '0 0 1 1'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('class', 'mv-inline');
-        svg.innerHTML = asset.highlights.map(function (h) {
-            var r = h.region || {};
+        svg.innerHTML = regions(asset).map(function (h) {
+            var r = h.region;
             return r.type === 'rect' ? '<rect x="' + r.x + '" y="' + r.y + '" width="' + r.w + '" height="' + r.h + '"/>' :
                 r.type === 'polygon' ? '<polygon points="' + r.points.map(function (p) { return p[0] + ',' + p[1]; }).join(' ') + '"/>' : '';
         }).join('');

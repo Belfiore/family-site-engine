@@ -89,6 +89,8 @@ def browser_settings(cfg, version, base, data_urls, kb_url):
         out['access'] = {'logout': '/__gate/logout'}
     if cfg.get('_media'):           # only a site with the archival viewer on (media.viewer) has this key
         out['media'] = cfg['_media']
+    hl = media.browser_highlights(cfg)      # only a site that sets one of the highlight settings has this key
+    if hl: out['highlights'] = hl
     lang = i18n.settings(cfg)
     if lang['active']:      # likewise only a site that sets a language other than English, or more than one
         out['language'] = {'default': lang['default'], 'available': lang['available']}

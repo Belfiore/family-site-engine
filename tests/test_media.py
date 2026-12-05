@@ -45,6 +45,18 @@ class Case(unittest.TestCase):
         fn(doc)
         with open(p, 'w', encoding='utf-8') as f: json.dump(doc, f)
 
+    def config(self, fn, site=None):
+        p = os.path.join(site or self.site, 'site.config.json')
+        with open(p, encoding='utf-8') as f: c = json.load(f)
+        fn(c)
+        with open(p, 'w', encoding='utf-8') as f: json.dump(c, f, indent=1)
+
+    def people(self, fn, site=None):
+        p = os.path.join(site or self.site, 'data', 'people.json')
+        with open(p, encoding='utf-8') as f: doc = json.load(f)
+        fn({x['id']: x for x in doc['people']})
+        with open(p, 'w', encoding='utf-8') as f: json.dump(doc, f)
+
     def check(self):
         cfg = self.cfg()
         return validate.validate_site(self.site, cfg)
@@ -86,6 +98,26 @@ class TestTable(Case):
         self.assets(lambda d: d['assets'].append({'id': 'x', 'file': 'images/records/census-1881-leeds-large-highlighted.png'}))
         a = media.derive(self.site, self.cfg())['images/records/census-1881-leeds-large-highlighted.png']
         self.assertTrue(a['bakedHighlight'])
+
+    def test_a_boxed_file_is_baked_too_unless_the_data_says_otherwise(self):
+        rec = os.path.join(self.site, 'images', 'records')
+        for name in ('census-1881-leeds-boxed.png', 'census-1881-leeds-BOXED-2.png', 'postbox-photo.png'):
+            shutil.copy(os.path.join(rec, 'census-1881-leeds.png'), os.path.join(rec, name))
+        self.assets(lambda d: d['assets'].extend([
+            {'id': 'boxed', 'file': 'images/records/census-1881-leeds-boxed.png'},
+            {'id': 'boxed-upper', 'file': 'images/records/census-1881-leeds-BOXED-2.png'},
+            {'id': 'postbox', 'file': 'images/records/postbox-photo.png'}]))
+        t = media.derive(self.site, self.cfg())
+        self.assertTrue(t['images/records/census-1881-leeds-boxed.png']['bakedHighlight'])
+        self.assertTrue(t['images/records/census-1881-leeds-BOXED-2.png']['bakedHighlight'], 'whatever the case of the name')
+        self.assertTrue(t['images/records/census-1881-leeds-large-highlighted.png']['bakedHighlight'], 'the older name still counts')
+        self.assertNotIn('bakedHighlight', t['images/records/postbox-photo.png'], 'only the whole word boxed, not a name that happens to hold box')
+        # a clean file that happens to carry the name: the data says so, and the name no longer decides
+        self.assets(lambda d: d['assets'][2].update(bakedHighlight=False))
+        t = media.derive(self.site, self.cfg())
+        self.assertIs(t['images/records/census-1881-leeds-boxed.png']['bakedHighlight'], False)
+        assets, _ = media.public(self.site, self.cfg(), t)
+        self.assertFalse(assets['images/records/census-1881-leeds-boxed.png'].get('bakedHighlight'), 'and the browser is not told it is baked')
 
 
 # ---------------------------------------------------------------------------------------------- the checks
@@ -142,6 +174,91 @@ class TestChecks(Case):
 
     def test_the_schema_is_checked(self):
         self.bad(lambda d: d['assets'][0].update(type='painting'), 'type')
+
+
+# ---------------------------------------------------------------------------------------------- the size cap
+class TestSizeCap(Case):
+    """A region marks the evidence, never the page: one that covers 85% of the picture or more is never drawn, the
+    build says which, and nothing stops. The rule runs on every site, with or without data/assets.json."""
+    BIG = {'id': 'h-page', 'label': 'The whole page', 'region': {'type': 'rect', 'x': 0.02, 'y': 0.02, 'w': 0.96, 'h': 0.96},
+           'verification': 'verified', 'verifiedBy': 'the sample owner', 'method': 'read against the page'}
+
+    def test_the_helper(self):
+        rect = lambda w, h: {'type': 'rect', 'x': 0, 'y': 0, 'w': w, 'h': h}
+        self.assertAlmostEqual(media.region_area(rect(0.5, 0.2)), 0.1)
+        self.assertFalse(media.too_large(rect(0.9, 0.9)), '81% is under the limit')
+        self.assertTrue(media.too_large(rect(1, 0.85)), 'the limit itself is too large')
+        self.assertTrue(media.too_large(rect(1, 1)))
+        tri = {'type': 'polygon', 'points': [[0, 0], [1, 0], [1, 1]]}
+        self.assertEqual(media.region_area(tri), 1, 'a polygon is measured by the box around it')
+        self.assertTrue(media.too_large(tri))
+        for broken in (None, {}, {'type': 'rect', 'x': 0, 'y': 0, 'w': 2, 'h': 2}, {'type': 'circle'}):
+            self.assertIsNone(media.region_area(broken))
+            self.assertFalse(media.too_large(broken), 'a region that is not usable is a different problem, with its own message')
+        self.assertTrue(media.too_large(rect(0.8, 0.8), 0.5), 'a site can set its own limit')
+
+    def test_the_browser_keeps_the_same_number(self):
+        import re
+        js = read(ROOT, 'engine', 'media-viewer.js')
+        m = re.search(r'var MAX_AREA = ([0-9.]+);', js)
+        self.assertTrue(m, 'FamilyHighlights keeps the limit in MAX_AREA')
+        self.assertEqual(float(m.group(1)), media.HIGHLIGHT_MAX_AREA)
+
+    def test_too_large_is_not_passed_on_and_the_build_says_which(self):
+        self.assets(lambda d: d['assets'][0]['highlights'].append(dict(self.BIG)))
+        r = self.check()
+        self.assertEqual(r['errors'], [], 'a warning, never an error')
+        w = [x for x in r['warnings'] if 'h-page' in x]
+        self.assertEqual(len(w), 1, r['warnings'])
+        for words in ('census-1881-leeds-large', 'h-page', '92%', '85%', 'not drawn'):
+            self.assertIn(words, w[0])
+        assets, _ = media.public(self.site, self.cfg())
+        ids = [h['id'] for h in assets['images/records/census-1881-leeds-large.png']['highlights']]
+        self.assertEqual(ids, ['h-thomas', 'h-mary'], 'the others are drawn as before')
+        code, log = build(self.site, self.out)
+        self.assertEqual(code, 0, log)
+        self.assertIn('warning: assets.json census-1881-leeds-large.highlights.h-page', log)
+        self.assertNotIn('h-page', read(self.out, 'media-assets.json'))
+
+    def test_a_site_can_set_its_own_limit(self):
+        self.config(lambda c: c['media'].update(highlightMaxArea=0.01))
+        r = self.check()
+        self.assertTrue(any('h-thomas' in w and 'limit is 1%' in w for w in r['warnings']), r['warnings'])
+        assets, _ = media.public(self.site, self.cfg())
+        ids = [h['id'] for h in assets['images/records/census-1881-leeds-large.png'].get('highlights') or []]
+        self.assertNotIn('h-thomas', ids)
+        code, log = build(self.site, self.out)
+        self.assertEqual(code, 0, log)
+        self.assertIn('"maxArea": 0.01', read(self.out, 'site-config.js'), 'the browser is told, for the boxes it draws from people.json')
+        self.config(lambda c: c['media'].update(highlightMaxArea=7))
+        r = self.check()
+        self.assertTrue(any('media.highlightMaxArea' in w for w in r['warnings']), r['warnings'])
+        self.assertEqual(media.max_area(self.cfg()), media.HIGHLIGHT_MAX_AREA, 'a number that makes no sense is not used')
+
+    def test_a_site_without_the_setting_has_no_new_key(self):
+        code, log = build(self.site, self.out)
+        self.assertEqual(code, 0, log)
+        self.assertNotIn('"highlights"', read(self.out, 'site-config.js'))
+
+    def test_the_box_on_an_occupation_is_checked_with_no_assets_json(self):
+        """media.check ran only for a site with data/assets.json. No live site has one, so nothing was checked."""
+        os.remove(os.path.join(self.site, 'data', 'assets.json'))
+        r = self.check()
+        self.assertEqual([w for w in r['warnings'] if 'not drawn' in w], [], 'the sample\'s own box is a small one')
+        def whole(by):
+            ev = [e for o in by['thomas-hartley']['occupations'] for e in o.get('evidence') or [] if (e.get('image') or {}).get('highlight')]
+            self.assertTrue(ev, 'the sample has an occupation with a box on its evidence')
+            ev[0]['image']['highlight'] = {'x': 0, 'y': 0, 'w': 1, 'h': 1}
+        self.people(whole)
+        r = self.check()
+        self.assertEqual(r['errors'], [])
+        w = [x for x in r['warnings'] if 'not drawn' in x]
+        self.assertEqual(len(w), 1, r['warnings'])
+        for words in ('thomas-hartley.occupations[', 'image.highlight', 'asset images-records-census-1881-leeds', '100%'):
+            self.assertIn(words, w[0])
+        code, log = build(self.site, self.out)
+        self.assertEqual(code, 0, log)
+        self.assertIn('image.highlight (asset images-records-census-1881-leeds)', log)
 
 
 # ---------------------------------------------------------------------------------------------- what the browser gets
@@ -213,13 +330,34 @@ class TestBuild(Case):
         self.assertEqual(code, 0, log)
         self.assertFalse(os.path.exists(os.path.join(self.out, 'media-assets.json')))
         self.assertNotIn('"media"', read(self.out, 'site-config.js'))
-        for name in ('archive.html', 'index.html', 'map.html', 'story-the-census.html', 'moreau.html'):
+        for name in ('archive.html', 'index.html', 'story-the-census.html', 'moreau.html'):
             page = read(self.out, name)
             self.assertNotIn('media-viewer', page, name)
             self.assertNotIn('data-asset=', page, name)
         tree = read(self.out, 'family-tree.html')
         self.assertIn('media-viewer.js', tree)
         self.assertNotIn('id="lightbox"', tree, 'the viewer makes its own markup')
+        # the map: no stylesheet and no marked picture either. It has the script only on a site whose occupation evidence
+        # has a box on its picture (the sample has one), because the rule for that box (FamilyHighlights) is in that script.
+        page = read(self.out, 'map.html')
+        self.assertNotIn('media-viewer.css', page)
+        self.assertNotIn('data-asset=', page)
+        self.assertEqual(page.count('media-viewer.js'), 1)
+        self.assertLess(page.index('media-viewer.js'), page.index('occupations.js'))
+
+    def test_off_and_no_box_on_any_occupation_leaves_the_map_as_it_was(self):
+        off = media_fixtures.make(os.path.join(self.tmp, 'off'), on=False)
+        def no_boxes(by):
+            for person in by.values():
+                for o in person.get('occupations') or []:
+                    for e in o.get('evidence') or []:
+                        (e.get('image') or {}).pop('highlight', None)
+        self.people(no_boxes, off)
+        code, log = build(off, self.out)
+        self.assertEqual(code, 0, log)
+        page = read(self.out, 'map.html')
+        self.assertIn('occupations.js', page)
+        self.assertNotIn('media-viewer', page)
 
     def test_off_with_no_assets_json_is_the_same_as_the_sample_today(self):
         """The sample site (no media key, no assets.json) builds every page but the tree byte for byte as the

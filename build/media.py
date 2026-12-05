@@ -28,7 +28,13 @@ ID = re.compile(r'^[a-z0-9][a-z0-9-]*$')
 DATE = re.compile(r'^\d{4}(-\d{2}(-\d{2})?)?$')
 TYPES = ('photo', 'document', 'clipping', 'map', 'other')
 VERIFICATION = ('unchecked', 'verified', 'disputed')
-BAKED_NAME = re.compile(r'highlight', re.I)
+BAKED_NAME = re.compile(r'highlight|boxed', re.I)      # the two names the research bots gave a picture with boxes painted in
+# A region marks the evidence, never the page. One whose bounding box covers this share of the picture or more is not
+# drawn anywhere (the viewer, a picture in a page, an occupation's evidence), and the build says so. A site may set its
+# own share in media.highlightMaxArea. The browser's copy of the rule is FamilyHighlights.tooBig in engine/media-viewer.js.
+HIGHLIGHT_MAX_AREA = 0.85
+MAX_REGIONS = 8                 # more boxes than this on one picture is a wall of boxes: the build warns
+RECORD_TYPES = ('census', 'manifest', 'register', 'certificate', 'service', 'directory', 'newspaper', 'memorial', 'papers', 'photo', 'other')
 HERE = os.path.dirname(os.path.abspath(__file__))
 SELECTORS_FILE = os.path.join(os.path.dirname(HERE), 'engine', 'media-selectors.json')
 # the fields an assets.json entry, a media entry and the browser share; _de and the like ride along with each
@@ -154,13 +160,57 @@ def derive(site, cfg, people=None, sources=None, assets_doc=None):
 
 
 def check(site, cfg, by_person=None, source_ids=None, places=None):
-    """(errors, warnings) for data/assets.json. A site without one has nothing to check."""
-    errors, warnings = [], []
+    """(errors, warnings). data/assets.json is checked when the site has one; the rules for regions (region_warnings)
+    are checked on every site, with or without that file."""
     try:
         doc = _load(site, cfg, 'assets.json')
     except ValueError as e:
         return ['data/assets.json is not valid JSON: %s' % e], []
-    if doc is None: return errors, warnings
+    errors, warnings = check_assets_file(site, doc, by_person, source_ids, places) if doc is not None else ([], [])
+    if by_person is None:
+        by_person = {p['id']: p for p in (_load(site, cfg, 'people.json') or {}).get('people') or [] if isinstance(p, dict) and p.get('id')}
+    return errors, warnings + region_warnings(site, cfg, by_person, doc)
+
+
+def pct(a):
+    """A share of the picture as a whole percentage, for a message."""
+    return '%d%%' % round(a * 100)
+
+
+def region_warnings(site, cfg, by_person, assets_doc=None):
+    """What the build says about regions, on every site: the asset table as derived (so a site with no assets.json is
+    looked at too) and the box on an occupation's evidence. Warnings only; none of these stops a build."""
+    out, limit = [], max_area(cfg)
+    own = ((cfg or {}).get('media') or {}).get('highlightMaxArea')
+    if own is not None and max_area({'media': {'highlightMaxArea': own}}) != own:
+        out.append('media.highlightMaxArea: %r is not a number above 0 and up to 1, so the engine\'s own limit (%s) is used' % (own, HIGHLIGHT_MAX_AREA))
+    try: table = derive(site, cfg, list(by_person.values()), None, assets_doc if assets_doc is not None else {})
+    except (OSError, ValueError): return out          # a data file that cannot be read: the build's own checks say so
+    for k, a in table.items():
+        for h in a.get('highlights') or []:
+            if not isinstance(h, dict): continue
+            area = region_area(h.get('region'))
+            if area is not None and too_large(h['region'], limit):
+                out.append('assets.json %s.highlights.%s: the region covers %s of the picture (the limit is %s), so it is not drawn. '
+                           'A region marks the evidence, never the page' % (a.get('id'), h.get('id'), pct(area), pct(limit)))
+    for pid, p in by_person.items():
+        for i, o in enumerate(p.get('occupations') or []):
+            for j, e in enumerate((o or {}).get('evidence') or []):
+                im = e.get('image') if isinstance(e, dict) else None
+                hl = im.get('highlight') if isinstance(im, dict) else None
+                if not isinstance(hl, dict) or not im.get('file'): continue
+                rg = dict(hl, type='rect')
+                area = region_area(rg)
+                if area is not None and too_large(rg, limit):
+                    aid = (table.get(norm(im['file'])) or {}).get('id') or norm(im['file'])
+                    out.append('%s.occupations[%d].evidence[%d].image.highlight (asset %s): the box covers %s of the picture (the limit is %s), so it is not drawn. '
+                               'A box marks the evidence, never the page' % (pid, i, j, aid, pct(area), pct(limit)))
+    return out
+
+
+def check_assets_file(site, doc, by_person=None, source_ids=None, places=None):
+    """(errors, warnings) for data/assets.json itself: its shape, its ids and files, and what its entries point at."""
+    errors, warnings = [], []
     import validate
     root = validate.schema('family-data.schema.json')
     c = validate.Checker(root)
@@ -213,6 +263,39 @@ def check(site, cfg, by_person=None, source_ids=None, places=None):
     return errors, warnings
 
 
+def region_area(r):
+    """The share of the picture a region's bounding box covers (0 to 1), or None for a region that is not usable."""
+    if region_problem(r): return None
+    if r['type'] == 'rect': return r['w'] * r['h']
+    xs, ys = [p[0] for p in r['points']], [p[1] for p in r['points']]
+    return (max(xs) - min(xs)) * (max(ys) - min(ys))
+
+
+def max_area(cfg):
+    """The size cap for this site: media.highlightMaxArea when it is a number above 0 and up to 1, else the engine's."""
+    v = ((cfg or {}).get('media') or {}).get('highlightMaxArea')
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 < v <= 1 else HIGHLIGHT_MAX_AREA
+
+
+def browser_highlights(cfg):
+    """What the browser needs to know about highlights that is not the engine's default (FamilySite.highlights): empty
+    for a site that sets none of the highlight settings, so its settings file is as it was."""
+    out = {}
+    if max_area(cfg) != HIGHLIGHT_MAX_AREA: out['maxArea'] = max_area(cfg)
+    return out
+
+
+def too_large(r, limit=HIGHLIGHT_MAX_AREA):
+    """True for a region that covers so much of the picture that it marks the page, not the evidence. Never drawn."""
+    a = region_area(r)
+    return a is not None and a >= limit - 1e-9
+
+
+def highlights_on(cfg):
+    """False only when the owner has switched every highlight off (media.highlights: false)."""
+    return ((cfg or {}).get('media') or {}).get('highlights') is not False
+
+
 def region_problem(r):
     """Why a region is not usable, or None."""
     if not isinstance(r, dict): return 'missing'
@@ -262,6 +345,7 @@ def public(site, cfg, table=None):
     sources = {s['id']: s for s in sdoc.get('sources') or [] if isinstance(s, dict) and s.get('id')}
     table = table if table is not None else derive(site, cfg, list(people.values()), list(sources.values()))
     tree = (cfg.get('pages') or {}).get('tree')
+    limit = max_area(cfg)
     report = {'awaiting': [], 'withheld': [], 'baked': []}
     out = {}
     for k, a in table.items():
@@ -294,7 +378,7 @@ def public(site, cfg, table=None):
             sp = (h.get('supports') or {}).get('personId')
             if sp and (not _shown(people.get(sp), cfg) or (people.get(sp) or {}).get('isLiving')):
                 report['withheld'].append(dict(item, reason='supports a person the site does not show in full')); continue
-            if region_problem(h.get('region')): continue
+            if region_problem(h.get('region')) or too_large(h['region'], limit): continue       # the page, not the evidence: never drawn (check() says so)
             hs.append({x: h[x] for x in ('id', 'label', 'region', 'transcription', 'supports') if h.get(x) not in (None, '', {})})
         if hs and a.get('type') != 'photo':
             b['highlights'] = hs

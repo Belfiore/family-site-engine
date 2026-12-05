@@ -276,7 +276,7 @@ Optional. What a site knows about its archival pictures beyond `media`: a descri
 | `sourceIds`, `personIds` | | Ids in `sources.json` and `people.json`. Joined with what `media` already says. |
 | `originalUrl` | | The record at its archive (`https://`). |
 | `establishes`, `significance` | | What the record proves, in words Stuart can defend, and why it matters. |
-| `bakedHighlight` | | `true` when boxes are drawn into the pixels. A file whose name contains `highlight` is taken to be baked unless this says `false`. |
+| `bakedHighlight` | | `true` when boxes are drawn into the pixels. A file whose name contains `highlight` or `boxed` is taken to be baked unless this says `false`. |
 | `collections` | | Names of groups this picture belongs to. |
 | `highlights` | | Regions on `file` (below). |
 

@@ -197,6 +197,7 @@ def load(site_dir):
     cfg['_style'] = heritage.style_settings(raw)         # a heritage style (docs/themes.md); None unless the site has applied one
     cfg['_visitor'] = access.visitor_settings(raw)
     cfg['_occupations'] = occupations.wanted(site_dir, cfg)     # occupations on the tree and the map (docs/occupations.md); false for a site with none
+    cfg['_occupation_boxes'] = occupations.boxes(site_dir, cfg)     # ... and whether the evidence of one has a box on its picture
     # the settings page: only a site that turns it on gets /admin/
     ad = cfg.get('admin') or {}
     if ad.get('enabled') is True:

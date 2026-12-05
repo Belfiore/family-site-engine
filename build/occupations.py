@@ -152,3 +152,24 @@ def wanted(site, cfg):
         if isinstance(p, dict) and any(isinstance(o, dict) and clean(o.get('title')) for o in p.get('occupations') or []):
             return True
     return False
+
+
+def boxes(site, cfg):
+    """True when the site shows occupations and the evidence of at least one has a box on its picture (image.highlight).
+    Only such a site's map page loads the script that holds the rule for a box (FamilyHighlights, in media-viewer.js)."""
+    import json
+    if not wanted(site, cfg):
+        return False
+    path = os.path.join(site, (cfg.get('data') or {}).get('dir') or 'data', 'people.json')
+    try:
+        with open(path, encoding='utf-8') as f:
+            people = (json.load(f) or {}).get('people') or []
+    except (OSError, ValueError):
+        return False
+    for p in people:
+        for o in (p.get('occupations') or []) if isinstance(p, dict) else []:
+            for e in (o.get('evidence') or []) if isinstance(o, dict) else []:
+                im = e.get('image') if isinstance(e, dict) else None
+                if isinstance(im, dict) and im.get('file') and isinstance(im.get('highlight'), dict):
+                    return True
+    return False

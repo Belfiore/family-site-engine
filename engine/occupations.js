@@ -244,6 +244,9 @@
         var when = str(e.date) || str(src.date);
         var imgFile = e.image && e.image.file ? e.image.file : (src.file && IMG.test(src.file) ? src.file : '');
         var hl = e.image && e.image.file && e.image.highlight;
+        // the one rule for a region (FamilyHighlights, in media-viewer.js): a box that is unusable, or that covers the page, is not drawn
+        var HL = window.FamilyHighlights;
+        if (hl && !(HL && HL.drawable({ type: 'rect', x: hl.x, y: hl.y, w: hl.w, h: hl.h }))) hl = null;
         var fig = '';
         if (imgFile) {
             fig = '<figure class="occ-fig"><div class="occ-imgwrap"><img src="' + esc(encodeURI(imgFile)) + '" alt="' + esc((e.image && e.image.alt) || I.t('occ.imageAlt', { title: src.title })) + '" loading="lazy">' +

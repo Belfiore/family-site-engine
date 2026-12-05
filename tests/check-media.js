@@ -48,6 +48,7 @@ function site(tmp, name, flags, previous) {
         c.on('request', r => { if (!/^(http:\/\/127\.0\.0\.1|data:|blob:|https:\/\/tiles\.openfreemap\.org\/|https:\/\/example\.org\/archive\/)/.test(r.url())) external.push(r.url()); });
         await c.route(u => !/^(http:\/\/127\.0\.0\.1|data:|blob:)/.test(u.href), r => r.abort());
         if (opts.lang) await c.addInitScript(v => { try { localStorage.setItem('fse-language', v); } catch (e) { /* none */ } }, opts.lang);
+        if (opts.before) await opts.before(c);
         const page = await c.newPage();
         page.on('pageerror', e => errors.push(key + p + ': ' + e.message));
         await page.goto(srv[key].url + p, { waitUntil: 'load' });
@@ -273,6 +274,40 @@ function site(tmp, name, flags, previous) {
         check(/Markierungen/.test(words.hl) && /ZU DIESEM OBJEKT|Zu diesem Objekt/i.test(words.side) && /1 von 3/.test(words.count), 'German: the viewer speaks German', JSON.stringify(words));
         check(/Volkszählung 1881/.test(await de.locator('.lb-title').innerText()), 'German: the asset\'s own German title');
         await de.context().close();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    section('The size cap: a region that covers the page is never drawn');
+    {
+        // the build never passes such a region on (tests/test_media.py). The browser keeps the same rule for itself, so
+        // the table is changed on its way here: a region over 85% of the picture, and one with no place at all
+        const before = c => c.route(/media-assets\.json/, async route => {
+            const r = await route.fetch(), d = await r.json();
+            d.assets[LARGE].highlights.push({ id: 'h-page', label: 'The whole page', region: { type: 'rect', x: 0.02, y: 0.02, w: 0.96, h: 0.96 } },
+                { id: 'h-nowhere', label: 'No place given' }, { id: 'h-broken', label: 'Half a place', region: { type: 'rect', x: 0.1, y: 0.1 } });
+            await route.fulfill({ response: r, json: d });
+        });
+        const page = await open('on', PAGE, { before });
+        const rule = await page.evaluate(() => { const F = window.FamilyHighlights, rect = (w, h) => ({ type: 'rect', x: 0, y: 0, w: w, h: h }); return {
+            limit: F.maxArea(), under: F.tooBig(rect(0.9, 0.9)), at: F.tooBig(rect(1, 0.85)), whole: F.tooBig(rect(1, 1)), poly: F.tooBig({ type: 'polygon', points: [[0, 0], [1, 0], [1, 1]] }),
+            none: [F.drawable(null), F.drawable({}), F.drawable({ type: 'rect', x: 0, y: 0 }), F.drawable({ type: 'rect', x: 0.5, y: 0, w: 0.9, h: 0.1 }), F.drawable(rect(1, 1))], ok: F.drawable(rect(0.5, 0.1)) }; });
+        check(rule.limit === 0.85 && !rule.under && rule.at && rule.whole && rule.poly, 'the rule: 85% of the picture or more is too large, measured by the box around the region', JSON.stringify(rule));
+        check(rule.ok && rule.none.every(x => x === false), 'a region that is missing, half given, off the picture or too large is not drawable', JSON.stringify(rule.none));
+        check(await page.$$eval('.mv-inline-layer svg.mv-inline > *', a => a.length) === 2, 'on the page: the two real regions, no box round the whole picture');
+        await page.click('img[src$="census-1881-leeds-large.png"]'); await waitImg(page); await page.waitForTimeout(300);
+        check(await page.locator('.mv-box').count() === 2 && await page.locator('.mv-box[data-hl="h-page"]').count() === 0, 'in the viewer: the same two, never the page');
+        check(await page.locator('[data-finding]').count() === 2, 'and the findings list has the same two');
+        await page.keyboard.press('Escape');
+        // "Show the passage" for a region that is not drawn: the picture fitted, no box, no zoom forced on the visitor
+        await page.evaluate(f => FamilyMediaViewer.open([{ file: f }], 0, { highlight: 'h-page' }), LARGE);
+        await waitImg(page); await page.waitForTimeout(500);
+        const st = await page.evaluate(() => { const s = FamilyMediaViewer._state(); return { fitted: Math.abs(s.s - s.fit) < 1e-6, sel: document.querySelectorAll('.mv-box.is-selected').length, boxes: document.querySelectorAll('.mv-box').length }; });
+        check(st.fitted && st.sel === 0 && st.boxes === 2, 'asked to show a region that is too large: the picture fitted, nothing selected, no zoom', JSON.stringify(st));
+        await page.keyboard.press('Escape');
+        await page.evaluate(f => FamilyMediaViewer.open([{ file: f }], 0, { highlight: 'h-nowhere' }), LARGE);
+        await waitImg(page); await page.waitForTimeout(500);
+        check(await page.evaluate(() => { const s = FamilyMediaViewer._state(); return Math.abs(s.s - s.fit) < 1e-6 && !document.querySelector('.mv-box.is-selected'); }), 'and the same for a region with no place: never a box round everything');
+        await page.context().close();
     }
 
     check(external.length === 0, 'nothing off the machine was requested', external.slice(0, 3).join(' '));

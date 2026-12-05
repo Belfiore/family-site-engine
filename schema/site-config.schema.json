@@ -1233,6 +1233,10 @@
     "viewer": {
      "type": "boolean",
      "description": "true wires every archival picture on every page to the viewer, with its asset's details and verified highlights. Missing or false: the site builds as before (the family tree uses the viewer either way)."
+    },
+    "highlightMaxArea": {
+     "type": "number",
+     "description": "Optional (engine 2.6.0). The size cap for a region: one whose bounding box covers this share of the picture or more (above 0, up to 1) is never drawn, and the build says so. Missing: 0.85."
     }
    },
    "additionalProperties": false
