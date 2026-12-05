@@ -34,7 +34,10 @@
  *   FamilyHighlights.maxArea()         the limit: 0.85, or the site's own media.highlightMaxArea
  *   FamilyHighlights.overlaps(regions) for a list of regions, which of them lie over another one (true or false for
  *                                      each): those are drawn as an outline only, so two tints never pile up
- *   FamilyHighlights.on()              true when the visitor has highlights on (the default)
+ *   FamilyHighlights.enabled()         false only when the site's owner has switched every highlight off
+ *                                      (media.highlights: false): then nothing is drawn and there is no button
+ *   FamilyHighlights.on()              true when the visitor has highlights on (the default) and the site has not
+ *                                      switched them off
  *   FamilyHighlights.set(on)           the visitor's choice, saved for this site and applied at once on every picture
  *   FamilyHighlights.onChange(fn)      fn(on) after the choice changes, here or in another tab
  *   FamilyHighlights.style()           'marker' (a red line and a soft yellow tint) or 'gold' (media.highlightStyle)
@@ -100,15 +103,17 @@
         try { var r = JSON.parse(localStorage.getItem(KEY) || 'null'); if (r && r.v === 1) return r; } catch (_) {}
         return { v: 1 };
     }
-    function on() {
+    function enabled() { return !settings().off; }
+    function chosen() {
         var P = window.FamilyPrefs;
         if (P && P.get) return P.get('highlights') !== 'off';
         if (mine !== null) return mine;
         return stored().highlights !== 'off';
     }
+    function on() { return enabled() && chosen(); }
     function style() { return settings().style === 'gold' ? 'gold' : 'marker'; }
     function paint() {
-        if (!window.FamilyPrefs) html.classList.toggle('fse-hl-off', !on());       // prefs.js does this itself where it is loaded
+        if (!window.FamilyPrefs) html.classList.toggle('fse-hl-off', !chosen());   // prefs.js does this itself where it is loaded
         html.classList.toggle('fse-hl-gold', style() === 'gold');
     }
     function tell() { var v = on(); subs.slice().forEach(function (f) { try { f(v); } catch (_) {} }); }
@@ -135,7 +140,7 @@
     window.FamilyHighlights = {
         MAX_AREA: MAX_AREA, maxArea: maxArea, area: area, tooBig: tooBig, overlaps: overlaps,
         drawable: function (r) { return area(r) !== null && !tooBig(r); },
-        on: on, set: set, style: style,
+        enabled: enabled, on: on, set: set, style: style,
         onChange: function (f) { if (typeof f === 'function') subs.push(f); }
     };
 })();
@@ -505,13 +510,14 @@
     function highlights(m) {
         var hs = regions(m);
         var baked = !!m.bakedHighlight;
-        el.hlToggle.hidden = !hs.length && !baked;
+        var draw = HL.enabled();              // the owner's switch: off means no box and no button, on any picture
+        el.hlToggle.hidden = !draw || (!hs.length && !baked);
         el.hlToggle.disabled = baked;
         el.hlToggle.title = baked ? I.t('media.highlightsBaked') : '';
         el.note.hidden = !baked;
         el.note.textContent = baked ? I.t('media.highlightsBaked') : '';
         var over = HL.overlaps(hs.map(function (h) { return h.region; }));
-        el.hl.innerHTML = baked ? '' : hs.map(function (h, k) {
+        el.hl.innerHTML = baked || !draw ? '' : hs.map(function (h, k) {
             var r = h.region || {}, lab = esc(pick(h, 'label') || '');
             var shape = r.type === 'polygon' && r.points ? '<polygon points="' + r.points.map(function (p) { return p[0] + ',' + p[1]; }).join(' ') + '"/>' :
                 r.type === 'rect' ? '<rect x="' + r.x + '" y="' + r.y + '" width="' + r.w + '" height="' + r.h + '"/>' : '';
@@ -657,7 +663,7 @@
             var asset = findAsset(t || {}, { file: img.getAttribute('src'), thumb: img.getAttribute('src') });
             if (a && isImageHref(a.getAttribute('href') || '') && !asset) asset = findAsset(t || {}, { file: a.getAttribute('href') });
             if (!asset) img.setAttribute('data-mv-needs', 'data');
-            else if (regions(asset).length) inline(img, asset);
+            else if (HL.enabled() && regions(asset).length) inline(img, asset);
         });
     }
     function openFrom(img) {

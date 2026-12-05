@@ -554,6 +554,104 @@ class TestMissingReport(Case):
         self.assertEqual(p.stdout.strip().splitlines(), media.report_lines(self.report()))
 
 
+
+# ---------------------------------------------------------------------------------------------- the owner's switch, and the row on the Settings page
+class TestSwitchAndSettingsRow(Case):
+    """media.highlights: false switches every highlight off for a site. The visitor's own choice has a row on the
+    Settings page, only on a site that draws at least one box."""
+    ROW = 'name="highlights"'
+
+    def settings_page(self, site=None, out=None):
+        code, log = build(site or self.site, out or self.out)
+        self.assertEqual(code, 0, log)
+        return read(out or self.out, 'settings.html'), log
+
+    def no_occupation_box(self, site):
+        def strip(by):
+            for p in by.values():
+                for o in p.get('occupations') or []:
+                    for e in o.get('evidence') or []:
+                        if isinstance(e.get('image'), dict): e['image'].pop('highlight', None)
+        self.people(strip, site)
+
+    def test_the_row_is_there_when_the_viewer_draws_a_region(self):
+        page, _ = self.settings_page()
+        self.assertIn(self.ROW, page)
+        self.assertIn('data-stg-highlights', page)
+        self.assertIn('Highlights on records', page)
+        self.assertIn('id="stg-highlights-on"', page)
+        self.assertIn('id="stg-highlights-off"', page)
+        self.assertIn('text size, motion, highlights and language', page, 'the reset says what it resets')
+        self.assertLess(page.index('id="appearance"'), page.index(self.ROW))
+        self.assertLess(page.index(self.ROW), page.index('id="privacy"'), 'under Appearance')
+
+    def test_no_row_on_a_site_with_no_box_to_turn_off(self):
+        site = media_fixtures.plain(os.path.join(self.tmp, 'plain'))
+        self.no_occupation_box(site)
+        page, _ = self.settings_page(site, os.path.join(self.tmp, 'plain-out'))
+        self.assertNotIn(self.ROW, page)
+        self.assertNotIn('highlights', page.lower(), 'the page says nothing about them, as before')
+        self.assertIn('text size, motion and language', page)
+
+    def test_the_box_on_an_occupation_is_enough_for_the_row(self):
+        site = media_fixtures.plain(os.path.join(self.tmp, 'plain'))
+        page, _ = self.settings_page(site, os.path.join(self.tmp, 'plain-out'))
+        self.assertIn(self.ROW, page, 'the sample has a box on the evidence of an occupation')
+
+    def test_regions_the_viewer_does_not_draw_are_not_enough(self):
+        self.config(lambda c: c.pop('media'))           # the viewer off: the table is not published, so nothing is drawn from it
+        self.no_occupation_box(self.site)
+        page, _ = self.settings_page()
+        self.assertNotIn(self.ROW, page)
+
+    def test_only_unverified_regions_are_not_enough(self):
+        def unverify(d):
+            for h in d['assets'][0]['highlights']: h['verification'] = 'unchecked'
+        self.assets(unverify)
+        self.no_occupation_box(self.site)
+        page, _ = self.settings_page()
+        self.assertNotIn(self.ROW, page)
+
+    def test_the_owner_can_switch_every_highlight_off(self):
+        self.assertTrue(media.highlights_on(self.cfg()))
+        self.assertTrue(any('neither verified regions' in w for w in self.check()['warnings']), 'the fixture has documents with neither')
+        self.config(lambda c: c['media'].update(highlights=False))
+        self.assertFalse(media.highlights_on(self.cfg()))
+        self.assertEqual(media.browser_highlights(self.cfg()), {'off': True})
+        r = self.check()
+        self.assertEqual(r['errors'], [])
+        self.assertFalse(any('neither verified regions' in w for w in r['warnings']), 'a site with highlights off is not asked for regions')
+        page, log = self.settings_page()
+        self.assertNotIn(self.ROW, page, 'nothing for a visitor to choose')
+        self.assertIn('"off": true', read(self.out, 'site-config.js'), 'the browser is told')
+        self.assertIn('highlights are switched off for this site', log)
+        self.assertNotIn('with neither regions nor a reason', log)
+        table = json.loads(read(self.out, 'media-assets.json'))['assets']
+        self.assertEqual([h['id'] for h in table['images/records/census-1881-leeds-large.png']['highlights']], ['h-thomas', 'h-mary'],
+                         'the verified findings are still listed in words; it is the drawing that is off')
+
+    def test_true_or_missing_is_the_same(self):
+        self.config(lambda c: c['media'].update(highlights=True))
+        self.assertEqual(self.check()['errors'], [])
+        self.assertEqual(media.browser_highlights(self.cfg()), {})
+        self.assertTrue(media.highlights_on({}))
+        self.assertTrue(media.highlights_on({'media': {'viewer': True}}))
+        self.assertTrue(media.highlights_on(None))
+
+    def test_the_occupation_box_has_the_same_two_looks(self):
+        import re
+        viewer, occ = read(ROOT, 'engine', 'media-viewer.css'), read(ROOT, 'engine', 'occupations.css')
+        for start in (':root { --fse-hl-line:', 'html.fse-hl-gold { --fse-hl-line:'):
+            a = [l for l in viewer.split('\n') if l.startswith(start)]
+            b = [l for l in occ.split('\n') if l.startswith(start)]
+            self.assertEqual(len(a), 1, start)
+            self.assertEqual(a, b, 'occupations.css carries the same rule as media-viewer.css')
+        box = re.search(r'(?m)^\.occ-hl \{[^}]*\}', occ).group(0)
+        self.assertIn('var(--mv-hl-line, var(--fse-hl-page-line))', box)
+        self.assertIn('var(--mv-hl-fill, var(--fse-hl-fill))', box)
+        self.assertIn('html.fse-hl-off .occ-hl', occ, 'and follows the visitor\'s choice')
+
+
 # ---------------------------------------------------------------------------------------------- the build
 class TestBuild(Case):
     def test_on_writes_the_table_the_settings_and_marks_the_pictures(self):

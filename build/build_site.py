@@ -192,8 +192,14 @@ def main(argv=None):
         cfg['_media_index'] = media.index(site, cfg)
     else:
         media_report = media.review(site, cfg)      # every site, with or without data/assets.json
-    for line in media.report_lines(media_report) if media_report else []:
-        print('note: ' + line)
+    if not media.highlights_on(cfg):
+        print('note: media: highlights are switched off for this site (media.highlights: false): no region is drawn, and none is asked for')
+    else:
+        for line in media.report_lines(media_report) if media_report else []:
+            print('note: ' + line)
+    # the row on the Settings page is there only when a visitor has a box to turn off: a region the viewer draws, or
+    # the box on an occupation's evidence
+    cfg['_highlights_shown'] = bool(media.highlights_on(cfg) and ((media.settings(cfg) and (media_report or {}).get('drawn')) or cfg.get('_occupation_boxes')))
 
     # 6. settings for the browser, and the theme
     ddir = (cfg.get('data') or {}).get('dir') or 'data'

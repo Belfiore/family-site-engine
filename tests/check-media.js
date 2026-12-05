@@ -8,8 +8,8 @@
  * pointer, that panning cannot lose the picture, previous and next, the count, the keys, a swipe, the panel, Escape,
  * a phone, less motion, German, and that a living person is shown by name only. Then the Highlights choice itself:
  * saved with the site's visitor settings, kept across next and previous, a reload and another page, the H key, the
- * words On and Off on a phone, the marker and gold looks, and a heritage style's own colours. Nothing off the machine
- * is reached.
+ * words On and Off on a phone, the marker and gold looks, a heritage style's own colours, the row on the Settings page
+ * (the same value), and a site whose owner has switched highlights off. Nothing off the machine is reached.
  */
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 const { chromium } = require('playwright');
@@ -41,7 +41,8 @@ function site(tmp, name, flags, previous, tweak) {
     fs.writeFileSync(path.join(beforeSrc, 'site.config.json'), JSON.stringify(bc));
     run([path.join(H.ROOT, 'build', 'build_site.py'), '--site', beforeSrc, '--out', path.join(tmp, 'before'), '--previous', 'none', '--now', '2026-11-01T00:00:00Z']);
     const sites = { on: site(tmp, 'on', [], path.join(tmp, 'before')), off: site(tmp, 'off', ['--off'], path.join(tmp, 'before')),
-        gold: site(tmp, 'gold', [], null, cfg => { cfg.media.highlightStyle = 'gold'; }) };
+        gold: site(tmp, 'gold', [], null, cfg => { cfg.media.highlightStyle = 'gold'; }),
+        none: site(tmp, 'none', [], null, cfg => { cfg.media.highlights = false; }) };
     const srv = {};
     for (const k of Object.keys(sites)) srv[k] = await H.serveStatic(sites[k]);
     const browser = await chromium.launch();
@@ -464,6 +465,64 @@ function site(tmp, name, flags, previous, tweak) {
         check(inl.filter(x => x === '0').length === 2 && inl.filter(x => x === '1').length === 1, 'and the same on the picture in the page', JSON.stringify(inl));
         await page.click('.mv-box[data-hl="h-over"]', { position: { x: 4, y: 4 } }).catch(() => null);
         check(await page.locator('.mv-box.is-selected').count() === 1, 'a region with no tint can still be chosen by a click inside it');
+        await page.context().close();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    section('The Settings page: the same choice');
+    {
+        const page = await open('on', '/settings.html');
+        const row = () => page.evaluate(() => ({ on: document.getElementById('stg-highlights-on').checked, off: document.getElementById('stg-highlights-off').checked, pref: FamilyPrefs.get('highlights'),
+            legend: document.querySelector('[data-stg-highlights]').closest('fieldset').querySelector('legend').textContent.trim(), under: !!document.querySelector('#appearance [data-stg-highlights]') }));
+        let r = await row();
+        check(r.on && !r.off && r.legend === 'Highlights on records' && r.under, 'under Appearance: "Highlights on records", On chosen', JSON.stringify(r));
+        await page.click('label[for="stg-highlights-off"]'); await page.waitForTimeout(150);
+        r = await row();
+        check(r.off && r.pref === 'off' && await page.locator('[data-stg-toast]').isVisible(), 'Off is saved at once, with "Saved"', JSON.stringify(r));
+        await page.goto(srv.on.url + PAGE, { waitUntil: 'load' }); await page.waitForTimeout(500);
+        check(await page.evaluate(() => !FamilyHighlights.on() && Array.from(document.querySelectorAll('svg.mv-inline')).every(x => getComputedStyle(x).display === 'none')), 'on a page of records: no box');
+        await page.click('img[src$="census-1881-leeds-large.png"]'); await waitImg(page); await page.waitForTimeout(200);
+        check(await page.locator('.mv-hl-toggle').getAttribute('aria-pressed') === 'false' && await page.locator('.mv-hl').isHidden(), 'and the viewer\'s button says Off');
+        await page.click('.mv-hl-toggle');
+        await page.keyboard.press('Escape');
+        await page.goto(srv.on.url + '/settings.html', { waitUntil: 'load' }); await page.waitForTimeout(300);
+        r = await row();
+        check(r.on && r.pref === 'on', 'turned on in the viewer: the Settings page shows On', JSON.stringify(r));
+        await page.click('label[for="stg-highlights-off"]');
+        await page.click('[data-stg-reset]'); await page.click('[data-stg-reset-yes]'); await page.waitForTimeout(200);
+        r = await row();
+        check(r.on && r.pref === 'on' && await page.evaluate(() => !document.documentElement.classList.contains('fse-hl-off')), '"Reset all settings" puts highlights back on', JSON.stringify(r));
+        await shot(page, 'settings-highlights');
+        await page.context().close();
+        const de = await open('on', '/settings.html', { lang: 'de' });
+        const words = await de.evaluate(() => { const f = document.querySelector('[data-stg-highlights]').closest('fieldset'); return f.innerText.replace(/\s+/g, ' '); });
+        check(/Markierungen auf Dokumenten/.test(words) && /\bAn\b/.test(words) && /\bAus\b/.test(words), 'German: the row speaks German', words.slice(0, 120));
+        await de.context().close();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    section('A site whose owner has switched highlights off (media.highlights: false)');
+    {
+        const page = await open('none', PAGE);
+        const st = await page.evaluate(() => ({ enabled: FamilyHighlights.enabled(), on: FamilyHighlights.on(), inline: document.querySelectorAll('svg.mv-inline').length, marked: document.querySelectorAll('img[data-mv="1"]').length }));
+        check(st.enabled === false && st.on === false && st.inline === 0 && st.marked > 3, 'on the page: the pictures still open in the viewer, and none has a box', JSON.stringify(st));
+        await page.click('img[src$="census-1881-leeds-large.png"]'); await waitImg(page); await page.waitForTimeout(300);
+        check(await page.locator('.mv-box').count() === 0 && await page.locator('.mv-hl-toggle').isHidden(), 'in the viewer: no box and no Highlights button');
+        check(await page.locator('[data-finding]').count() === 2, 'the findings are still listed in words');
+        await page.keyboard.press('h');
+        check(await page.locator('.mv-box').count() === 0 && await page.evaluate(() => FamilyPrefs.get('highlights')) === 'on', 'H does nothing');
+        await page.click('[data-finding="h-thomas"]'); await page.waitForTimeout(450);
+        const z = await page.evaluate(() => { const s = FamilyMediaViewer._state(), st = document.querySelector('.mv-stage').getBoundingClientRect(), i = document.getElementById('lbImg').getBoundingClientRect();
+            // the middle of the line (the fixture's box on line 5), as the picture now sits, against the middle of the stage
+            const mid = i.left + (170 + 1330 / 2) / 2000 * i.width;
+            return { zoomed: s.s > s.fit + 1e-6, mid: Math.abs(mid - (st.left + st.width / 2)), pressed: document.querySelector('[data-finding="h-thomas"]').getAttribute('aria-pressed'), boxes: document.querySelectorAll('.mv-box').length, text: (document.querySelector('.mv-finding-text') || {}).textContent || '' }; });
+        check(z.zoomed && z.mid < 30 && z.pressed === 'true' && z.boxes === 0 && /Thomas Hartley, head/.test(z.text), 'choosing a finding still goes to the passage and shows its words, with no box', JSON.stringify(z));
+        await page.keyboard.press('Escape');
+        await page.click('img[src$="census-1881-leeds-large-highlighted.png"]'); await waitImg(page);
+        check(await page.locator('.mv-hl-toggle').isHidden() && await page.locator('.mv-note').isVisible(), 'a picture with boxes in its pixels: the note says so, and there is no button');
+        await page.keyboard.press('Escape');
+        await page.goto(srv.none.url + '/settings.html', { waitUntil: 'load' }); await page.waitForTimeout(300);
+        check(await page.locator('[name="highlights"]').count() === 0 && await page.locator('[name="textSize"]').count() === 3, 'the Settings page has no row for them, and works as before');
         await page.context().close();
     }
 

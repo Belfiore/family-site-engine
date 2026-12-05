@@ -246,12 +246,12 @@
         var hl = e.image && e.image.file && e.image.highlight;
         // the one rule for a region (FamilyHighlights, in media-viewer.js): a box that is unusable, or that covers the page, is not drawn
         var HL = window.FamilyHighlights;
-        if (hl && !(HL && HL.drawable({ type: 'rect', x: hl.x, y: hl.y, w: hl.w, h: hl.h }))) hl = null;
+        if (hl && !(HL && HL.enabled() && HL.drawable({ type: 'rect', x: hl.x, y: hl.y, w: hl.w, h: hl.h }))) hl = null;       // nor on a site that has switched highlights off
         var fig = '';
         if (imgFile) {
             fig = '<figure class="occ-fig"><div class="occ-imgwrap"><img src="' + esc(encodeURI(imgFile)) + '" alt="' + esc((e.image && e.image.alt) || I.t('occ.imageAlt', { title: src.title })) + '" loading="lazy">' +
                 (hl ? '<span class="occ-hl" aria-hidden="true" style="left:' + (hl.x * 100) + '%;top:' + (hl.y * 100) + '%;width:' + (hl.w * 100) + '%;height:' + (hl.h * 100) + '%"></span>' : '') +
-                '</div>' + (hl ? '<figcaption>' + esc(I.t('occ.highlighted')) + '</figcaption>' : '') + '</figure>';
+                '</div>' + (hl ? '<figcaption class="occ-hl-cap">' + esc(I.t('occ.highlighted')) + '</figcaption>' : '') + '</figure>';
         } else {
             fig = '<p class="occ-noimg">' + esc(I.t('occ.noImage')) + '</p>';
         }

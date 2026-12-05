@@ -38,7 +38,8 @@ A section appears only when there is something real to choose.
 | Language and region | on a site with more than one [language](languages.md) | The languages the site offers. Choosing one loads the page again in it. Dates and numbers follow the language ("12 March 1891", "12. März 1891"); there is no separate regional setting, because the engine has none to offer. |
 | Appearance: Text size | always | Standard, Large (112.5 percent) or Larger (125 percent). The root size of every page of the site, so everything measured in `rem` grows with it, as the browser's own text size would. |
 | Appearance: Motion | always | "Follow this device" or "Reduce motion". Reduce motion does what the device's own setting does, for this site only: the tree does not glide, the map does not fly, fades and glints stop. When the device already asks for less motion, the page says so. |
-| Privacy and data | always | What is kept and where. "Lock this device" on a protected site ([private access](access.md)). "Reset all settings", which asks first, then puts text size, motion and language back and forgets who the visitor is. |
+| Appearance: Highlights on records | on a site that draws at least one highlight (engine 2.6.0) | On or Off. A highlight is the box that marks, on a record's scan, the line or entry the site cites ([archival media](archival-media.md)). This is the same value as the Highlights button beside a record in the viewer: change it in either place and the other follows. It covers the viewer, pictures in ordinary pages and the box on an occupation's evidence. A site with no verified region and no occupation box has no such row, and neither has one whose owner has switched highlights off (`media.highlights: false`). |
+| Privacy and data | always | What is kept and where. "Lock this device" on a protected site ([private access](access.md)). "Reset all settings", which asks first, then puts text size, motion, highlights and language back and forgets who the visitor is. |
 
 There is no dark mode: the heritage styles are light only, and a setting with nothing behind it is not shown.
 
@@ -50,7 +51,7 @@ Only in the visitor's browser, for this site. Nothing is sent anywhere, there is
 
 | Key in `localStorage` | Holds |
 | --- | --- |
-| `fse-prefs.v1:<path of the site>` | Text size and motion, only when they differ from the defaults |
+| `fse-prefs.v1:<path of the site>` | Text size, motion and highlights, only when they differ from the defaults |
 | `fse-language:<path of the site>` | The language chosen. A choice saved under the older key `fse-language` (before engine 2.0.0) is still honoured until the visitor chooses again |
 | `fs.visitor.v1:<path of the site>` | Who the visitor is ([visitor identity](visitor.md)), unchanged from before |
 
@@ -58,11 +59,12 @@ The path is part of each key because several sites can share one address (`belfi
 
 ## For other scripts
 
-`engine/prefs.js` is loaded in the head of every page, so the page is drawn with the text size and motion from the start. It sets `data-fse-text` and the class `fse-reduce-motion` on `<html>` (the rules are in `nav.css`) and offers:
+`engine/prefs.js` is loaded in the head of every page, so the page is drawn with the text size and motion from the start. It sets `data-fse-text` and the classes `fse-reduce-motion` and `fse-hl-off` on `<html>` (the rules are in `nav.css`, and in `media-viewer.css` and `occupations.css` for the highlights) and offers:
 
 ```js
 FamilyPrefs.get('textSize')       // 'standard', 'large' or 'larger'
 FamilyPrefs.get('motion')         // 'device' or 'reduce'
+FamilyPrefs.get('highlights')     // 'on' or 'off' (engine 2.6.0); FamilyHighlights in media-viewer.js is the one that reads and writes it
 FamilyPrefs.reduceMotion()        // true when the device asks for less motion, or the visitor chose it here
 FamilyPrefs.on(fn)                // fn(name, value) after a change
 ```

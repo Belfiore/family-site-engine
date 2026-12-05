@@ -173,7 +173,7 @@ def check(site, cfg, by_person=None, source_ids=None, places=None):
     if by_person is None:
         by_person = {p['id']: p for p in (_load(site, cfg, 'people.json') or {}).get('people') or [] if isinstance(p, dict) and p.get('id')}
     warnings += region_warnings(site, cfg, by_person, doc)
-    missing = missing_warning(review(site, cfg))
+    missing = missing_warning(review(site, cfg)) if highlights_on(cfg) else None      # a site with highlights switched off is not asked for regions
     return errors, warnings + ([missing] if missing else [])
 
 
@@ -401,6 +401,7 @@ def browser_highlights(cfg):
     out = {}
     if max_area(cfg) != HIGHLIGHT_MAX_AREA: out['maxArea'] = max_area(cfg)
     if highlight_style(cfg) != HIGHLIGHT_STYLES[0]: out['style'] = highlight_style(cfg)
+    if not highlights_on(cfg): out['off'] = True
     return out
 
 
@@ -417,7 +418,9 @@ def too_large(r, limit=HIGHLIGHT_MAX_AREA):
 
 
 def highlights_on(cfg):
-    """False only when the owner has switched every highlight off (media.highlights: false)."""
+    """False only when the owner has switched every highlight off (media.highlights: false). Then no region is drawn
+    anywhere (the viewer, a picture in a page, an occupation's evidence), the Highlights button and the row on the
+    Settings page are not shown, and the build does not ask for regions. The browser's side is FamilyHighlights.enabled."""
     return ((cfg or {}).get('media') or {}).get('highlights') is not False
 
 
@@ -473,7 +476,7 @@ def public(site, cfg, table=None):
     limit = max_area(cfg)
     # awaiting, withheld, baked: regions that are in the data and not drawn. The rest is the missing highlights report:
     # every document picture is in exactly one of done, notNeeded, bakedFiles, living and missing.
-    report = {'awaiting': [], 'withheld': [], 'baked': [],
+    report = {'awaiting': [], 'withheld': [], 'baked': [], 'drawn': 0,
               'documents': 0, 'photos': 0, 'done': 0, 'notNeeded': 0, 'bakedFiles': [], 'living': [], 'missing': []}
     out = {}
     for k, a in table.items():
@@ -512,6 +515,7 @@ def public(site, cfg, table=None):
             hs.append({x: h[x] for x in ('id', 'label', 'region', 'transcription', 'supports') if h.get(x) not in (None, '', {})})
         if hs and a.get('type') != 'photo':
             b['highlights'] = hs
+            report['drawn'] += len(hs)
         out[k] = b
         # the missing highlights report: where this picture stands
         kind = record_type(a, sources)
