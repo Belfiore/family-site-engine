@@ -54,6 +54,7 @@ html.mv-open, html.mv-open body { overflow: hidden; }
 .mv-root .mv-hl-dot { flex: none; width: 12px; height: 12px; border-radius: 2px; border: 1.5px solid var(--mv-line); background: var(--mv-fill); }
 .mv-root .mv-hl-toggle[aria-pressed="false"] .mv-hl-dot { background: transparent; border-style: dashed; opacity: .7; }
 .mv-root .mv-hl-state { min-width: 1.7em; text-align: left; color: var(--mv-muted); font-variant-numeric: tabular-nums; }
+.mv-root .mv-hl-state:empty { display: none; }
 .mv-root .mv-hl-toggle[aria-pressed="true"] .mv-hl-state { color: var(--mv-focus); }
 .mv-root .mv-panel-toggle[aria-expanded="true"] { background: rgba(255, 255, 255, .12); }
 .mv-root .mv-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

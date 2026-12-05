@@ -374,6 +374,8 @@ function site(tmp, name, flags, previous, tweak) {
         await page.click('img[src$="census-1881-leeds-large-highlighted.png"]'); await waitImg(page);
         await page.keyboard.press('h');
         check((await state()).on && await page.locator('.mv-hl-toggle').isDisabled(), 'nor on a picture with the boxes in its pixels');
+        const bk = await page.evaluate(() => { const b = document.querySelector('.mv-hl-toggle'); return { text: b.innerText.trim(), state: b.querySelector('.mv-hl-state').textContent, shown: getComputedStyle(b.querySelector('.mv-hl-state')).display }; });
+        check(bk.text === 'Highlights' && bk.state === '' && bk.shown === 'none', 'there the switched-off button says "Highlights" and neither On nor Off', JSON.stringify(bk));
         await page.keyboard.press('Escape');
         // another page of the site, and another tab
         await page.keyboard.press('Escape');

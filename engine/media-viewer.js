@@ -372,11 +372,12 @@
         window.addEventListener('resize', function () { if (root && !root.hidden) fitView(false); });
         doc.addEventListener('keydown', onKey, true);
     }
-    // the Highlights button as the visitor's choice stands: pressed or not, the word On or Off beside it
+    // the Highlights button as the visitor's choice stands: pressed or not, the word On or Off beside it. On a picture
+    // with the boxes in its pixels the button is switched off and says neither: the visitor's choice changes nothing there
     function hlState() {
         var on = HL.on();
         el.hlToggle.setAttribute('aria-pressed', String(on));
-        el.hlState.textContent = I.t(on ? 'media.on' : 'media.off');
+        el.hlState.textContent = el.hlToggle.disabled ? '' : I.t(on ? 'media.on' : 'media.off');
         root.classList.toggle('mv-hl-off', !on);
     }
     // the button or the H key: only where there is something to turn off (not hidden, not a picture with the boxes in its pixels)
@@ -513,6 +514,7 @@
         var draw = HL.enabled();              // the owner's switch: off means no box and no button, on any picture
         el.hlToggle.hidden = !draw || (!hs.length && !baked);
         el.hlToggle.disabled = baked;
+        hlState();
         el.hlToggle.title = baked ? I.t('media.highlightsBaked') : '';
         el.note.hidden = !baked;
         el.note.textContent = baked ? I.t('media.highlightsBaked') : '';
