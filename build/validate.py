@@ -406,6 +406,26 @@ def check_settings_refs(site, cfg, by):
         for r in fam.get('roots') or []: person(r, 'map.families[%d].roots' % i)
     for i, b in enumerate(mp.get('branches') or []):
         for r in b.get('people') or []: person(r, 'map.branches[%d].people' % i)
+    # "Show side" (docs/sides.md): a wrong id would only make a side smaller in the browser, so it stops the build
+    sd = cfg.get('sides') if isinstance(cfg.get('sides'), dict) else {}
+    seen = set()
+    for i, row in enumerate(sd.get('list') if isinstance(sd.get('list'), list) else []):
+        if not isinstance(row, dict): continue
+        sid = row.get('id')
+        if sid in seen: errors.append('sides.list[%d]: the id %s is used by more than one side' % (i, sid))
+        seen.add(sid)
+        if isinstance(sid, str) and (sid == 'all' or sid.startswith('my-')):
+            errors.append('sides.list[%d]: the id %s is kept for the engine (all, and my-father, my-mother for a visitor)' % (i, sid))
+        if not (row.get('roots') or row.get('include')):
+            errors.append('sides.list[%d]: a side needs at least one person in roots' % i)
+        for k in ('roots', 'include', 'exclude'):
+            for r in row.get(k) if isinstance(row.get(k), list) else []: person(r, 'sides.list[%d].%s' % (i, k))
+    for pg in sd.get('pages') if isinstance(sd.get('pages'), list) else []:
+        if pg not in ('tree', 'map', 'timeline'):
+            errors.append('sides.pages: %s is not a page "Show side" works on (tree, map, timeline)' % pg)
+    if sd.get('enabled') is True and not seen and not [f for f in mp.get('families') or [] if f.get('id') != 'both' and len(f.get('roots') or []) == 1]:
+        warnings.append('sides.enabled is on, but there is no sides.list and no family with one root in map.families: '
+                        'only the father\'s and mother\'s side of the person the tree is about can be offered')
 
     # pages the settings mention: a missing one only makes Stuart or the map a little less useful
     named = [('stuart.pages', p) for p in st.get('pages') or []] + [('stuart.generalPages', p) for p in st.get('generalPages') or []]

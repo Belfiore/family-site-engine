@@ -94,6 +94,8 @@ node tests/check-archival-wiring.js     # every archival picture wired; DIST=pat
 node tests/check-stories.js             # Family Stories at 1, 2, 6 and 20 stories, Branches, the gear and Settings; SHOTS=dir for screenshots
 python3 tests/test_findings.py          # findings grouped by source: which document, 1, 3, 10 and 25 findings, duplicates, later findings, profiles, site pages, privacy
 node tests/check-findings.js            # source cards in a browser: the fold, each finding's own passage, counts, links, a profile, a site's page; SHOTS=dir
+python3 tests/test_sides.py             # Show side: who is on a side, which sides are offered, the settings checks, off means unchanged
+node tests/check-sides.js               # Show side on the tree, the map and the timeline, desktop and phone; SHOTS=dir for screenshots
 ```
 
 ## Previewing an engine change against a real site
@@ -251,6 +253,17 @@ Optional (`media.viewer`, default off; the family tree uses the viewer either wa
 7. **`tests/check-archival-wiring.js` must pass for every site build** (with `DIST=` a build made with the viewer on).
 
 Off means unchanged: with `media.viewer` off there is no `media-assets.json`, no `media` key in `site-config.js`, no viewer tag and no `data-asset` on any page but the tree page. `tests/test_media.py` checks it; also `diff -r` the real sites. Keep `#lightbox`, `#lbImg` and `.lb-text`: the sites' own tests read them. Tests use made-up data only (`tests/media_fixtures.py`).
+
+## Show side
+
+Optional (`sides.enabled`, off by default). One choice on the family tree, the family map and the Discovery Timeline that shows one side of the family. Full design in `docs/sides.md`. What to keep true:
+
+- **Off means unchanged.** With `sides` absent or not enabled there is no `sides.js` or `sides.css` in the build, no `sides` key in `site-config.js`, and no extra tag in any page. The choice and its chip are put into the page by the script, so the templates are the same either way. `tests/test_sides.py` compares builds.
+- **One place decides.** `engine/sides.js` says who is on a side (blood, married in, `include`, `exclude`), which sides are offered and what is chosen. The tree, the map and the timeline ask it and draw their own way. It reads the visitor through `FamilyKinship.viewpoint` and never writes a person's id to the address or to storage. `engine/kinship.js` is still the only code that works out a relationship.
+- **Sides come from relationships.** Never from surnames, regions or `map.branches`. `tree.sides` is a layout and has nothing to do with it.
+- **It is a way of looking, not privacy.** Search finds everyone the site shows, and a link to a hidden person shows everyone and says so. It shows nothing a page did not already show.
+- **The same people everywhere.** Counts are people after `FamilyKinship.pruneHidden`. The map narrows events in `eventPasses`, where the Family filter does. The timeline reads a finding's people from the public `discoveries/history.json`.
+- Checks: `python3 tests/test_sides.py`, `node tests/check-sides.js` (`SHOTS=dir` saves screenshots), with `tests/sides_fixtures.py`.
 
 ## Style
 

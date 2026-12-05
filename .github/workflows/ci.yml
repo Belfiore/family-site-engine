@@ -108,3 +108,9 @@ jobs:
 
       - name: Family Stories, Branches and Settings in a browser
         run: node tests/check-stories.js
+
+      - name: Show side, who is on a side and off means unchanged (the rules run in Node)
+        run: python3 tests/test_sides.py
+
+      - name: Show side in a browser
+        run: node tests/check-sides.js

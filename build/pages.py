@@ -29,6 +29,9 @@ OCCUPATION_ASSETS = {
     'map': {'css': ['occupations.css'], 'js': ['occupations.js'], 'before': 'map-ui.js'},
 }
 
+# what a page adds when the site has "Show side" on for it (cfg['_sides']); a site without it gets no extra tag
+SIDES_BEFORE = {'tree': 'tree-canvas.js', 'map': 'map-ui.js', 'timeline': 'timeline.js'}
+
 PAGE_ASSETS = {
     'tree': {'css': ['tree-canvas.css', 'media-viewer.css'], 'js': ['kinship.js', 'media-viewer.js', 'tree-canvas.js'],
              'viewport': 'width=device-width, initial-scale=1.0, viewport-fit=cover',
@@ -638,6 +641,10 @@ def render_engine_page(kind, template, cfg, ctx, extra=None):
         css = css + [c for c in extra_assets['css'] if c not in css]
         at = js.index(extra_assets['before'])
         js = js[:at] + [j for j in extra_assets['js'] if j not in js] + js[at:]
+    if kind in ((cfg.get('_sides') or {}).get('pages') or []):
+        css = css + ['sides.css']
+        at = js.index(SIDES_BEFORE[kind])
+        js = js[:at] + [j for j in ('kinship.js', 'sides.js') if j not in js] + js[at:]     # the timeline has no kinship.js of its own
     head += ['<link rel="stylesheet" href="%s%s">' % (ctx['base'], c) for c in css]
     if cfg.get('_media') and 'media-viewer.css' not in css:
         head += media_css(cfg, ctx)

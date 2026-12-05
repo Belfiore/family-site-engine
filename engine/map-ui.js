@@ -152,11 +152,41 @@
         return set;
     }
     FM.familySet = familySet;
+    // ---- "Show side" (sides.js; only a site with sides.enabled has it): the people of the chosen side, or null for everyone.
+    //      It narrows the events in the same place as the Family filter, so the pins, the counts, the list, the tray and the
+    //      map's timeline all follow. An associate goes with the family member they are filed under.
+    var SD = null, applying = false;
+    function sideSet() { return SD ? SD.ids() : null; }
+    function onSide(id, set) { return !!(set[id] || (DATA.associateOf[id] && set[DATA.associateOf[id]])); }
+    function sidePasses(e, set) { return !set || e.personIds.some(function (id) { return onSide(id, set); }); }
+    // someone the chosen side leaves out is asked for by a link or a name in a panel: everyone is shown, and the chip says why
+    function revealForPerson(id) {
+        var set = sideSet(), p = id && DATA.people[id];
+        if (set && p && !onSide(id, set)) SD.set(null, { notice: SD.revealText(p.displayName) });
+    }
+    function onSideChange(active, info) {
+        var set = sideSet();
+        if (S.person && set && !onSide(S.person, set)) { S.person = null; S.scope = 'self'; if (S.mode === 'explore' && !$('panel').hidden) closePanel({ silent: true }); clearPersonPath(); }
+        renderFamily(); renderKey(); renderChips(); renderPersonBox(); refreshOverlays();
+        if (!$('listView').hidden) openListQuiet();
+        if (FM.onFiltersChanged) FM.onFiltersChanged();
+        if (!(info && info.pop)) writeURL();        // on Back and Forward the address is already right, and applyState reads it next
+    }
+    function setupSides() {
+        if (!window.FamilySides || !DATA.treePeople.length) return;
+        SD = window.FamilySides.start({ page: 'map', people: DATA.treePeople, meta: Object.assign({}, DATA.meta.people || {}, SITE.tree || {}), writeURL: function () { writeURL(); }, defer: true });
+        if (!SD) return;
+        var before = $('familyBox') || $('keyBody').firstChild;
+        before.parentNode.insertBefore(SD.selectControl({ box: 'fm-family fm-side', label: 'fm-label', select: 'fm-select' }), before);
+        $('chips').insertBefore(SD.chip('fm-chip fm-chip--side'), $('chips').firstChild);
+        SD.onChange(onSideChange);
+    }
     function eventPasses(e, opts) {
         opts = opts || {};
         if (S.hidden[e.group]) return false;
         var fam = familySet();
         if (fam && !e.personIds.some(function (id) { return fam[id] || (DATA.associateOf[id] && fam[DATA.associateOf[id]]); })) return false;
+        if (!sidePasses(e, sideSet())) return false;
         if (e.orkney && !S.orkney) return false;
         if (!opts.ignoreYears && (S.from != null || S.to != null)) {
             if (e.dateStart) {
@@ -841,6 +871,7 @@
         opts = opts || {};
         var p = DATA.people[id];
         if (!p || !DATA.visible(id)) return;
+        if (!applying) revealForPerson(id);
         S.person = id; S.place = null;
         if (opts.scope) S.scope = opts.scope;
         renderPersonBox();
@@ -937,8 +968,8 @@
     // ================================================================== key and filters
     function renderKey() {
         var counts = {};
-        var fam = familySet();
-        DATA.events.forEach(function (e) { if (fam && !e.personIds.some(function (id) { return fam[id]; })) return; counts[e.group] = (counts[e.group] || 0) + 1; });
+        var fam = familySet(), side = sideSet();
+        DATA.events.forEach(function (e) { if (fam && !e.personIds.some(function (id) { return fam[id]; })) return; if (!sidePasses(e, side)) return; counts[e.group] = (counts[e.group] || 0) + 1; });
         $('types').innerHTML = FM.data.KEY_GROUPS.filter(function (g) { return counts[g.id]; }).map(function (g) {
             var on = !S.hidden[g.id];
             return '<li><button type="button" class="kt" aria-pressed="' + on + '" data-group="' + esc(g.id) + '">' + glyph(g.types[0], 'kt-gl') +
@@ -1032,6 +1063,13 @@
             chip.innerHTML = esc(FAMILIES[S.fam].label) + ': ' + esc(g ? g[2] : '') + (S.sib ? esc(I.t('map.withSiblings')) : '') + ' <span aria-hidden="true">&times;</span>';
             chip.setAttribute('aria-label', I.t('map.famAria', { label: FAMILIES[S.fam].label }));
         }
+        if (SD) {       // a side and a family that share nothing: the side's chip says so, so an empty map is not a puzzle
+            var side = sideSet();
+            var none = !!(side && set) && !DATA.events.concat(DATA.unplaced).some(function (e) {
+                return sidePasses(e, side) && e.personIds.some(function (id) { return set[id] || (DATA.associateOf[id] && set[DATA.associateOf[id]]); });
+            });
+            SD.setStatus(none ? SD.emptyText() : '');
+        }
     }
     function setFamily(fam, gen, sib) {
         S.fam = fam; S.gen = gen; S.sib = sib;
@@ -1078,13 +1116,15 @@
             groups.filter(function (x) { return x.b.id === g; })[0].people.push(p);
         });
         comboItems = [];
+        var side = sideSet();       // people the chosen side leaves out are still found here, with a line saying where they are
         var html = groups.filter(function (g) { return g.people.length; }).map(function (g) {
             g.people.sort(function (a, b) { return (a.generation - b.generation) || a.displayName.localeCompare(b.displayName); });
             return '<li role="presentation" class="lb-group">' + esc(g.b.label) + '</li>' + g.people.map(function (p) {
-                var n = personPlaces(p.id), idx = comboItems.length;
-                comboItems.push({ id: p.id, disabled: !n });
+                var n = personPlaces(p.id), idx = comboItems.length, off = !!side && !onSide(p.id, side);
+                comboItems.push({ id: p.id, disabled: !n, off: off });
                 return '<li role="option" id="opt-' + esc(p.id) + '" data-idx="' + idx + '" aria-selected="false"' + (n ? '' : ' aria-disabled="true"') + ' class="lb-opt' + (n ? '' : ' is-off') + '">' +
-                    avatar(p, 'av--sm') + '<span class="lb-t"><span class="lb-n">' + esc(p.displayName) + '</span><span class="lb-d">' + esc(p.disambiguator || lifeYears(p)) + '</span></span>' +
+                    avatar(p, 'av--sm') + '<span class="lb-t"><span class="lb-n">' + esc(p.displayName) + '</span><span class="lb-d">' + esc(p.disambiguator || lifeYears(p)) + '</span>' +
+                    (off ? '<span class="fm-opt-side">' + esc(SD.whereText(DATA.associateOf[p.id] || p.id)) + '</span>' : '') + '</span>' +
                     '<span class="lb-c">' + esc(n ? I.n('map.nPlaces', n) : I.t('map.noPlacesYet')) + '</span></li>';
             }).join('');
         }).join('');
@@ -1102,9 +1142,20 @@
         var el = $('opt-' + comboItems[i].id);
         if (el) { el.scrollIntoView({ block: 'nearest' }); $('personInput').setAttribute('aria-activedescendant', el.id); }
     }
+    // someone the chosen side leaves out: say where they are and offer everyone, rather than changing the side unasked
+    function offerCombo(it) {
+        var p = DATA.people[it.id], where = SD.whereText(DATA.associateOf[it.id] || it.id);
+        comboItems = [{ id: it.id, offer: true }]; comboActive = 0;
+        $('personList').innerHTML = '<li role="option" id="opt-' + esc(it.id) + '" data-idx="0" data-offer aria-selected="true" class="lb-opt">' + avatar(p, 'av--sm') +
+            '<span class="lb-t"><span class="lb-n">' + esc(p.displayName) + '</span><span class="fm-opt-side">' + esc(where) + '</span><span class="fm-opt-act">' + esc(SD.offerText()) + '</span></span></li>';
+        $('personList').hidden = false; $('personInput').setAttribute('aria-expanded', 'true'); $('personInput').setAttribute('aria-activedescendant', 'opt-' + it.id);
+        announce(p.displayName + ': ' + where + '. ' + SD.offerText());
+    }
     function chooseCombo(i) {
         var it = comboItems[i]; if (!it || it.disabled) return;
+        if (it.off) { offerCombo(it); return; }
         closeCombo();
+        if (it.offer) SD.set(null);
         S.scope = 'self';
         openPerson(it.id);
     }
@@ -1307,6 +1358,7 @@
         if (S.place) q.set('place', S.place);
         if (S.sat) q.set('sat', '1');
         if (S.fam) { q.set('family', S.fam); if (S.gen !== 3) q.set('gen', String(S.gen)); if (S.sib) q.set('siblings', '1'); }
+        if (SD && SD.active()) q.set(SD.param, SD.active());
         if (S.person) { q.set('person', S.person); if (S.scope !== 'self') q.set('scope', S.scope); }
         if (S.from != null) q.set('from', S.from);
         if (S.to != null) q.set('to', S.to);
@@ -1321,6 +1373,11 @@
     FM.writeURL = writeURL;
     function applyState(st, opts) {
         opts = opts || {};
+        applying = true;
+        try { applyStateNow(st, opts); } finally { applying = false; }
+        revealForPerson(S.person);      // a link to someone the chosen side leaves out
+    }
+    function applyStateNow(st, opts) {
         S.hidden = st.hidden || {}; S.orkney = false;
         S.from = st.from; S.to = st.to; S.scope = st.scope || 'self';
         if (!!st.sat !== S.sat) setSat(!!st.sat, true);
@@ -1614,11 +1671,13 @@
             });
             S.style = st.style === 'atlas' || (st.style === 'then' && HISTORIC && CFG.MAPTILER_KEY) ? st.style : 'today';
             renderStyleSwitch();
+            setupSides();
             renderFamily(); renderKey(); initYears(); renderPersonBox(); bindUI();
             if (!hasWebGL() || !window.maplibregl) {
                 document.body.classList.add('no-webgl');
                 $('listHint').textContent = I.t('map.noWebgl');
                 ready = true;
+                if (SD) SD.ready();
                 openList();
                 FM.ready = true;
                 document.dispatchEvent(new CustomEvent('fm:ready'));
@@ -1634,6 +1693,7 @@
                 document.body.classList.add('fm-ready');
                 FM.ready = true;
                 writeURL();
+                if (SD) SD.ready();
                 document.dispatchEvent(new CustomEvent('fm:ready'));
             });
         }).catch(function (err) {

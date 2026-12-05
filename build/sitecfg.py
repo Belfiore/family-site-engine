@@ -82,6 +82,22 @@ def stories_present(site_dir):
         return False
 
 
+SIDE_PAGES = ('tree', 'map', 'timeline')
+
+
+def sides_settings(raw, pages):
+    """What "Show side" sends to the browser, or None for a site that has not turned it on (so nothing is sent at all)."""
+    s = raw.get('sides')
+    if not isinstance(s, dict) or s.get('enabled') is not True: return None
+    want = s.get('pages') if isinstance(s.get('pages'), list) else list(SIDE_PAGES)
+    on = [p for p in SIDE_PAGES if p in want and pages.get(p)]
+    if not on: return None
+    out = {'enabled': True, 'pages': on, 'marriedIn': s.get('marriedIn') is not False}
+    rows = [dict(r) for r in s.get('list') or [] if isinstance(r, dict) and r.get('id')]
+    if rows: out['list'] = rows
+    return out
+
+
 def load(site_dir):
     path = os.path.join(site_dir, 'site.config.json')
     if not os.path.exists(path):
@@ -196,6 +212,7 @@ def load(site_dir):
     cfg['_access'] = access.access_settings(raw)
     cfg['_style'] = heritage.style_settings(raw)         # a heritage style (docs/themes.md); None unless the site has applied one
     cfg['_visitor'] = access.visitor_settings(raw)
+    cfg['_sides'] = sides_settings(raw, cfg['_pages'])      # "Show side" (docs/sides.md); None unless the site says enabled: true
     cfg['_occupations'] = occupations.wanted(site_dir, cfg)     # occupations on the tree and the map (docs/occupations.md); false for a site with none
     # the settings page: only a site that turns it on gets /admin/
     ad = cfg.get('admin') or {}
