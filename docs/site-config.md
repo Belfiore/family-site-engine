@@ -285,12 +285,14 @@ Stuart's button on the site's own pages (the engine's pages place it themselves)
 ## media
 
 ```json
-"media": { "viewer": true, "highlightMaxArea": 0.85 }
+"media": { "viewer": true, "highlightStyle": "marker", "highlightMaxArea": 0.85 }
 ```
 
 Optional. `viewer: true` wires every archival picture on every page (the map, the timeline, stories, the Research Archive and the site's own pages) to the engine's archival viewer, with the details and verified highlights from the site's asset table. Missing or `false`: the site builds as before; only the family tree uses the viewer, for its own documents. See [archival media](archival-media.md).
 
 `highlightMaxArea` (engine 2.6.0) is the size cap for a region: one whose bounding box covers this share of the picture or more is never drawn, and the build warns. A number above 0 and up to 1; missing, it is 0.85. It applies to the highlights in `data/assets.json` and to the box on an occupation's evidence, with the viewer on or off.
+
+`highlightStyle` (engine 2.6.0) is how a highlight looks: `"marker"`, a red line with a soft yellow tint, or `"gold"`, the antique gold the engine drew before. Missing, it is `marker`; a name the engine does not have is a warning and `marker` is used. A heritage style may set its own two colours instead, as the CSS variables `--mv-hl-line` and `--mv-hl-fill`, and those win over both.
 
 ## occupations
 

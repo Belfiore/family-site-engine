@@ -1237,6 +1237,14 @@
     "highlightMaxArea": {
      "type": "number",
      "description": "Optional (engine 2.6.0). The size cap for a region: one whose bounding box covers this share of the picture or more (above 0, up to 1) is never drawn, and the build says so. Missing: 0.85."
+    },
+    "highlightStyle": {
+     "type": "string",
+     "enum": [
+      "marker",
+      "gold"
+     ],
+     "description": "Optional (engine 2.6.0). How a highlight looks: \"marker\" is a red line with a soft yellow tint, \"gold\" the antique gold the engine drew before. Missing: marker. A heritage style may set its own two colours (--mv-hl-line, --mv-hl-fill)."
     }
    },
    "additionalProperties": false

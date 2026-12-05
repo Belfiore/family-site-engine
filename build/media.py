@@ -34,6 +34,7 @@ BAKED_NAME = re.compile(r'highlight|boxed', re.I)      # the two names the resea
 # own share in media.highlightMaxArea. The browser's copy of the rule is FamilyHighlights.tooBig in engine/media-viewer.js.
 HIGHLIGHT_MAX_AREA = 0.85
 MAX_REGIONS = 8                 # more boxes than this on one picture is a wall of boxes: the build warns
+HIGHLIGHT_STYLES = ('marker', 'gold')     # media.highlightStyle; the first is the default. The colours are in engine/media-viewer.css
 IMAGE = re.compile(r'\.(jpe?g|png|gif|webp|avif|tiff?|bmp)$', re.I)       # a PDF or a page is not a picture a region can sit on
 RESEARCH_ONLY = ('highlightsNeeded', 'highlightNote', 'recordType')        # for the researcher and the build's report, never sent to the browser
 RECORD_TYPES = ('census', 'manifest', 'register', 'certificate', 'service', 'directory', 'newspaper', 'memorial', 'papers', 'photo', 'other')
@@ -283,6 +284,9 @@ def region_warnings(site, cfg, by_person, assets_doc=None):
     own = ((cfg or {}).get('media') or {}).get('highlightMaxArea')
     if own is not None and max_area({'media': {'highlightMaxArea': own}}) != own:
         out.append('media.highlightMaxArea: %r is not a number above 0 and up to 1, so the engine\'s own limit (%s) is used' % (own, HIGHLIGHT_MAX_AREA))
+    look = ((cfg or {}).get('media') or {}).get('highlightStyle')
+    if look is not None and look not in HIGHLIGHT_STYLES:
+        out.append('media.highlightStyle: %r is not a look the engine has (%s), so %s is used' % (look, ', '.join(HIGHLIGHT_STYLES), HIGHLIGHT_STYLES[0]))
     try: table = derive(site, cfg, list(by_person.values()), None, assets_doc if assets_doc is not None else {})
     except (OSError, ValueError): return out          # a data file that cannot be read: the build's own checks say so
     for k, a in table.items():
@@ -396,7 +400,14 @@ def browser_highlights(cfg):
     for a site that sets none of the highlight settings, so its settings file is as it was."""
     out = {}
     if max_area(cfg) != HIGHLIGHT_MAX_AREA: out['maxArea'] = max_area(cfg)
+    if highlight_style(cfg) != HIGHLIGHT_STYLES[0]: out['style'] = highlight_style(cfg)
     return out
+
+
+def highlight_style(cfg):
+    """How a highlight looks on this site: media.highlightStyle when it is one the engine has, else the first (marker)."""
+    v = ((cfg or {}).get('media') or {}).get('highlightStyle')
+    return v if v in HIGHLIGHT_STYLES else HIGHLIGHT_STYLES[0]
 
 
 def too_large(r, limit=HIGHLIGHT_MAX_AREA):

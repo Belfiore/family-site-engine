@@ -241,6 +241,34 @@ class TestSizeCap(Case):
         self.assertEqual(code, 0, log)
         self.assertNotIn('"highlights"', read(self.out, 'site-config.js'))
 
+    def test_the_look_of_a_highlight_is_marker_unless_the_site_asks_for_gold(self):
+        self.assertEqual(media.HIGHLIGHT_STYLES[0], 'marker', 'the first is the default')
+        self.assertEqual(media.highlight_style(self.cfg()), 'marker')
+        self.assertEqual(media.browser_highlights(self.cfg()), {}, 'the default is not written down')
+        self.config(lambda c: c['media'].update(highlightStyle='gold'))
+        self.assertEqual(self.check()['errors'], [])
+        self.assertEqual(media.browser_highlights(self.cfg()), {'style': 'gold'})
+        code, log = build(self.site, self.out)
+        self.assertEqual(code, 0, log)
+        self.assertIn('"style": "gold"', read(self.out, 'site-config.js'))
+        self.config(lambda c: c['media'].update(highlightStyle='marker'))
+        self.assertEqual(media.browser_highlights(self.cfg()), {}, 'marker said aloud is the same as not said')
+        self.config(lambda c: c['media'].update(highlightStyle='neon'))
+        r = self.check()
+        self.assertTrue(any('media.highlightStyle' in w and 'marker, gold' in w for w in r['warnings']), r['warnings'])
+        self.assertEqual(media.browser_highlights(self.cfg()), {}, 'a look the engine does not have is said, and not used')
+        self.assertEqual(media.highlight_style({'media': {'highlightStyle': 'neon'}}), 'marker')
+
+    def test_the_stylesheet_has_both_looks_and_reads_the_two_variables(self):
+        import re
+        css = read(ROOT, 'engine', 'media-viewer.css')
+        self.assertRegex(css, r'(?m)^:root \{ --fse-hl-line: [^;]+; --fse-hl-fill: [^;]+; --fse-hl-page-line: [^;]+; \}$')
+        self.assertRegex(css, r'(?m)^html\.fse-hl-gold \{ --fse-hl-line: [^;]+; --fse-hl-fill: [^;]+; --fse-hl-page-line: [^;]+; \}$')
+        self.assertIn('var(--mv-hl-line, var(--fse-hl-line))', css)
+        self.assertIn('var(--mv-hl-fill, var(--fse-hl-fill))', css)
+        self.assertNotRegex(css, r'(?m)^\s*--mv-hl-(line|fill):', 'the engine never sets the two variables itself: they are a heritage style\'s to set')
+        self.assertEqual(len(re.findall(r'non-scaling-stroke', css)), 2, 'in the viewer and on the page, a line never grows with the picture')
+
     def test_the_box_on_an_occupation_is_checked_with_no_assets_json(self):
         """media.check ran only for a site with data/assets.json. No live site has one, so nothing was checked."""
         os.remove(os.path.join(self.site, 'data', 'assets.json'))

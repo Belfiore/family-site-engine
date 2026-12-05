@@ -18,6 +18,7 @@
  *
  * Highlights are drawn only as the build passes them on (verified, and not about a living or hidden person), as an SVG
  * over the picture inside the same transform, so they stay on their words at every zoom. The picture is never changed.
+ * The Highlights button (and the H key) turns them on and off; the choice is the visitor's, kept for the site.
  * Markup: #lightbox, #lbImg and .lb-text are kept from the tree's earlier viewer, which the sites' own tests read.
  * See docs/archival-media.md.
  *
@@ -31,6 +32,17 @@
  *   FamilyHighlights.drawable(region)  true only for a usable region under the limit. Nothing else is ever drawn:
  *                                      a missing region is no box, never the whole picture
  *   FamilyHighlights.maxArea()         the limit: 0.85, or the site's own media.highlightMaxArea
+ *   FamilyHighlights.overlaps(regions) for a list of regions, which of them lie over another one (true or false for
+ *                                      each): those are drawn as an outline only, so two tints never pile up
+ *   FamilyHighlights.on()              true when the visitor has highlights on (the default)
+ *   FamilyHighlights.set(on)           the visitor's choice, saved for this site and applied at once on every picture
+ *   FamilyHighlights.onChange(fn)      fn(on) after the choice changes, here or in another tab
+ *   FamilyHighlights.style()           'marker' (a red line and a soft yellow tint) or 'gold' (media.highlightStyle)
+ *
+ * The visitor's choice is one of the site's visitor settings (prefs.js: FamilyPrefs 'highlights', in localStorage under
+ * fse-prefs.v1:<path of the site>), the same value the Settings page shows. On a site without the Settings page this
+ * script reads and writes that same key itself. It is on <html> as the class fse-hl-off, which is all the stylesheets
+ * need to hide every box at once; the style is on <html> as fse-hl-gold when the site asks for gold.
  */
 (function () {
     'use strict';
@@ -58,9 +70,73 @@
         return null;
     }
     function tooBig(r) { var a = area(r); return a !== null && a >= maxArea() - 1e-9; }
+    function box(r) {
+        if (!r) return null;
+        if (r.type === 'rect') return { x: r.x, y: r.y, w: r.w, h: r.h };
+        if (r.type === 'polygon' && Array.isArray(r.points) && r.points.length) {
+            var xs = r.points.map(function (p) { return p[0]; }), ys = r.points.map(function (p) { return p[1]; });
+            var x = Math.min.apply(null, xs), y = Math.min.apply(null, ys);
+            return { x: x, y: y, w: Math.max.apply(null, xs) - x, h: Math.max.apply(null, ys) - y };
+        }
+        return null;
+    }
+    // two boxes that only share an edge do not overlap: they must lie over each other by more than a hair
+    function overlaps(list) {
+        var bs = (list || []).map(box), E = 0.002;
+        return bs.map(function (a, i) {
+            return !!a && bs.some(function (b, j) {
+                return j !== i && b && Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > E && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > E;
+            });
+        });
+    }
+
+    // ---- the visitor's choice: on or off, kept with the site's other visitor settings
+    var html = document.documentElement, subs = [];
+    var ROOT = '/';
+    try { var me = document.currentScript; if (me && me.src) ROOT = new URL('../../', me.src).pathname; } catch (_) {}
+    var KEY = 'fse-prefs.v1:' + ROOT;           // the same key as prefs.js, for a site that does not load it
+    var mine = null;                            // the choice when there is no FamilyPrefs and no storage to keep it in
+    function stored() {
+        try { var r = JSON.parse(localStorage.getItem(KEY) || 'null'); if (r && r.v === 1) return r; } catch (_) {}
+        return { v: 1 };
+    }
+    function on() {
+        var P = window.FamilyPrefs;
+        if (P && P.get) return P.get('highlights') !== 'off';
+        if (mine !== null) return mine;
+        return stored().highlights !== 'off';
+    }
+    function style() { return settings().style === 'gold' ? 'gold' : 'marker'; }
+    function paint() {
+        if (!window.FamilyPrefs) html.classList.toggle('fse-hl-off', !on());       // prefs.js does this itself where it is loaded
+        html.classList.toggle('fse-hl-gold', style() === 'gold');
+    }
+    function tell() { var v = on(); subs.slice().forEach(function (f) { try { f(v); } catch (_) {} }); }
+    function set(v) {
+        v = !!v;
+        var P = window.FamilyPrefs;
+        if (P && P.set) { P.set('highlights', v ? 'on' : 'off'); return v; }       // FamilyPrefs tells us back, below
+        mine = v;
+        try {
+            var r = stored(), any = false, k;
+            if (v) delete r.highlights; else r.highlights = 'off';
+            for (k in r) if (k !== 'v') any = true;
+            if (any) localStorage.setItem(KEY, JSON.stringify(r)); else localStorage.removeItem(KEY);
+        } catch (_) {}
+        paint(); tell();
+        return v;
+    }
+    if (window.FamilyPrefs && window.FamilyPrefs.on) window.FamilyPrefs.on(function (name) { if (name === 'highlights' || name === null) tell(); });
+    else window.addEventListener('storage', function (e) { if (e.key === KEY) { mine = null; paint(); tell(); } });
+    paint();
+    // the site's settings arrive after this script on some pages
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paint);
+
     window.FamilyHighlights = {
-        MAX_AREA: MAX_AREA, maxArea: maxArea, area: area, tooBig: tooBig,
-        drawable: function (r) { return area(r) !== null && !tooBig(r); }
+        MAX_AREA: MAX_AREA, maxArea: maxArea, area: area, tooBig: tooBig, overlaps: overlaps,
+        drawable: function (r) { return area(r) !== null && !tooBig(r); },
+        on: on, set: set, style: style,
+        onChange: function (f) { if (typeof f === 'function') subs.push(f); }
     };
 })();
 (function () {
@@ -70,7 +146,7 @@
     var I = window.FamilyI18n, doc = document, html = doc.documentElement;
     var me = doc.currentScript, ROOT = '/';
     try { if (me && me.src) ROOT = new URL('../../', me.src).pathname; } catch (_) {}
-    var KEY_HL = 'fse-media-highlights', KEY_PANEL = 'fse-media-panel';
+    var KEY_PANEL = 'fse-media-panel';
     function reduced() { return window.FamilyPrefs ? window.FamilyPrefs.reduceMotion() : !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function pick(o, f) { return o ? (I && I.pick ? I.pick(o, f) : o[f]) : undefined; }
@@ -137,7 +213,7 @@
                     '<button class="lb-btn mv-in" id="lbIn" type="button" aria-label="' + esc(I.t('media.zoomIn')) + '">' + icon('M5 10h10M10 5v10') + '</button>' +
                     '<button class="lb-btn mv-fit" id="lbReset" type="button" aria-label="' + esc(I.t('media.fitLabel')) + '">' + esc(I.t('media.fit')) + '</button>' +
                     '<button class="lb-btn mv-actual" type="button" aria-label="' + esc(I.t('media.actualLabel')) + '">1:1</button>' +
-                    '<button class="lb-btn mv-hl-toggle" type="button" aria-pressed="true"><span class="mv-hl-dot" aria-hidden="true"></span>' + esc(I.t('media.highlights')) + '</button>' +
+                    '<button class="lb-btn mv-hl-toggle" type="button" aria-pressed="true" aria-keyshortcuts="h"><span class="mv-hl-dot" aria-hidden="true"></span><span class="mv-hl-word">' + esc(I.t('media.highlights')) + '</span><span class="mv-hl-state" aria-hidden="true"></span></button>' +
                     '<button class="lb-btn mv-panel-toggle" type="button" aria-expanded="true" aria-controls="lbSide">' + icon('M3 4h14v12H3zM12 4v12') + '<span class="mv-sr">' + esc(I.t('media.panelHide')) + '</span></button>' +
                     '<a class="lb-btn mv-open" id="lbOpen" target="_blank" rel="noopener"></a>' +
                     '<button class="lb-btn lb-close mv-close" id="lbClose" type="button" aria-label="' + esc(I.t('media.close')) + '">' + icon('M5 5l10 10M15 5L5 15') + '</button>' +
@@ -155,14 +231,17 @@
                 '<button class="lb-btn mv-prev" type="button" aria-label="' + esc(I.t('media.prev')) + '">' + icon('M12 4l-6 6 6 6') + '</button>' +
                 '<div class="lb-strip mv-strip" id="lbStrip" role="group" aria-label="' + esc(I.t('media.strip')) + '"></div>' +
                 '<button class="lb-btn mv-next" type="button" aria-label="' + esc(I.t('media.next')) + '">' + icon('M8 4l6 6-6 6') + '</button>' +
-            '</div>';
+            '</div>' +
+            '<p class="mv-sr mv-live" role="status" aria-live="polite"></p>';
         doc.body.appendChild(root);
         var q = function (s) { return root.querySelector(s); };
         el = { title: q('.lb-title'), count: q('.mv-count'), stage: q('.mv-stage'), layer: q('.mv-layer'), img: q('#lbImg'), ph: q('.mv-ph'), hl: q('.mv-hl'),
                note: q('.mv-note'), side: q('.mv-side'), body: q('.mv-side-in'), strip: q('.mv-strip'), prev: q('.mv-prev'), next: q('.mv-next'),
                zin: q('.mv-in'), zout: q('.mv-out'), fit: q('.mv-fit'), actual: q('.mv-actual'), pct: q('.mv-pct'), hlToggle: q('.mv-hl-toggle'),
+               hlState: q('.mv-hl-state'), live: q('.mv-live'),
                panel: q('.mv-panel-toggle'), open: q('.mv-open'), close: q('.mv-close'), main: q('.mv-main') };
         bind();
+        HL.onChange(function () { if (root && !root.hidden) hlState(); });      // the Settings page in another tab, or a reset
         panelState(session(KEY_PANEL) !== 'closed');
     }
 
@@ -228,13 +307,7 @@
         el.actual.addEventListener('click', function () { var st = stageSize(); zoomAt(st.w / 2, st.h / 2, 1, true); });
         el.prev.addEventListener('click', function () { go(V.i - 1); });
         el.next.addEventListener('click', function () { go(V.i + 1); });
-        el.hlToggle.addEventListener('click', function () {
-            if (el.hlToggle.disabled) return;
-            var on = el.hlToggle.getAttribute('aria-pressed') !== 'true';
-            session(KEY_HL, on ? 'on' : 'off');
-            el.hlToggle.setAttribute('aria-pressed', String(on));
-            root.classList.toggle('mv-hl-off', !on);
-        });
+        el.hlToggle.addEventListener('click', hlFlip);
         el.panel.addEventListener('click', function () { var open = el.panel.getAttribute('aria-expanded') !== 'true'; panelState(open); session(KEY_PANEL, open ? 'open' : 'closed'); setTimeout(function () { fitView(false); }, 0); });
         el.strip.addEventListener('click', function (e) { var b = e.target.closest('[data-i]'); if (b) go(+b.getAttribute('data-i')); });
         el.body.addEventListener('click', function (e) {
@@ -294,6 +367,21 @@
         window.addEventListener('resize', function () { if (root && !root.hidden) fitView(false); });
         doc.addEventListener('keydown', onKey, true);
     }
+    // the Highlights button as the visitor's choice stands: pressed or not, the word On or Off beside it
+    function hlState() {
+        var on = HL.on();
+        el.hlToggle.setAttribute('aria-pressed', String(on));
+        el.hlState.textContent = I.t(on ? 'media.on' : 'media.off');
+        root.classList.toggle('mv-hl-off', !on);
+    }
+    // the button or the H key: only where there is something to turn off (not hidden, not a picture with the boxes in its pixels)
+    function hlFlip() {
+        if (el.hlToggle.hidden || el.hlToggle.disabled) return false;
+        var on = HL.set(!HL.on());
+        hlState();
+        el.live.textContent = I.t(on ? 'media.highlightsOn' : 'media.highlightsOff');
+        return true;
+    }
     function onKey(e) {
         if (!root || root.hidden) return;
         var inText = e.target.closest && e.target.closest('.lb-text, input, textarea');
@@ -306,6 +394,7 @@
         else if (e.key === '+' || e.key === '=') zoomBy(1.4);
         else if (e.key === '-' || e.key === '_') zoomBy(1 / 1.4);
         else if (e.key === '0') fitView(true);
+        else if ((e.key === 'h' || e.key === 'H') && !e.ctrlKey && !e.metaKey && !e.altKey) handled = hlFlip();
         else handled = false;
         if (handled) { e.preventDefault(); e.stopPropagation(); }
         else e.stopPropagation();          // the page behind does not hear keys while the viewer is open
@@ -349,9 +438,8 @@
             root.classList.toggle('is-entering', !reduced());
             setTimeout(function () { root.classList.remove('is-entering'); }, 260);
         }
-        var on = session(KEY_HL) !== 'off';
-        el.hlToggle.setAttribute('aria-pressed', String(on));
-        root.classList.toggle('mv-hl-off', !on);
+        hlState();
+        el.live.textContent = '';
         show(clamp(index || 0, 0, items.length - 1));
         if (!wasOpen) el.close.focus({ preventScroll: true });
     }
@@ -422,11 +510,12 @@
         el.hlToggle.title = baked ? I.t('media.highlightsBaked') : '';
         el.note.hidden = !baked;
         el.note.textContent = baked ? I.t('media.highlightsBaked') : '';
-        el.hl.innerHTML = baked ? '' : hs.map(function (h) {
+        var over = HL.overlaps(hs.map(function (h) { return h.region; }));
+        el.hl.innerHTML = baked ? '' : hs.map(function (h, k) {
             var r = h.region || {}, lab = esc(pick(h, 'label') || '');
             var shape = r.type === 'polygon' && r.points ? '<polygon points="' + r.points.map(function (p) { return p[0] + ',' + p[1]; }).join(' ') + '"/>' :
                 r.type === 'rect' ? '<rect x="' + r.x + '" y="' + r.y + '" width="' + r.w + '" height="' + r.h + '"/>' : '';
-            return shape ? '<g class="mv-box" data-hl="' + esc(h.id) + '"><title>' + lab + '</title>' + shape + '</g>' : '';
+            return shape ? '<g class="mv-box' + (over[k] ? ' is-overlap' : '') + '" data-hl="' + esc(h.id) + '"><title>' + lab + '</title>' + shape + '</g>' : '';
         }).join('');
     }
     function wanted() {
@@ -630,10 +719,11 @@
         }
         var svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
         svg.setAttribute('viewBox', '0 0 1 1'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('class', 'mv-inline');
-        svg.innerHTML = regions(asset).map(function (h) {
-            var r = h.region;
-            return r.type === 'rect' ? '<rect x="' + r.x + '" y="' + r.y + '" width="' + r.w + '" height="' + r.h + '"/>' :
-                r.type === 'polygon' ? '<polygon points="' + r.points.map(function (p) { return p[0] + ',' + p[1]; }).join(' ') + '"/>' : '';
+        var hs = regions(asset), over = HL.overlaps(hs.map(function (h) { return h.region; }));
+        svg.innerHTML = hs.map(function (h, k) {
+            var r = h.region, c = over[k] ? ' class="is-overlap"' : '';
+            return r.type === 'rect' ? '<rect' + c + ' x="' + r.x + '" y="' + r.y + '" width="' + r.w + '" height="' + r.h + '"/>' :
+                r.type === 'polygon' ? '<polygon' + c + ' points="' + r.points.map(function (p) { return p[0] + ',' + p[1]; }).join(' ') + '"/>' : '';
         }).join('');
         layer.appendChild(svg);
         inlines.push({ img: img, svg: svg });

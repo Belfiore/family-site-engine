@@ -6,7 +6,10 @@
  * Opens the viewer from the tree, the map, the timeline, a Markdown story and a page of the site's own, and checks the
  * highlights (only verified ones, the toggle, that a box stays on its words at every zoom and after a pan), zoom at the
  * pointer, that panning cannot lose the picture, previous and next, the count, the keys, a swipe, the panel, Escape,
- * a phone, less motion, German, and that a living person is shown by name only. Nothing off the machine is reached.
+ * a phone, less motion, German, and that a living person is shown by name only. Then the Highlights choice itself:
+ * saved with the site's visitor settings, kept across next and previous, a reload and another page, the H key, the
+ * words On and Off on a phone, the marker and gold looks, and a heritage style's own colours. Nothing off the machine
+ * is reached.
  */
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 const { chromium } = require('playwright');
@@ -17,12 +20,13 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const PAGE = '/archive.html', LARGE = 'images/records/census-1881-leeds-large.png';
 
 function run(args) { cp.execFileSync('python3', args, { stdio: 'pipe' }); }
-function site(tmp, name, flags, previous) {
+function site(tmp, name, flags, previous, tweak) {
     const src = path.join(tmp, name + '-src'), out = path.join(tmp, name);
     run([path.join(H.ROOT, 'tests', 'media_fixtures.py'), src].concat(flags));
     const cfgPath = path.join(src, 'site.config.json'), cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
     cfg.pages.discoveries = true;
     cfg.language = { default: 'en', available: ['en', 'de'] };
+    if (tweak) tweak(cfg, src);
     fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 1));
     run([path.join(H.ROOT, 'build', 'build_site.py'), '--site', src, '--out', out, '--previous', previous || 'none', '--now', '2026-12-01T00:00:00Z']);
     return out;
@@ -36,7 +40,8 @@ function site(tmp, name, flags, previous) {
     const bc = JSON.parse(fs.readFileSync(path.join(beforeSrc, 'site.config.json'), 'utf8')); bc.pages.discoveries = true;
     fs.writeFileSync(path.join(beforeSrc, 'site.config.json'), JSON.stringify(bc));
     run([path.join(H.ROOT, 'build', 'build_site.py'), '--site', beforeSrc, '--out', path.join(tmp, 'before'), '--previous', 'none', '--now', '2026-11-01T00:00:00Z']);
-    const sites = { on: site(tmp, 'on', [], path.join(tmp, 'before')), off: site(tmp, 'off', ['--off'], path.join(tmp, 'before')) };
+    const sites = { on: site(tmp, 'on', [], path.join(tmp, 'before')), off: site(tmp, 'off', ['--off'], path.join(tmp, 'before')),
+        gold: site(tmp, 'gold', [], null, cfg => { cfg.media.highlightStyle = 'gold'; }) };
     const srv = {};
     for (const k of Object.keys(sites)) srv[k] = await H.serveStatic(sites[k]);
     const browser = await chromium.launch();
@@ -140,7 +145,7 @@ function site(tmp, name, flags, previous) {
         await page.mouse.move(st.x + st.width + 2000, st.y + st.height + 2000, { steps: 8 }); await page.mouse.up();
         const vis = await page.evaluate(() => { const i = document.getElementById('lbImg').getBoundingClientRect(), s = document.querySelector('.mv-stage').getBoundingClientRect(); return Math.min(i.right, s.right) - Math.max(i.left, s.left) > 40 && Math.min(i.bottom, s.bottom) - Math.max(i.top, s.top) > 40; });
         check(vis, 'dragging far away cannot pull the picture out of view');
-        // the toggle, remembered for the session
+        // the toggle, remembered
         await page.click('.mv-hl-toggle');
         check(await page.locator('.mv-hl').isHidden() && await page.locator('.mv-hl-toggle').getAttribute('aria-pressed') === 'false', 'the Highlights toggle hides them at once');
         await shot(page, 'viewer-highlights-off');
@@ -307,6 +312,158 @@ function site(tmp, name, flags, previous) {
         await page.evaluate(f => FamilyMediaViewer.open([{ file: f }], 0, { highlight: 'h-nowhere' }), LARGE);
         await waitImg(page); await page.waitForTimeout(500);
         check(await page.evaluate(() => { const s = FamilyMediaViewer._state(); return Math.abs(s.s - s.fit) < 1e-6 && !document.querySelector('.mv-box.is-selected'); }), 'and the same for a region with no place: never a box round everything');
+        await page.context().close();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    section('The Highlights choice: one value for the site, kept');
+    {
+        const page = await open('on', PAGE);
+        const state = () => page.evaluate(() => ({ cls: document.documentElement.classList.contains('fse-hl-off'), on: FamilyHighlights.on(), pref: window.FamilyPrefs && FamilyPrefs.get('highlights'),
+            stored: localStorage.getItem('fse-prefs.v1:' + FamilyPrefs.root), old: sessionStorage.getItem('fse-media-highlights'),
+            inline: Array.from(document.querySelectorAll('svg.mv-inline')).filter(x => getComputedStyle(x).display !== 'none').length }));
+        const btn = () => page.evaluate(() => { const b = document.querySelector('.mv-hl-toggle'); return { pressed: b.getAttribute('aria-pressed'), word: b.querySelector('.mv-hl-word').textContent, state: b.querySelector('.mv-hl-state').textContent,
+            stateHidden: b.querySelector('.mv-hl-state').getAttribute('aria-hidden'), keys: b.getAttribute('aria-keyshortcuts'), boxes: getComputedStyle(document.querySelector('.mv-hl')).display !== 'none', live: document.querySelector('.mv-live').textContent }; });
+        let s = await state();
+        check(s.on && !s.cls && s.pref === 'on' && s.stored === null && s.inline === 1, 'on by default: nothing saved, the box drawn on the picture in the page', JSON.stringify(s));
+        await page.click('img[src$="census-1881-leeds-large.png"]'); await waitImg(page); await page.waitForTimeout(300);
+        let b = await btn();
+        check(b.pressed === 'true' && b.word === 'Highlights' && b.state === 'On' && b.stateHidden === 'true' && b.keys === 'h' && b.boxes && b.live === '', 'the button says Highlights and On, is pressed, and names its key', JSON.stringify(b));
+        const live = await page.evaluate(() => { const l = document.querySelector('.mv-live'); return { role: l.getAttribute('role'), live: l.getAttribute('aria-live') }; });
+        check(live.role === 'status' && live.live === 'polite', 'a quiet live region is there for the change', JSON.stringify(live));
+        await page.click('.mv-hl-toggle');
+        b = await btn(); s = await state();
+        check(b.pressed === 'false' && b.state === 'Off' && !b.boxes && b.live === 'Highlights off', 'off: the button says Off, the boxes go, and "Highlights off" is announced', JSON.stringify(b));
+        check(!s.on && s.cls && s.pref === 'off' && JSON.parse(s.stored).highlights === 'off' && s.old === null && s.inline === 0, 'the choice is in the site\'s visitor settings (not the session), and the box on the page is gone too', JSON.stringify(s));
+        check(await page.locator('[data-finding]').count() === 2, 'the findings list is still there with the boxes off');
+        // next and previous
+        await page.click('.mv-next'); await waitImg(page);
+        await page.click('.mv-prev'); await waitImg(page); await page.waitForTimeout(200);
+        b = await btn();
+        check(b.pressed === 'false' && !b.boxes && await page.locator('.mv-count').innerText() === '1 of 3', 'next and back again: still off', JSON.stringify(b));
+        // a reload
+        await page.keyboard.press('Escape');
+        await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(500);
+        s = await state();
+        check(!s.on && s.cls && s.inline === 0, 'after a reload: still off, no box on the page', JSON.stringify(s));
+        await page.click('img[src$="census-1881-leeds-large.png"]'); await waitImg(page); await page.waitForTimeout(200);
+        b = await btn();
+        check(b.pressed === 'false' && b.state === 'Off' && !b.boxes, 'and the viewer opens with them off', JSON.stringify(b));
+        // the H key
+        await page.keyboard.press('h'); b = await btn();
+        check(b.pressed === 'true' && b.boxes && b.live === 'Highlights on', 'H turns them on, and says so', JSON.stringify(b));
+        await page.keyboard.press('Shift+H'); b = await btn();
+        check(b.pressed === 'false' && !b.boxes && b.live === 'Highlights off', 'H again (a capital too) turns them off');
+        await page.keyboard.press('Control+h'); b = await btn();
+        check(b.pressed === 'false', 'Control and H is left to the browser');
+        await page.keyboard.press('h');
+        // the selected region has the thicker line
+        await page.click('[data-finding="h-thomas"]'); await page.waitForTimeout(450);
+        const widths = await page.evaluate(() => ({ sel: parseFloat(getComputedStyle(document.querySelector('.mv-box.is-selected rect')).strokeWidth), other: parseFloat(getComputedStyle(document.querySelector('.mv-box:not(.is-selected) polygon')).strokeWidth),
+            scale: getComputedStyle(document.querySelector('.mv-box rect')).vectorEffect }));
+        check(widths.sel > widths.other && widths.scale === 'non-scaling-stroke', 'the chosen region has a thicker line, and no line grows with the zoom', JSON.stringify(widths));
+        await page.keyboard.press('Escape');
+        // where there is nothing to turn off, H does nothing
+        await page.click('img[src$="passenger-list-1899.png"]'); await waitImg(page); await page.waitForTimeout(200);
+        check(await page.locator('.mv-hl-toggle').isHidden(), 'a picture with no regions has no Highlights button');
+        await page.keyboard.press('h');
+        check((await state()).on, 'and H changes nothing there');
+        await page.keyboard.press('Escape');
+        await page.click('img[src$="census-1881-leeds-large-highlighted.png"]'); await waitImg(page);
+        await page.keyboard.press('h');
+        check((await state()).on && await page.locator('.mv-hl-toggle').isDisabled(), 'nor on a picture with the boxes in its pixels');
+        await page.keyboard.press('Escape');
+        // another page of the site, and another tab
+        await page.keyboard.press('Escape');
+        await page.evaluate(() => FamilyHighlights.set(false));
+        await page.goto(srv.on.url + '/story-the-census.html', { waitUntil: 'load' }); await page.waitForTimeout(500);
+        s = await state();
+        check(!s.on && s.cls && s.inline === 0, 'on another page of the site: the same choice', JSON.stringify(s));
+        const tab = await page.context().newPage();
+        await tab.goto(srv.on.url + PAGE, { waitUntil: 'load' }); await tab.waitForTimeout(400);
+        await tab.evaluate(() => FamilyHighlights.set(true));
+        await page.waitForTimeout(300);
+        s = await state();
+        check(s.on && !s.cls && s.stored === null, 'turned on in another tab: this one follows, and nothing is left saved', JSON.stringify(s));
+        await page.context().close();
+    }
+    {
+        // a site with no Settings page does not load prefs.js: the viewer keeps the same key itself
+        const page = await open('on', PAGE, { before: c => c.route(/\/prefs\.js/, r => r.fulfill({ contentType: 'text/javascript', body: '' })) });
+        check(await page.evaluate(() => !window.FamilyPrefs && FamilyHighlights.on()), 'without prefs.js: on by default');
+        await page.click('img[src$="census-1881-leeds-large.png"]'); await waitImg(page);
+        await page.keyboard.press('h');
+        const key = await page.evaluate(() => Object.keys(localStorage).filter(k => /^fse-prefs\.v1:/.test(k)).map(k => k + '=' + localStorage.getItem(k)));
+        check(key.length === 1 && /"highlights":"off"/.test(key[0]) && await page.evaluate(() => document.documentElement.classList.contains('fse-hl-off')), 'without prefs.js: saved under the same key, and applied', JSON.stringify(key));
+        await page.keyboard.press('Escape');
+        await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(400);
+        check(await page.evaluate(() => !FamilyHighlights.on() && document.documentElement.classList.contains('fse-hl-off')), 'without prefs.js: kept across a reload');
+        await page.evaluate(() => FamilyHighlights.set(true));
+        check(await page.evaluate(() => Object.keys(localStorage).filter(k => /^fse-prefs\.v1:/.test(k)).length) === 0, 'without prefs.js: back to the default leaves nothing saved');
+        await page.context().close();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    section('The Highlights button on a phone');
+    for (const lang of ['en', 'de']) {
+        const page = await open('on', PAGE, { viewport: { width: 390, height: 844 }, touch: true, lang });
+        await page.tap('img[src$="census-1881-leeds-large.png"]'); await waitImg(page); await page.waitForTimeout(300);
+        const g = () => page.evaluate(() => { const b = document.querySelector('.mv-hl-toggle'), r = b.getBoundingClientRect(), w = b.querySelector('.mv-hl-word').getBoundingClientRect(), s = b.querySelector('.mv-hl-state').getBoundingClientRect(), t = document.querySelector('.mv-tools');
+            return { w: r.width, h: r.height, word: b.querySelector('.mv-hl-word').textContent, wordW: w.width, state: b.querySelector('.mv-hl-state').textContent, stateW: s.width, inside: w.left >= r.left && s.right <= r.right + 0.5, size: parseFloat(getComputedStyle(b).fontSize),
+                fits: t.scrollWidth <= t.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth, rows: new Set(Array.from(t.children).filter(x => x.offsetParent).map(x => Math.round(x.getBoundingClientRect().top))).size }; });
+        let v = await g();
+        const words = lang === 'de' ? ['Markierungen', 'An', 'Aus'] : ['Highlights', 'On', 'Off'];
+        check(v.word === words[0] && v.state === words[1] && v.wordW > 20 && v.stateW > 8 && v.size >= 12 && v.inside, lang + ': the word and its state are both shown at 390 pixels', JSON.stringify(v));
+        check(v.w >= 44 && v.h >= 44, lang + ': the button is at least 44 by 44 pixels', JSON.stringify(v));
+        check(v.fits && v.rows === 1, lang + ': the tools still sit on one row and nothing runs off the side', JSON.stringify(v));
+        await page.tap('.mv-hl-toggle'); v = await g();
+        check(v.state === words[2] && await page.locator('.mv-hl').isHidden(), lang + ': a tap turns them off and the word changes', JSON.stringify(v));
+        if (lang === 'en') await shot(page, 'phone-highlights-off');
+        await page.context().close();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    section('The two looks, and a heritage style\'s own colours');
+    {
+        const look = page => page.evaluate(() => { const r = getComputedStyle(document.querySelector('.mv-box rect')), i = getComputedStyle(document.querySelector('svg.mv-inline rect')), d = getComputedStyle(document.querySelector('.mv-hl-dot'));
+            return { line: r.stroke, fill: r.fill, pageLine: i.stroke, pageFill: i.fill, dot: d.borderTopColor, gold: document.documentElement.classList.contains('fse-hl-gold'), style: FamilyHighlights.style() }; });
+        const marker = await open('on', PAGE);
+        await marker.click('img[src$="census-1881-leeds-large.png"]'); await waitImg(marker); await marker.waitForTimeout(300);
+        let v = await look(marker);
+        check(v.style === 'marker' && !v.gold && v.line === 'rgba(204, 36, 29, 0.95)' && v.fill === 'rgba(255, 214, 51, 0.24)', 'marker, the default: a red line and a soft yellow tint in the viewer', JSON.stringify(v));
+        check(v.pageLine === v.line && v.pageFill === v.fill && v.dot === v.line, 'and the same on the picture in the page and on the button', JSON.stringify(v));
+        check(await marker.evaluate(() => !(window.FamilySite || {}).highlights), 'a site that sets none of the highlight settings has nothing about them in its settings file');
+        // a heritage style gives its own two colours: they win
+        await marker.addStyleTag({ content: ':root { --mv-hl-line: rgb(10, 80, 160); --mv-hl-fill: rgba(10, 80, 160, 0.1); }' });
+        v = await look(marker);
+        check(v.line === 'rgb(10, 80, 160)' && v.fill === 'rgba(10, 80, 160, 0.1)' && v.pageLine === v.line && v.pageFill === v.fill && v.dot === v.line, 'a style that sets --mv-hl-line and --mv-hl-fill is followed everywhere', JSON.stringify(v));
+        await marker.context().close();
+        const gold = await open('gold', PAGE);
+        await gold.click('img[src$="census-1881-leeds-large.png"]'); await waitImg(gold); await gold.waitForTimeout(300);
+        v = await look(gold);
+        check(v.style === 'gold' && v.gold && v.line === 'rgba(226, 190, 108, 0.95)' && v.fill === 'rgba(214, 176, 92, 0.2)' && v.pageLine === 'rgba(196, 150, 60, 0.95)' && v.pageFill === v.fill, 'gold: the colours the engine drew before, in the viewer and on the page', JSON.stringify(v));
+        check(await gold.evaluate(() => FamilySite.highlights.style) === 'gold', 'and the site\'s settings file says so');
+        await shot(gold, 'viewer-gold');
+        await gold.context().close();
+    }
+    {
+        // one region over another: both are drawn as a line only
+        const before = c => c.route(/media-assets\.json/, async route => {
+            const r = await route.fetch(), d = await r.json();
+            const t = d.assets[LARGE].highlights.find(h => h.id === 'h-thomas').region;
+            d.assets[LARGE].highlights.push({ id: 'h-over', label: 'A stamp over the line', region: { type: 'rect', x: t.x + t.w / 2, y: t.y - 0.01, w: 0.1, h: t.h + 0.01 } });
+            await route.fulfill({ response: r, json: d });
+        });
+        const page = await open('on', PAGE, { before });
+        const F = await page.evaluate(() => { const r = (x, y, w, h) => ({ type: 'rect', x, y, w, h }); return FamilyHighlights.overlaps([r(0.1, 0.1, 0.5, 0.05), r(0.1, 0.15, 0.5, 0.05), r(0.3, 0.12, 0.1, 0.1), r(0.8, 0.8, 0.1, 0.1), null]); });
+        check(JSON.stringify(F) === '[true,true,true,false,false]', 'the rule: boxes that lie over each other overlap; ones that only share an edge do not', JSON.stringify(F));
+        await page.click('img[src$="census-1881-leeds-large.png"]'); await waitImg(page); await page.waitForTimeout(300);
+        const o = await page.evaluate(() => Object.fromEntries(Array.from(document.querySelectorAll('.mv-box')).map(g => [g.getAttribute('data-hl'), [g.classList.contains('is-overlap'), getComputedStyle(g.firstElementChild.nextElementSibling).fillOpacity]])));
+        check(o['h-thomas'][0] && o['h-over'][0] && o['h-thomas'][1] === '0' && o['h-over'][1] === '0' && !o['h-mary'][0] && o['h-mary'][1] === '1', 'in the viewer: the two that overlap have no tint, the third keeps its own', JSON.stringify(o));
+        const inl = await page.$$eval('svg.mv-inline > *', a => a.map(x => getComputedStyle(x).fillOpacity));
+        check(inl.filter(x => x === '0').length === 2 && inl.filter(x => x === '1').length === 1, 'and the same on the picture in the page', JSON.stringify(inl));
+        await page.click('.mv-box[data-hl="h-over"]', { position: { x: 4, y: 4 } }).catch(() => null);
+        check(await page.locator('.mv-box.is-selected').count() === 1, 'a region with no tint can still be chosen by a click inside it');
         await page.context().close();
     }
 

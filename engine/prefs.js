@@ -1,11 +1,14 @@
 /* Family site engine: the visitor's own settings, read before the page is drawn.
  *
  * Loaded in the head of every page of a site with the Settings page (settings.html). It does two things at once:
- * puts the text size and the motion setting on <html> (data-fse-text, class fse-reduce-motion; the rules are in
- * nav.css), and gives the other scripts one place to read and change them:
+ * puts the text size, the motion setting and the highlights choice on <html> (data-fse-text, class fse-reduce-motion,
+ * class fse-hl-off; the rules are in nav.css, and media-viewer.css and occupations.css for the highlights), and gives
+ * the other scripts one place to read and change them:
  *
  *   FamilyPrefs.get('textSize')      'standard', 'large' or 'larger'
  *   FamilyPrefs.get('motion')        'device' (follow the device) or 'reduce'
+ *   FamilyPrefs.get('highlights')    'on' or 'off': the boxes drawn over a record to mark what the site cites
+ *                                    (FamilyHighlights in media-viewer.js reads and writes this one)
  *   FamilyPrefs.set(name, value)     save and apply at once
  *   FamilyPrefs.reduceMotion()       true when the device asks for less motion, or the visitor chose it here
  *   FamilyPrefs.reset()              forget every setting this script keeps
@@ -21,8 +24,8 @@
     var ROOT = '/';
     try { var me = doc.currentScript; if (me && me.src) ROOT = new URL('../../', me.src).pathname; } catch (_) {}
     var KEY = 'fse-prefs.v1:' + ROOT;
-    var ALLOWED = { textSize: ['standard', 'large', 'larger'], motion: ['device', 'reduce'] };
-    var DEFAULTS = { textSize: 'standard', motion: 'device' };
+    var ALLOWED = { textSize: ['standard', 'large', 'larger'], motion: ['device', 'reduce'], highlights: ['on', 'off'] };
+    var DEFAULTS = { textSize: 'standard', motion: 'device', highlights: 'on' };
     var subs = [];
 
     function read() {
@@ -41,6 +44,7 @@
         var t = get('textSize');
         if (t === 'standard') html.removeAttribute('data-fse-text'); else html.setAttribute('data-fse-text', t);
         html.classList.toggle('fse-reduce-motion', get('motion') === 'reduce');
+        html.classList.toggle('fse-hl-off', get('highlights') === 'off');
     }
     function save() {
         try {
@@ -74,5 +78,9 @@
     };
     apply();
     // a change made in another tab of the same site
-    window.addEventListener('storage', function (e) { if (e.key === KEY) { state = read(); apply(); } });
+    window.addEventListener('storage', function (e) {
+        if (e.key !== KEY) return;
+        state = read(); apply();
+        subs.slice().forEach(function (f) { try { f(null, null); } catch (_) {} });
+    });
 })();
