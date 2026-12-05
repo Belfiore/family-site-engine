@@ -9,7 +9,8 @@
  * a phone, less motion, German, and that a living person is shown by name only. Then the Highlights choice itself:
  * saved with the site's visitor settings, kept across next and previous, a reload and another page, the H key, the
  * words On and Off on a phone, the marker and gold looks, a heritage style's own colours, the row on the Settings page
- * (the same value), and a site whose owner has switched highlights off. Nothing off the machine is reached.
+ * (the same value), a site whose owner has switched highlights off, and that a thumbnail, a crop and a printed page
+ * never carry a box. Nothing off the machine is reached.
  */
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 const { chromium } = require('playwright');
@@ -524,6 +525,66 @@ function site(tmp, name, flags, previous, tweak) {
         await page.goto(srv.none.url + '/settings.html', { waitUntil: 'load' }); await page.waitForTimeout(300);
         check(await page.locator('[name="highlights"]').count() === 0 && await page.locator('[name="textSize"]').count() === 3, 'the Settings page has no row for them, and works as before');
         await page.context().close();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    section('Thumbnails stay clean: a box only on the whole record itself');
+    {
+        const drawn = page => page.evaluate(() => Array.from(document.querySelectorAll('svg.mv-inline')).filter(x => getComputedStyle(x).display !== 'none').length);
+        const withRegions = (page, sel) => page.evaluate(async sel => { let n = 0; for (const i of document.querySelectorAll(sel)) { const a = await FamilyMediaViewer.asset(i.getAttribute('src')), b = i.closest('a') ? await FamilyMediaViewer.asset(i.closest('a').getAttribute('href')) : null; if ([a, b].some(x => x && (x.highlights || []).length)) n++; } return n; }, sel);
+        // a page of the site's own: every way the engine shows a small picture, each of the record that has regions
+        const page = await open('on', PAGE);
+        check(await drawn(page) === 1, 'the record shown whole on the page has its boxes');
+        await page.evaluate(([large, small]) => {
+            const add = (id, html) => { const d = document.createElement('div'); d.id = id; d.innerHTML = html; document.querySelector('main').appendChild(d); };
+            add('t-timeline', '<a class="tl-thumb-link" href="' + large + '"><img class="tl-thumb" style="width:96px;height:96px;object-fit:cover" src="' + large + '" alt="a timeline thumb"></a>');
+            add('t-map', '<div class="fm"><figure class="pn-hero pn-hero--record"><a class="record-link" href="' + large + '"><img src="' + large + '" alt="a map panel" style="width:100%"></a></figure><a class="record-link ev-crop" href="' + large + '"><img src="' + large + '" alt="a crop on the map" style="height:56px"></a></div>');
+            add('t-preview', '<div class="sp-card"><span class="sp-thumb"><img src="' + large + '" alt=""></span></div><div class="sp-drawer"><div class="sp-d-img"><img src="' + large + '" alt="the source preview" style="max-width:100%"></div></div>');
+            add('t-occupation', '<div class="occ-pop"><div class="occ-imgwrap"><img src="' + large + '" alt="evidence of an occupation" style="width:300px"></div></div>');
+            add('t-marked', '<div data-mv-clean><figure class="record"><img src="' + large + '" alt="marked clean by the site" style="width:300px"></figure></div>');
+            add('t-thumb', '<figure class="record"><a href="' + large + '"><img src="' + small + '" alt="the thumb of the record, linking to it"></a></figure>');
+            add('t-cropped', '<figure class="record"><img src="' + large + '" alt="the record, cropped by the page" style="width:300px;height:90px;object-fit:cover"></figure>');
+            add('t-boxed', '<figure class="record"><img src="' + large + '" alt="the record, letterboxed by the page" style="width:300px;height:300px;object-fit:contain"></figure>');
+        }, [LARGE, 'images/records/census-1881-leeds.png']);
+        await page.waitForFunction(() => Array.from(document.querySelectorAll('main div[id^="t-"] img')).every(i => i.hasAttribute('data-mv') && i.complete && i.naturalWidth), null, { timeout: 8000 });
+        await page.waitForTimeout(400);
+        const opens = await page.$$eval('main div[id^="t-"] img', a => a.filter(i => i.getAttribute('data-mv') === '1').length);
+        check(opens >= 8, 'each of them still opens in the viewer', String(opens));
+        check(await withRegions(page, 'main div[id^="t-"] img') >= 9, 'and each is a picture of the record that has regions');
+        check(await drawn(page) === 1, 'a timeline thumb, a map panel, a crop, the source preview, an occupation\'s evidence, a marked container, a thumb, and a picture the page crops or letterboxes: none has a box', String(await drawn(page)));
+        // the same record shown whole a second time does get its boxes, sitting on the picture
+        await page.evaluate(large => { const d = document.createElement('figure'); d.className = 'record'; d.id = 't-whole'; d.innerHTML = '<img src="' + large + '" alt="the record again, whole" style="width:400px">'; document.querySelector('main').appendChild(d); }, LARGE);
+        await page.waitForFunction(() => { const i = document.querySelector('#t-whole img'); return i.hasAttribute('data-mv') && i.complete; }); await page.waitForTimeout(400);
+        const two = await page.evaluate(() => { const i = document.querySelector('#t-whole img').getBoundingClientRect(); return Array.from(document.querySelectorAll('svg.mv-inline')).filter(x => getComputedStyle(x).display !== 'none').map(x => x.getBoundingClientRect()).filter(r => Math.abs(r.left - i.left) < 1 && Math.abs(r.top - i.top) < 1 && Math.abs(r.width - i.width) < 1 && Math.abs(r.height - i.height) < 1).length; });
+        check(await drawn(page) === 2 && two === 1, 'shown whole a second time, it has its boxes, laid exactly over the picture', JSON.stringify([await drawn(page), two]));
+        // paper
+        await page.emulateMedia({ media: 'print' });
+        check(await page.evaluate(() => getComputedStyle(document.querySelector('.mv-inline-layer')).display) === 'none', 'printed, a page has no boxes');
+        await page.emulateMedia({ media: 'screen' });
+        // the viewer: the filmstrip is thumbnails, and "Open the full scan" is the file itself
+        await page.click('img[src$="census-1881-leeds-large.png"]'); await waitImg(page); await page.waitForTimeout(300);
+        const v = await page.evaluate(() => ({ strip: document.querySelectorAll('.mv-strip img').length, stripBoxes: document.querySelectorAll('.mv-strip svg, .mv-strip .mv-box').length, ph: document.querySelectorAll('.mv-stage > svg').length,
+            scan: Array.from(document.querySelectorAll('.mv-links a')).map(a => a.getAttribute('href')).pop(), stripNever: Array.from(document.querySelectorAll('.mv-strip img')).every(i => !i.hasAttribute('data-mv') || i.getAttribute('data-mv') === '0') }));
+        check(v.strip === 3 && v.stripBoxes === 0 && v.stripNever && v.ph === 0, 'the viewer\'s filmstrip is plain pictures', JSON.stringify(v));
+        check(new URL(v.scan, 'http://x/').pathname === '/' + LARGE, '"Open the full scan" is the clean file itself', v.scan);
+        await page.context().close();
+
+        // the real pages: the Discovery Timeline, the map and the family tree
+        const tl = await open('on', '/discoveries.html');
+        const thumbs = await tl.locator('a.tl-thumb-link img').count();
+        check(thumbs > 0 && await withRegions(tl, 'a.tl-thumb-link img') > 0 && await drawn(tl) === 0, 'the Discovery Timeline: its thumbs include the record with regions, and none has a box', JSON.stringify([thumbs, await drawn(tl)]));
+        await tl.context().close();
+        const map = await open('on', '/map.html');
+        await map.waitForFunction(() => window.FM && FM.openPlace && FM.DATA && FM.map, null, { timeout: 25000 });
+        await map.waitForTimeout(800);
+        const seen = await map.evaluate(async () => { let n = 0; for (const p of Object.values(FM.DATA.places || {})) { FM.openPlace(p.id, { push: false }); await new Promise(r => setTimeout(r, 250)); n += document.querySelectorAll('#panelBody img[data-mv="1"]').length; } return n; });
+        check(seen > 0 && await drawn(map) === 0, 'the map: every place opened, its panels have pictures that open in the viewer, and none has a box', JSON.stringify([seen, await drawn(map)]));
+        await map.context().close();
+        const tree = await open('on', '/family-tree.html#/person/thomas-hartley');
+        await tree.waitForFunction(() => window.__tree && __tree.S && __tree.S.sel === 'thomas-hartley', null, { timeout: 15000 });
+        await tree.waitForTimeout(600);
+        check(await tree.locator('img').count() > 0 && await drawn(tree) === 0 && await tree.locator('img[data-mv="1"]').count() === 0, 'the family tree: cards, portraits and the profile\'s pictures are left alone');
+        await tree.context().close();
     }
 
     check(external.length === 0, 'nothing off the machine was requested', external.slice(0, 3).join(' '));

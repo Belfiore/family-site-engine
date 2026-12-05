@@ -114,6 +114,7 @@
 html.fse-hl-gold { --fse-hl-line: rgba(226, 190, 108, .95); --fse-hl-fill: rgba(214, 176, 92, .2); --fse-hl-page-line: rgba(196, 150, 60, .95); }
 .occ-hl { position: absolute; box-sizing: border-box; border: 2px solid var(--mv-hl-line, var(--fse-hl-page-line)); background: var(--mv-hl-fill, var(--fse-hl-fill)); border-radius: 2px; pointer-events: none; }
 html.fse-hl-off .occ-hl, html.fse-hl-off .occ-hl-cap { display: none; }
+@media print { .occ-hl, .occ-hl-cap { display: none; } }
 .occ-fig figcaption { margin-top: .3rem; color: var(--occ-muted); font-size: .84rem; line-height: 1.35; }
 .occ-noimg { margin: .5rem 0 0; color: var(--occ-muted); font-size: .88rem; }
 .occ-links { margin: .6rem 0 0; display: flex; flex-wrap: wrap; gap: .3rem 1rem; }

@@ -144,6 +144,7 @@ img.mv-arch:focus-visible { outline: 3px solid var(--gold, var(--h-gold-soft, #d
 .mv-inline rect, .mv-inline polygon { fill: var(--mv-hl-fill, var(--fse-hl-fill)); stroke: var(--mv-hl-line, var(--fse-hl-page-line)); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
 .mv-inline .is-overlap { fill-opacity: 0; }
 html.fse-hl-off .mv-inline { display: none; }
+@media print { .mv-inline-layer { display: none; } }        /* on paper the record is the record: no box */
 
 @media (prefers-reduced-motion: reduce) {
     .mv-root.is-entering { animation: none; }

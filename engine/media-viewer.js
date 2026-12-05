@@ -663,7 +663,7 @@
             var asset = findAsset(t || {}, { file: img.getAttribute('src'), thumb: img.getAttribute('src') });
             if (a && isImageHref(a.getAttribute('href') || '') && !asset) asset = findAsset(t || {}, { file: a.getAttribute('href') });
             if (!asset) img.setAttribute('data-mv-needs', 'data');
-            else if (HL.enabled() && regions(asset).length) inline(img, asset);
+            else if (HL.enabled() && regions(asset).length && whole(img, asset)) inline(img, asset);
         });
     }
     function openFrom(img) {
@@ -713,7 +713,29 @@
     }
     function hoverOff() { if (tip) tip.classList.remove('is-on'); }
 
-    // verified highlights on the picture in the page too: an overlay in its own layer, placed over the picture
+    // verified highlights on the picture in the page too: an overlay in its own layer, placed over the picture.
+    //
+    // Only on the record itself, shown whole. A thumbnail is always clean: a region is a fraction of the clean file, so
+    // on a cropped or smaller rendition a box would mark the wrong words, and a thumbnail is there to be recognised,
+    // not read. So no overlay:
+    //   * in the places the engine draws small pictures (CLEAN: the Discovery Timeline's thumbs, every panel of the
+    //     map, the source preview's card and drawer, an occupation's evidence, story cards), or inside anything a
+    //     site marks data-mv-clean;
+    //   * on a picture that is not the asset's own file (its thumb, or another copy);
+    //   * on a picture the page crops or letterboxes (object-fit, a fixed height): placeInline hides it when the
+    //     shape on the page is not the shape of the file.
+    // The viewer's filmstrip and the family tree are never wired at all (media-selectors.json: never).
+    var CLEAN = ['[data-mv-clean]', '.tl-thumb-link', '.map-body', '.fm', '.sp-card', '.sp-drawer', '.sp-thumb', '.sp-d-img', '.occ-imgwrap', '.occ-pop', '.cp-card', '.fs-card', '.gallery'];
+    function whole(img, asset) {
+        if (closestAny(img, CLEAN)) return false;
+        return !!asset.file && keyOf(img.currentSrc || img.getAttribute('src')) === keyOf(new URL(asset.file, location.origin + ROOT).href);
+    }
+    // the picture as the page shows it has the shape of the file: nothing cropped, nothing letterboxed
+    function uncropped(img, b) {
+        if (!img.naturalWidth || !img.naturalHeight || !b.width || !b.height) return false;
+        var want = img.naturalWidth / img.naturalHeight, have = b.width / b.height;
+        return Math.abs(have - want) / want < 0.02;
+    }
     var inlines = [], layer = null, ro = null;
     function inline(img, asset) {
         if (!layer) {
@@ -742,7 +764,7 @@
             var b = x.img.getBoundingClientRect();
             var s = x.svg.style;
             s.left = (b.left + window.scrollX) + 'px'; s.top = (b.top + window.scrollY) + 'px'; s.width = b.width + 'px'; s.height = b.height + 'px';
-            s.display = b.width && b.height ? '' : 'none';
+            s.display = uncropped(x.img, b) ? '' : 'none';
         });
     }
 

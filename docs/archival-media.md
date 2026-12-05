@@ -149,6 +149,19 @@ The choice is the visitor's, and there is one of it for the whole site. It is ke
 
 **The box on an occupation's evidence** (`image.highlight`, [occupations](occupations.md)) follows all of this: the same look, the same size cap, the visitor's same choice and the owner's same switch.
 
+**Where a box is drawn, and where it never is.** A region is drawn in two places: in the viewer, and over the record where a page shows it whole (the asset's own `file`, not cropped). Everywhere else the picture is clean:
+
+- **Thumbnails.** The viewer's filmstrip, the Discovery Timeline's thumbs, the family tree's cards, portraits and galleries, story cards, and every picture in a panel of the map (a place's picture, an event's record crops, the then-and-now picture). They all still open the viewer, where the boxes are.
+- **The source preview**, its card and its drawer, and the picture on an occupation's evidence (which has its own box from `people.json`, nothing from the asset table).
+- **A picture that is not the asset's own file**: its `thumb`, or another copy of it. A region is a fraction of the clean file and would mark the wrong words on anything else.
+- **A picture the page crops or letterboxes** (`object-fit`, a fixed height): the overlay is hidden whenever the picture's shape on the page is not the shape of the file.
+- **Anything inside an element a site marks `data-mv-clean`**, for a layout of its own where a box is not wanted.
+- **"Open the full scan"** and "Open the original record" are links to the file and to the archive. Nothing is ever drawn into a file, so there is nothing to keep off them.
+- **Print.** A printed page has no boxes.
+- **Previews made from a picture** (a link preview, a card image) use the file, so they are clean for the same reason. Nothing in the engine renders a picture with its regions into a new image, and nothing may.
+
+`tests/check-media.js` holds each of these.
+
 **The look.** `media.highlightStyle` in `site.config.json` chooses it: `"marker"` (the default) is a red line with a soft yellow tint, the way a researcher marks a photocopy; `"gold"` is the antique gold the engine drew before. Either way the tint is light enough to read the words through, the chosen region has a thicker line, the line stays the same thickness at every zoom, and two regions that lie over each other are drawn as lines only, so their tints never pile up. A heritage style may give its own two colours by setting `--mv-hl-line` and `--mv-hl-fill` on `:root`; they win over both looks, in the viewer and on the page.
 
 ## The handoff: what Stuart prepares for each new record
@@ -209,5 +222,5 @@ FamilyMediaViewer.asset(path)     // a promise of the asset the build made for a
 
 - `python3 tests/test_highlight_tools.py`: the recovery tool on a made-up pair of pictures (the boxes come back where they were painted, and each case it must refuse), the contact sheet, the looser name match, and the sample's census page. The tests that open a picture need Pillow and are skipped without it.
 - `python3 tests/test_media.py`: the table, the checks, the size cap, the new asset fields, what is published, privacy, the highlights report, the suggestion tool, the words, and off means unchanged.
-- `node tests/check-media.js`: the viewer from the tree, the map, the timeline, a Markdown story and a page of the site's own; highlights, the toggle, alignment at 1, 2 and 4 times and after a pan, zoom at the pointer, the pan limit, previous and next, the keys, a swipe, the panel, Escape, a phone, less motion, German, a living person; the Highlights choice kept across previous and next, a reload, another page and another tab, the H key, the button's words on a phone, the marker and gold looks, a heritage style's own colours, and regions that overlap. Made-up data only (`tests/media_fixtures.py`).
+- `node tests/check-media.js`: the viewer from the tree, the map, the timeline, a Markdown story and a page of the site's own; highlights, the toggle, alignment at 1, 2 and 4 times and after a pan, zoom at the pointer, the pan limit, previous and next, the keys, a swipe, the panel, Escape, a phone, less motion, German, a living person; the Highlights choice kept across previous and next, a reload, another page and another tab, the H key, the button's words on a phone, the marker and gold looks, a heritage style's own colours, regions that overlap, the row on the Settings page, a site with highlights switched off, and that a thumbnail, a crop and a printed page never carry a box. Made-up data only (`tests/media_fixtures.py`).
 - `DIST=path node tests/check-archival-wiring.js`: every archival picture on a built site is wired (fails otherwise), and the ones that need data are listed. Without `DIST` it checks the made-up site.
