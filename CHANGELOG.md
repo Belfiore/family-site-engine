@@ -2,6 +2,10 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 2.8.0
+
+- Assets: replaces keeps a picture's timeline identity when a clean copy takes its place (#53) by @Belfiore
+
 ## 2.7.0
 
 - Highlights: keep the clean original so boxes can always be turned off (#52) by @Belfiore
