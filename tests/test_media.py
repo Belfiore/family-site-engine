@@ -130,6 +130,8 @@ class TestChecks(Case):
     def test_the_fixture_is_clean_but_for_the_baked_warning(self):
         r = self.check()
         self.assertEqual([e for e in r['errors']], [])
+        self.assertEqual([w for w in r['warnings'] if 'new painted image' in w], [],
+                         'a fixture with no git history is not treated as if its baked file were new')
 
 
     def hl(self, d): return d['assets'][0]['highlights'][0]
@@ -504,9 +506,9 @@ class TestMissingReport(Case):
 
     def test_a_baked_picture_is_listed_apart(self):
         lines = media.report_lines(self.report())
-        at = [i for i, l in enumerate(lines) if 'with boxes in the pixels. No overlay' in l]
+        at = [i for i, l in enumerate(lines) if 'with boxes in the pixels, clean original needed' in l]
         self.assertEqual(len(at), 1, lines)
-        self.assertEqual(lines[at[0] + 1].strip(), 'census-1881-leeds-large-highlighted  images/records/census-1881-leeds-large-highlighted.png  (census)')
+        self.assertEqual(lines[at[0] + 1].strip(), 'census-1881-leeds-large-highlighted  images/records/census-1881-leeds-large-highlighted.png  (census)  clean original needed')
 
     def test_counts_first_then_items(self):
         lines = media.report_lines(self.report())
@@ -651,6 +653,80 @@ class TestSwitchAndSettingsRow(Case):
         self.assertIn('var(--mv-hl-fill, var(--fse-hl-fill))', box)
         self.assertIn('html.fse-hl-off .occ-hl', occ, 'and follows the visitor\'s choice')
 
+
+
+# ---------------------------------------------------------------------------------------------- a clean original, always switchable
+class TestCleanOriginalRule(Case):
+    """Every document image is the clean original. A new painted image is a warning; an existing baked file keeps
+    working and is listed as needing a clean original. The build never fails for this."""
+    BAKED = 'images/records/census-1881-leeds-large-highlighted.png'
+
+    def test_a_new_painted_image_is_a_warning(self):
+        report = media.public(self.site, self.cfg())[1]
+        w = media.baked_warnings(self.site, report, on_base=set())
+        self.assertEqual(w, ['media: census-1881-leeds-large-highlighted  %s  is a new painted image, clean original required' % self.BAKED])
+        errs, warns = media.check(self.site, self.cfg(), on_base=set())
+        self.assertEqual(errs, [])
+        self.assertIn(w[0], warns)
+
+    def test_a_baked_image_already_on_the_base_is_not_a_new_warning(self):
+        report = media.public(self.site, self.cfg())[1]
+        self.assertEqual(media.baked_warnings(self.site, report, on_base={self.BAKED}), [])
+        errs, warns = media.check(self.site, self.cfg(), on_base={self.BAKED})
+        self.assertEqual(errs, [])
+        self.assertEqual([x for x in warns if 'new painted image' in x], [])
+
+    def test_without_a_merge_base_there_is_no_new_painted_warning(self):
+        report = media.public(self.site, self.cfg())[1]
+        self.assertEqual(media.baked_warnings(self.site, report), [], 'the fixture is not a git repository')
+        self.assertIsNone(media.paths_on_base(self.site, [self.BAKED]))
+
+    def test_a_name_that_is_only_baked_counts_too(self):
+        rec = os.path.join(self.site, 'images', 'records')
+        shutil.copy(os.path.join(rec, 'census-1881-leeds.png'), os.path.join(rec, 'marriage-1874-boxed.png'))
+        self.assets(lambda d: d['assets'].append({'id': 'marriage-boxed', 'file': 'images/records/marriage-1874-boxed.png'}))
+        report = media.public(self.site, self.cfg())[1]
+        files = {i['file'] for i in report['bakedFiles']}
+        self.assertIn('images/records/marriage-1874-boxed.png', files)
+        w = media.baked_warnings(self.site, report, on_base={self.BAKED})
+        self.assertEqual(len(w), 1, w)
+        self.assertIn('marriage-boxed', w[0])
+        self.assertIn('new painted image, clean original required', w[0])
+
+    def git(self, cwd, *args):
+        env = os.environ.copy()
+        env.update(GIT_AUTHOR_NAME='Test', GIT_AUTHOR_EMAIL='test@example.com',
+                   GIT_COMMITTER_NAME='Test', GIT_COMMITTER_EMAIL='test@example.com',
+                   GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL='/dev/null', GIT_CONFIG_SYSTEM='/dev/null')
+        subprocess.run(['git', '-C', cwd, '-c', 'init.defaultBranch=main'] + list(args), check=True, env=env, capture_output=True)
+
+    def test_git_warns_only_for_a_file_not_on_main(self):
+        site = self.site
+        self.git(site, 'init')
+        self.git(site, 'checkout', '-B', 'main')
+        self.git(site, 'add', 'site.config.json', 'data', 'images/records/census-1881-leeds-large-highlighted.png')
+        self.git(site, 'commit', '-m', 'base')
+        rec = os.path.join(site, 'images', 'records')
+        shutil.copy(os.path.join(rec, 'census-1881-leeds.png'), os.path.join(rec, 'page-highlighted.png'))
+        self.assets(lambda d: d['assets'].append({'id': 'page-highlighted', 'file': 'images/records/page-highlighted.png'}))
+        self.git(site, 'checkout', '-b', 'add-painted')
+        self.git(site, 'add', 'data/assets.json', 'images/records/page-highlighted.png')
+        self.git(site, 'commit', '-m', 'a new painted image')
+        report = media.public(site, self.cfg())[1]
+        w = media.baked_warnings(site, report)
+        self.assertEqual(w, ['media: page-highlighted  images/records/page-highlighted.png  is a new painted image, clean original required'], w)
+        self.assertEqual(media.baked_warnings(site, report, env={'FSE_MEDIA_BASE': media.merge_base(site)}), w)
+        # on main itself, the existing baked file is not new
+        self.git(site, 'checkout', 'main')
+        # assets.json on main has only the original baked file
+        report = media.public(site, self.cfg())[1]
+        self.assertEqual(media.baked_warnings(site, report), [])
+
+    def test_it_is_a_warning_and_never_an_error_in_the_build(self):
+        code, log = build(self.site, self.out)
+        self.assertEqual(code, 0, log)
+        self.assertIn('clean original needed', log)
+        self.assertNotIn('new painted image', log, 'the fixture has no merge base, so the baked file is not called new')
 
 
 # ---------------------------------------------------------------------------------------------- the rule, written down
