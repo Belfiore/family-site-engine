@@ -1109,6 +1109,77 @@
    "additionalProperties": false,
    "description": "Visitor identity: the visitor says who they are, the device remembers it, and the family tree opens from their place. A personal preference kept in the browser, never a login. See docs/visitor.md."
   },
+  "sides": {
+   "type": "object",
+   "properties": {
+    "enabled": {
+     "type": "boolean",
+     "description": "Turn on \"Show side\" (default false). When false the site is built exactly as before. See docs/sides.md."
+    },
+    "pages": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "tree",
+       "map",
+       "timeline"
+      ]
+     },
+     "description": "The pages that get the choice. Default: tree, map and timeline, each only if the site has that page."
+    },
+    "list": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+        "description": "Short name used in the address (?side=id). Not \"all\", and not starting with \"my-\"."
+       },
+       "label": {
+        "type": "string",
+        "description": "What the visitor reads, for example Arthur's family."
+       },
+       "roots": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "Person ids the side starts from: each root, all their ancestors, and all descendants of any of them."
+       },
+       "include": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "Person ids always on this side."
+       },
+       "exclude": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "Person ids never on this side."
+       }
+      },
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "label"
+      ]
+     },
+     "description": "The site's own sides. When empty or left out, the entries of map.families that have exactly one root are used (never the one with the id both)."
+    },
+    "marriedIn": {
+     "type": "boolean",
+     "description": "Husbands, wives and partners of people on a side are on it too (default true)."
+    }
+   },
+   "additionalProperties": false,
+   "description": "Show side: one choice on the family tree, the family map and the Discovery Timeline that shows only one side of the family. Worked out from parents, children and partners, never from surnames. See docs/sides.md."
+  },
   "timeline": {
    "type": "object",
    "properties": {

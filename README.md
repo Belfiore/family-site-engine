@@ -101,6 +101,7 @@ What a site can set today is [`site.config.json`](docs/site-config.md), checked 
 | `language` | English and German. The site picks a default language and which ones visitors can choose between (on the Settings page, behind the gear in the bar). Research text takes `story_de` style translations. Without it the site is English only and builds as before. See [Languages](docs/languages.md). |
 | `style.heritage` | A heritage style for the whole site (fonts, colours, ornaments, the map's colours): english, german, italian, irish, scottish, french, spanish, polish, scandinavian, jewish, or the Classic Archive (the default, today's look). The settings page suggests one from the family's own places and lets you try it before saving. See [Heritage styles](docs/themes.md). |
 | `visitor.enabled` | "Who are you?": the visitor says who they are and the tree opens from their place. Off unless set to true. See [Visitor identity](docs/visitor.md). |
+| `sides.enabled` | "Show side": one choice on the family tree, the family map and the Discovery Timeline that shows only one side of the family. Off unless set to true. See [Show side](docs/sides.md). |
 | `nav` | The shared navigation bar, in order. |
 | `theme`, `tree`, `map`, `stuart` | Colours, and how the tree, the map and Stuart behave for this family. |
 

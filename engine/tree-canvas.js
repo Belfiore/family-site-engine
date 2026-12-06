@@ -47,6 +47,9 @@
     function firstName(p) { return K.firstName(p); }
     function directLabel() { return D.meta.directLineLabel || I.t('tree.directLine'); }
     var L = { pos: {}, blocks: [], unions: [], rows: {}, width: 0, height: 0, kinBox: null, regions: [], order: [] };
+    // "Show side" (sides.enabled, engine/sides.js): T is the people the canvas draws. With no side chosen, and on a site without
+    // the feature, it is D itself. D always holds everyone, for profiles, relationships and search.
+    var T = D, SD = null, BASE = [];
     var S = { tx: 0, ty: 0, s: 1, sel: null, hover: null, viewpoint: null, anim: null, drawerFor: null, expanded: false };
     var SITE = window.FamilySite || {};
     // the confidence badges in a person's panel (Overall, and the Confirmed / Probable / Unverified of each fact) are kept in the data
@@ -177,6 +180,7 @@
         syncHeader();
         D.meta = I.localize(Object.assign({}, pdata.meta || {}, SITE.tree || {}));
         D.people = window.FamilyKinship.pruneHidden(pdata.people, D.meta);
+        BASE = D.people;
         if (D.meta.coupleBlocks === 'auto') D.people = autoJoinCouples(D.people);
         D.people.forEach(function (p) { D.byId[p.id] = p; });
         K = window.FamilyKinship.create(D);
@@ -197,6 +201,7 @@
         bindRelate();
         bindLightbox();
         syncNarrow();
+        setupSides();
         initialView();
         (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () { fitAllText(); });
         window.addEventListener('resize', onResize);
@@ -207,7 +212,7 @@
 
     // =================================================================== LAYOUT
     function layout() {
-        var byId = D.byId;
+        var byId = T.byId;
         L.splitX = null;
         var blockOf = {};
         var blocks = [];
@@ -244,7 +249,7 @@
 
         // 1. anchors and blocks
         function hasParents(p) { return p.parents && p.parents.length > 0; }
-        D.people.forEach(function (p) {
+        T.people.forEach(function (p) {
             if (blockOf[p.id]) return;
             var spouses = (p.spouses || []).map(function (s) { return byId[s.id]; });
             // uncertainBeside: drawn beside another person, joined only by a dashed unconfirmed line
@@ -269,7 +274,7 @@
             blocks.push(b);
         });
         // attach unconfirmed people beside the card they may belong with
-        D.people.forEach(function (p) {
+        T.people.forEach(function (p) {
             if (!p.uncertainBeside || blockOf[p.id]) return;
             var host = blockOf[p.uncertainBeside];
             if (!host) {
@@ -413,10 +418,10 @@
 
         // positions
         var pos = {}, genTop = {}, maxGen = 0;
-        D.people.forEach(function (p) { maxGen = Math.max(maxGen, p.generation); });
+        T.people.forEach(function (p) { maxGen = Math.max(maxGen, p.generation); });
         genTop[0] = 0;
         // generations with nobody on the tree (the Orkney line switched off, say) take no room
-        var present = {}; D.people.forEach(function (p) { present[p.generation] = true; });
+        var present = {}; T.people.forEach(function (p) { present[p.generation] = true; });
         for (var g = 0; g < maxGen; g++) genTop[g + 1] = genTop[g] + (present[g] ? CH + (extra[g] || 0) * (CH + STACK_V) + ROW_GAP : 0);
         function rowY(g) { return genTop[g]; }
         blocks.forEach(function (b) {
@@ -446,7 +451,7 @@
         L.pos = pos;
         // framed groups (for example a line whose link to the family is unproven)
         L.regions = ((D.meta && D.meta.regions) || []).map(function (r) {
-            var ids = D.people.filter(function (p) { return p.region === r.id && pos[p.id]; }).map(function (p) { return p.id; });
+            var ids = T.people.filter(function (p) { return p.region === r.id && pos[p.id]; }).map(function (p) { return p.id; });
             if (!ids.length) return null;
             var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
             ids.forEach(function (id) { var q = pos[id]; x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x + CW); y1 = Math.max(y1, q.y + CH); });
@@ -456,7 +461,7 @@
         L.blockOf = blockOf;
         L.dropX = dropX;
         L.rows = {};
-        D.people.forEach(function (p) {
+        T.people.forEach(function (p) {
             var g = p.generation;
             (L.rows[g] = L.rows[g] || []).push(p.id);
         });
@@ -464,7 +469,7 @@
         L.genY = {}; L.genH = {};
         Object.keys(L.rows).forEach(function (g) { L.genY[g] = PAD + genTop[g]; L.genH[g] = CH + (extra[g] || 0) * (CH + STACK_V); });
         // reading order for prev/next
-        L.order = D.people.map(function (p) { return p.id; }).sort(function (a, b) {
+        L.order = T.people.map(function (p) { return p.id; }).sort(function (a, b) {
             return (pos[a].gen - pos[b].gen) || (pos[a].x - pos[b].x);
         });
     }
@@ -516,7 +521,7 @@
     }
     function renderCards() {
         var frag = document.createDocumentFragment();
-        D.people.forEach(function (p) {
+        T.people.forEach(function (p) {
             var pos = L.pos[p.id];
             var c = document.createElement('div');
             c.className = 'card' + (p.isDirectLine ? ' is-direct' : '') + (uncertainCard(p) ? ' is-uncertain' : '') +
@@ -532,7 +537,7 @@
             cardEls[p.id] = c;
         });
         el.cards.appendChild(frag);
-        var first = cardEls[(D.meta && D.meta.rootPersonId) || D.people[0].id];
+        var first = cardEls[(D.meta && D.meta.rootPersonId) || D.people[0].id] || (T !== D && T.people[0] && cardEls[T.people[0].id]);
         if (first) first.setAttribute('tabindex', '0');
     }
 
@@ -549,7 +554,7 @@
         [el.links, el.linksTop].forEach(function (s) { s.setAttribute('width', W); s.setAttribute('height', H); s.setAttribute('viewBox', '0 0 ' + W + ' ' + H); s.innerHTML = ''; });
         pathEls = []; pillEls = [];
         var gBack = svg('g', {}, el.links), gDirect = svg('g', {}, el.links);
-        var byId = D.byId;
+        var byId = T.byId;
 
         // kin cluster frame
         if (L.kinBox) {
@@ -611,7 +616,7 @@
             });
         });
         // dashed line between a person and the card they may belong beside. Not a parent line.
-        D.people.forEach(function (p) {
+        T.people.forEach(function (p) {
             if (!p.uncertainBeside) return;
             var a = L.pos[p.uncertainBeside], b = L.pos[p.id];
             if (!a || !b || a.y !== b.y) return;
@@ -756,6 +761,10 @@
     function safeArea() {
         var r = el.viewport.getBoundingClientRect();
         var top = isMobile() ? 110 : 96, bottom = isMobile() ? 70 : 76;
+        if (SD && isMobile()) {     // on a phone the header also holds "Show side" and its chip: keep cards out from under it
+            var hd = document.querySelector('.tc-head');
+            if (hd) top = Math.max(top, hd.getBoundingClientRect().bottom - r.top + 6);
+        }
         return { w: r.width, h: r.height, top: top, bottom: bottom, left: 16, right: 16 };
     }
     function fitView(animate) {
@@ -780,6 +789,8 @@
         if (x < a.left || y < a.top || x + w > a.w - a.right || y + h > a.h - a.bottom) centerOn(id, Math.max(S.s, 0.55));
     }
     function initialView() {
+        // with a side showing, the opening view's people and rows may not be on the canvas
+        if (T !== D) { sideView(false); if (S.visitorId) centerVisitor(false); return; }
         var a = safeArea();
         var iv = (D.meta && D.meta.initialView) || { ids: [D.meta.rootPersonId], fromGen: 0, toGen: 3 };
         // on a phone only one column fits, so centre on the last id (the person whose tree this is)
@@ -925,7 +936,7 @@
         // the site's own colours (tree-canvas.css and the theme): the direct line, and the frame of the view
         var cs = getComputedStyle(el.app), cv = function (n, d) { return (cs.getPropertyValue(n) || '').trim() || d; };
         var direct = cv('--pc-line-direct', '#8b0000'), frame = cv('--pc-accent-deep', '#4a0000'), tint = cv('--pc-accent-rgb', '139, 0, 0');
-        D.people.forEach(function (p) {
+        T.people.forEach(function (p) {
             var q = L.pos[p.id];
             ctx.fillStyle = p.id === S.sel ? '#b8860b' : p.isDirectLine ? direct : '#c9b48e';
             ctx.fillRect(ox + q.x * k, oy + q.y * k, Math.max(2, CW * k), Math.max(1.5, CH * k));
@@ -955,6 +966,7 @@
     function select(id, opts) {
         opts = opts || {};
         if (!D.byId[id]) return;
+        if (!T.byId[id]) revealHidden(id);      // someone the chosen side leaves out (a link, a name in a profile): show everyone, and say so
         if (S.sel && cardEls[S.sel]) cardEls[S.sel].classList.remove('is-selected');
         S.sel = id;
         cardEls[id].classList.add('is-selected');
@@ -1014,13 +1026,89 @@
         });
     }
 
+    // =================================================================== SHOW SIDE (sides.enabled)
+    // One side of the family on the canvas: the cards of everyone else are taken away, not dimmed, and the tree is laid out
+    // again for the people who are left, so there are no gaps. Who is on a side is decided in sides.js. Profiles, "how are
+    // we related" and search still know everyone. A site without sides.enabled has no window.FamilySides: none of this runs.
+    function setupSides() {
+        if (!window.FamilySides) return;
+        SD = window.FamilySides.start({ page: 'tree', people: BASE, meta: D.meta });
+        if (!SD) return;
+        var tools = document.querySelector('.tc-tools');
+        if (tools) {
+            tools.classList.add('has-side');
+            tools.appendChild(SD.selectControl({ box: 'tc-showside' }));
+            var row = document.createElement('div');
+            row.className = 'tc-showside-row';
+            row.appendChild(SD.chip('tc-showside-chip'));
+            tools.appendChild(row);
+        }
+        SD.onChange(function () { relayout(true); });
+        if (SD.ids()) relayout(false);
+    }
+    // the people of the chosen side, with their links to anyone not on it taken off (as pruneHidden does for a hidden region)
+    function shownPeople() {
+        var set = SD && SD.ids();
+        if (!set) return D;
+        var on = function (r) { return !!set[typeof r === 'string' ? r : r && r.id]; };
+        var list = BASE.filter(function (p) { return set[p.id]; }).map(function (p) {
+            var q = Object.assign({}, p);
+            q.parents = (p.parents || []).filter(on); q.children = (p.children || []).filter(on); q.spouses = (p.spouses || []).filter(on);
+            if (q.uncertainBeside && !set[q.uncertainBeside]) delete q.uncertainBeside;
+            return q;
+        });
+        var by = {}; list.forEach(function (p) { by[p.id] = p; });
+        // layoutJoin draws a person in their partner's family: only while that partner is drawn and has parents on the canvas
+        list.forEach(function (p) { if (p.layoutJoin && !(by[p.layoutJoin] && by[p.layoutJoin].parents.length)) delete p.layoutJoin; });
+        if (D.meta.coupleBlocks === 'auto') list = autoJoinCouples(list);
+        by = {}; list.forEach(function (p) { by[p.id] = p; });
+        return { people: list, byId: by };
+    }
+    function relayout(animate) {
+        if (R.on) endRelate(false);
+        cancelPick(false); closeRelPop(false); hideTip(); stopAnim();
+        clearTimeout(hoverT); S.hover = null;
+        T = shownPeople();
+        try { layout(); }
+        catch (err) {       // a side the layout cannot draw: the whole tree, rather than a blank canvas
+            if (window.console) console.error(err);
+            T = D; layout();
+            if (SD && SD.ids()) { SD.set(null, { notice: SD.failedText() }); return; }
+        }
+        el.cards.innerHTML = ''; cardEls = {};
+        renderBands(); renderCards(); renderLinks(); renderRail(); sizeRelLayer();
+        fitAllText();
+        markViewpoint();
+        if (S.sel && !T.byId[S.sel]) { if (el.drawer.hidden) S.sel = null; else closeDrawer(); }
+        if (S.sel) { cardEls[S.sel].classList.add('is-selected'); setRoving(S.sel); if (S.drawerFor) renderDrawer(S.drawerFor); }
+        highlight(S.sel);
+        if (S.sel) centerOn(S.sel, S.s, animate);
+        else if (T === D) initialView();
+        else sideView(animate);
+        drawMinimap(); syncRail();
+    }
+    // the view once a side is chosen: the whole side when it can be read at that size, else the person the side starts from
+    function sideView(animate) {
+        var a = safeArea(), min = isMobile() ? 0.5 : 0.38;
+        var fit = Math.min((a.w - a.left - a.right) / L.width, (a.h - a.top - a.bottom) / L.height);
+        if (fit >= min) { fitView(animate); return; }
+        var c = SD && SD.current();
+        var focus = (c ? c.roots : []).concat(S.viewpoint, T.people.map(function (p) { return p.id; })).filter(function (id) { return id && L.pos[id]; })[0];
+        centerOn(focus, isMobile() ? 0.6 : 0.5, animate);
+    }
+    function revealHidden(id) {
+        if (SD && SD.ids()) SD.set(null, { notice: SD.revealText(D.byId[id].displayName) });
+    }
+
     // =================================================================== SEARCH
     function bindSearch() {
-        var input = el.search, list = el.searchResults, items = [], active = -1;
+        var input = el.search, list = el.searchResults, items = [], active = -1, pending = null;
+        function offSide(p) { return T !== D && !T.byId[p.id]; }
         D.people.forEach(function (p) {
             p._hay = norm([p.displayName, p.givenNames, p.surname, p.disambiguator].concat((p.nameVariants || []).map(function (v) { return v.name; })).join(' | '));
         });
         function render(q) {
+            pending = null;
             if (!q) { list.hidden = true; input.setAttribute('aria-expanded', 'false'); el.app.classList.remove('is-search'); return; }
             var nq = norm(q);
             items = D.people.filter(function (p) { return p._hay.indexOf(nq) >= 0; }).slice(0, 9);
@@ -1030,13 +1118,30 @@
             list.innerHTML = items.length ? items.map(function (p, i) {
                 var v = (p.nameVariants || []).filter(function (x) { return norm(x.name).indexOf(nq) >= 0 && norm(p.displayName).indexOf(nq) < 0; })[0];
                 return '<li role="option" id="sr-' + i + '" data-id="' + esc(p.id) + '" aria-selected="' + (i === active) + '"><span class="r-name">' + esc(p.displayName) + '</span>' +
-                       '<span class="r-sub">' + esc(v ? I.t('tree.alsoRecordedAs', { name: v.name }) : (p.disambiguator || '')) + '</span></li>';
+                       '<span class="r-sub">' + esc(v ? I.t('tree.alsoRecordedAs', { name: v.name }) : (p.disambiguator || '')) + '</span>' +
+                       (offSide(p) ? '<span class="r-sub r-side">' + esc(SD.whereText(p.id)) + '</span>' : '') + '</li>';
             }).join('') : '<li class="r-empty" role="option" aria-disabled="true">' + I.t('tree.noMatch') + '</li>';
             list.hidden = false; input.setAttribute('aria-expanded', 'true');
             input.setAttribute('aria-activedescendant', active >= 0 ? 'sr-' + active : '');
         }
+        // someone the chosen side leaves out: say where they are and offer everyone, rather than changing the side unasked
+        function offer(p) {
+            pending = p; items = []; active = -1;
+            list.innerHTML = '<li role="option" id="sr-0" class="r-offer" data-offer aria-selected="true"><span class="r-name">' + esc(p.displayName) + '</span>' +
+                             '<span class="r-sub r-side">' + esc(SD.whereText(p.id)) + '</span><span class="r-act">' + esc(SD.offerText()) + '</span></li>';
+            list.hidden = false; input.setAttribute('aria-expanded', 'true'); input.setAttribute('aria-activedescendant', 'sr-0');
+            el.live.textContent = p.displayName + ': ' + SD.whereText(p.id) + ' ' + SD.offerText();
+        }
+        function accept() {
+            var p = pending; if (!p) return;
+            input.value = ''; render('');
+            SD.set(null);
+            select(p.id, { open: true, center: true });
+            setTimeout(function () { if (cardEls[p.id]) cardEls[p.id].focus({ preventScroll: true }); }, 50);
+        }
         function choose(i) {
             var p = items[i]; if (!p) return;
+            if (offSide(p)) { offer(p); return; }
             input.value = ''; render('');
             select(p.id, { open: true, center: true });
             setTimeout(function () { cardEls[p.id].focus({ preventScroll: true }); }, 50);
@@ -1048,27 +1153,30 @@
                 active = (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
                 Array.prototype.forEach.call(list.children, function (li, i) { li.setAttribute('aria-selected', i === active ? 'true' : 'false'); });
                 input.setAttribute('aria-activedescendant', 'sr-' + active);
-            } else if (e.key === 'Enter') { e.preventDefault(); choose(active); }
+            } else if (e.key === 'Enter') { e.preventDefault(); if (pending) accept(); else choose(active); }
             else if (e.key === 'Escape') { input.value = ''; render(''); }
         });
-        list.addEventListener('pointerdown', function (e) { var li = e.target.closest('li[data-id]'); if (!li) return; e.preventDefault(); choose(+li.id.replace('sr-', '')); });
+        list.addEventListener('pointerdown', function (e) {
+            if (pending && e.target.closest('li[data-offer]')) { e.preventDefault(); accept(); return; }
+            var li = e.target.closest('li[data-id]'); if (!li) return; e.preventDefault(); choose(+li.id.replace('sr-', ''));
+        });
         input.addEventListener('blur', function () { setTimeout(function () { if (document.activeElement !== input) { list.hidden = true; input.setAttribute('aria-expanded', 'false'); if (!input.value) el.app.classList.remove('is-search'); } }, 150); });
     }
 
     // =================================================================== KEYBOARD
     function neighbor(id, dir) {
-        var p = D.byId[id];
+        var p = T.byId[id];
         if (dir === 'up') {
             var ps = (p.parents || []).slice();
             if (!ps.length) { // married-in: go to spouse's parents
-                var sp = (p.spouses || []).map(function (s) { return D.byId[s.id]; }).filter(function (s) { return s.parents && s.parents.length; })[0];
+                var sp = (p.spouses || []).map(function (s) { return T.byId[s.id]; }).filter(function (s) { return s.parents && s.parents.length; })[0];
                 if (sp) ps = sp.parents.slice();
             }
-            ps.sort(function (a, b) { return (D.byId[b].isDirectLine ? 1 : 0) - (D.byId[a].isDirectLine ? 1 : 0) || L.pos[a].x - L.pos[b].x; });
+            ps.sort(function (a, b) { return (T.byId[b].isDirectLine ? 1 : 0) - (T.byId[a].isDirectLine ? 1 : 0) || L.pos[a].x - L.pos[b].x; });
             return ps[0];
         }
         if (dir === 'down') {
-            var cs = (p.children || []).slice().sort(function (a, b) { return (D.byId[b].isDirectLine ? 1 : 0) - (D.byId[a].isDirectLine ? 1 : 0) || L.pos[a].x - L.pos[b].x; });
+            var cs = (p.children || []).slice().sort(function (a, b) { return (T.byId[b].isDirectLine ? 1 : 0) - (T.byId[a].isDirectLine ? 1 : 0) || L.pos[a].x - L.pos[b].x; });
             return cs[0];
         }
         var row = L.rows[p.generation], i = row.indexOf(id);
@@ -1167,8 +1275,7 @@
     }
     function bindRelate() {
         if (window.ResizeObserver) new ResizeObserver(function () { positionRelPop(); }).observe(el.stage);
-        el.relLayer.setAttribute('width', L.width); el.relLayer.setAttribute('height', L.height);
-        el.relLayer.setAttribute('viewBox', '0 0 ' + L.width + ' ' + L.height);
+        sizeRelLayer();
         el.cards.addEventListener('pointerdown', function (e) {
             var dot = e.target.closest && e.target.closest('.c-link'); if (!dot) return;
             if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -1187,6 +1294,10 @@
         });
         el.relPop.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); closeRelPop(true); } });
         el.relPop.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    }
+    function sizeRelLayer() {
+        el.relLayer.setAttribute('width', L.width); el.relLayer.setAttribute('height', L.height);
+        el.relLayer.setAttribute('viewBox', '0 0 ' + L.width + ' ' + L.height);
     }
     function startRelate(id, e) {
         closeRelPop(false); cancelPick(false);
@@ -1265,7 +1376,7 @@
         clearRelPath();
         var set = {}; (path || []).forEach(function (s) { set[s.id] = true; });
         set[R.from] = true; if (R.to) set[R.to] = true;
-        Object.keys(set).forEach(function (k) { cardEls[k].classList.add('is-rel-path'); });
+        Object.keys(set).forEach(function (k) { if (cardEls[k]) cardEls[k].classList.add('is-rel-path'); });
         paint(set, true, path);
     }
     function clearRelPath() { Object.keys(cardEls).forEach(function (k) { cardEls[k].classList.remove('is-rel-path'); }); }
@@ -1472,6 +1583,7 @@
         markViewpoint();
         sel.addEventListener('change', function () {
             S.viewpoint = sel.value; if (!S.visitorId) VP.save(S.viewpoint);
+            if (SD) SD.refresh();       // whose father's and mother's side
             markViewpoint(); if (S.drawerFor) renderDrawer(S.drawerFor);
         });
         window.addEventListener('familyvisitor:change', onVisitorChange);
@@ -1488,6 +1600,7 @@
         S.visitorId = visitorId();
         S.viewpoint = S.visitorId || VP.saved(D.byId) || D.meta.rootPersonId;
         el.viewpoint.value = S.viewpoint;
+        if (SD) SD.refresh();
         markViewpoint();
         if (S.drawerFor) renderDrawer(S.drawerFor);
         if (/#\/person\//.test(location.hash)) return;   // a link to someone stays where it points
@@ -1936,5 +2049,6 @@
     }
 
     // expose for tests
-    window.__tree = { L: L, D: D, S: S, R: R, select: select, centerOn: centerOn, fitView: fitView, relInfo: relInfo, relPath: relPath, showRelation: showRelation, CW: CW, CH: CH };
+    window.__tree = { L: L, D: D, S: S, R: R, select: select, centerOn: centerOn, fitView: fitView, relInfo: relInfo, relPath: relPath, showRelation: showRelation, CW: CW, CH: CH,
+                      shown: function () { return T.people.map(function (p) { return p.id; }); } };
 })();

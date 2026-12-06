@@ -367,6 +367,31 @@ Optional. "Who are you?": the visitor says who they are, the device remembers it
 "visitor": { "enabled": true }
 ```
 
+## sides
+
+Optional. "Show side": one choice on the family tree, the family map and the Discovery Timeline that shows only one side of the family. Off unless turned on; a site that leaves it off builds exactly as before. See [Show side](sides.md).
+
+| Setting | Default | |
+| --- | --- | --- |
+| `enabled` | `false` | Offer the choice |
+| `pages` | `["tree", "map", "timeline"]` | The pages that get it. A page the site does not have is skipped |
+| `list` | none | The site's own sides: `id`, `label`, `roots`, and optionally `include` and `exclude` (person ids). Left out or empty, the entries of `map.families` with exactly one root are used |
+| `marriedIn` | `true` | Husbands, wives and partners of people on a side are on it too |
+
+```json
+"sides": {
+  "enabled": true,
+  "pages": ["tree", "map", "timeline"],
+  "list": [
+    { "id": "arthur", "label": "Arthur's family", "roots": ["arthur-hartley"], "include": [], "exclude": [] },
+    { "id": "margot", "label": "Margot's family", "roots": ["marguerite-moreau"] }
+  ],
+  "marriedIn": true
+}
+```
+
+A side is worked out from parents, children and partners: each root, all their ancestors, all descendants of any of them, and (unless `marriedIn` is false) the people who married in. It is not the same thing as `tree.sides`, which only says which family the tree draws on the left and which on the right.
+
 ## language
 
 ```json

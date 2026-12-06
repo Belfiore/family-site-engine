@@ -87,6 +87,8 @@ def browser_settings(cfg, version, base, data_urls, kb_url):
         out['visitor'] = access.browser_visitor(cfg['_visitor'])
     if cfg.get('_access'):
         out['access'] = {'logout': '/__gate/logout'}
+    if cfg.get('_sides'):           # only a site with "Show side" on (sides.enabled) has this key
+        out['sides'] = cfg['_sides']
     if cfg.get('_media'):           # only a site with the archival viewer on (media.viewer) has this key
         out['media'] = cfg['_media']
     hl = media.browser_highlights(cfg)      # only a site that sets one of the highlight settings has this key
@@ -159,6 +161,8 @@ def main(argv=None):
     if not cfg['_pages'].get('settings'): not_sent += ['settings.js', 'settings.css', 'prefs.js']
     # (the occupation files go only to a site that has an occupation to show, and has not turned them off)
     if not cfg.get('_occupations'): not_sent += ['occupations.js', 'occupations.css']
+    # (the "Show side" files go only to a site that turns sides.enabled on)
+    if not cfg.get('_sides'): not_sent += ['sides.js', 'sides.css']
     not_sent.append('media-selectors.json')      # read by the build; the browser gets the list in site-config.js
     # (the heritage styles, their fonts and heritage.js go only to a site that applied a style or has the settings page)
     if not heritage.wanted(cfg): not_sent.append('heritage.js')

@@ -3,7 +3,8 @@
  * day, with the findings from one source under one card: build/findings.py); this script adds what needs a visitor:
  *   - "7 new findings from 3 sources since your last visit on 12 Nov", with the new findings marked, and a button to the first;
  *   - filters for family line and type of finding, applied to each finding, with each day's summary rewritten to match;
- *   - "Show all N findings" on days with many cards.
+ *   - "Show all N findings" on days with many cards;
+ *   - on a site with sides.enabled, "Show side" (sides.js): only the findings about someone on the chosen side, or about no one.
  * A "finding" here is a .tl-finding inside a source's card, or a .tl-card that stands alone (one finding, or none
  * with a source). data-source names its source group, so findings and sources are counted apart.
  *
@@ -75,8 +76,9 @@
         t.textContent = text;
         var type = el.querySelector('.tl-type');
         if (type) type.appendChild(t);
+        return t;
     }
-    var fresh = [];
+    var fresh = [], groupTags = [];
     if (prevVisit !== null) {
         units.forEach(function (c) {
             var t = Date.parse(c.getAttribute('data-published') || '');
@@ -92,7 +94,7 @@
             var n = g.querySelectorAll('.tl-finding.is-new').length;
             if (!n) return;
             g.classList.add('is-new');
-            tag(g.querySelector('.tl-group-head'), I.t('timeline.groupNew', { n: n }));
+            groupTags.push({ group: g, tag: tag(g.querySelector('.tl-group-head'), I.t('timeline.groupNew', { n: n })) });
         });
     }
     function sourcesOf(list) {
@@ -103,7 +105,10 @@
     var banner = document.getElementById('tlBanner');
     function showBanner() {
         if (!banner || !fresh.length) return;
-        var m = sourcesOf(fresh), what = I.n('timeline.newFindings', fresh.length);
+        var list = freshShown();        // with a side showing, the new findings of that side
+        banner.hidden = !list.length;
+        if (!list.length) return;
+        var m = sourcesOf(list), what = I.n('timeline.newFindings', list.length);
         document.getElementById('tlBannerText').textContent = m ? I.t('timeline.bannerSources', { findings: what, sources: I.n('timeline.sources', m), date: shortDate(prevVisit) })
             : I.t('timeline.bannerPlain', { findings: what, date: shortDate(prevVisit) });
         banner.hidden = false;
@@ -121,7 +126,22 @@
         if (many && used.length) return I.t('timeline.sumLines', { what: what, lines: I.list(used.map(function (id) { return LINES[id]; })) });
         return I.t('timeline.sumPlain', { what: what });
     }
+    // ---- "Show side" (sides.js; only a site with sides.enabled has it). A finding is shown when one of its people is on the
+    //      chosen side, or when it is about no one. Who a finding is about is read from discoveries/history.json, the same
+    //      public file the page was written from, so the page itself carries nothing new.
+    var SD = null, peopleOf = {};
+    var ASSOC = ((((window.FamilySite || {}).map || {}).associates || {}).people) || {};
+    function onSide(c) {
+        var set = SD && SD.ids();
+        if (!set) return true;
+        var ids = (c.id ? [c.id] : []).concat([].map.call(c.querySelectorAll('.tl-alias[id]'), function (a) { return a.id; }));
+        var people = [];
+        ids.forEach(function (id) { people = people.concat(peopleOf[id.replace(/^find-/, '')] || []); });
+        return !people.length || people.some(function (id) { return set[id] || (ASSOC[id] && set[ASSOC[id]]); });
+    }
+    function freshShown() { return SD && SD.ids() ? fresh.filter(onSide) : fresh; }
     function matches(c) {
+        if (!onSide(c)) return false;
         if (filters.type && c.getAttribute('data-type') !== filters.type) return false;
         if (filters.line && (c.getAttribute('data-lines') || '').split(' ').indexOf(filters.line) < 0) return false;
         return true;
@@ -156,7 +176,7 @@
         });
         document.getElementById('tlEmpty').hidden = any;
         var box = document.getElementById('tlFilters');
-        if (box) { if (filters.line || filters.type) box.setAttribute('data-active', ''); else box.removeAttribute('data-active'); }
+        if (box) { if (filters.line || filters.type || (SD && SD.active())) box.setAttribute('data-active', ''); else box.removeAttribute('data-active'); }
     }
     days.forEach(function (day) {
         var more = day.querySelector('.tl-more');
@@ -185,7 +205,7 @@
     function reveal(card, flash) {
         if (card.classList.contains('tl-alias')) card = card.closest('.tl-finding') || card;      // a finding that repeats another is shown as that one
         var day = card.closest('.tl-day'), outer = card.closest('.tl-card') || card;
-        if (card.hidden || outer.hidden) { filters.line = filters.type = ''; resetChips(); apply(); }
+        if (card.hidden || outer.hidden) { filters.line = filters.type = ''; resetChips(); if (SD && SD.active()) SD.set(null); apply(); }
         if (outer.classList.contains('is-folded')) { expanded[day.getAttribute('data-date')] = true; apply(); }
         var more = card.closest('details.tl-findings-more');
         if (more) more.open = true;
@@ -196,15 +216,51 @@
         if (flash) { card.classList.add('is-flash'); setTimeout(function () { card.classList.remove('is-flash'); }, 1800); }
     }
     function resetChips() {
-        [].forEach.call(root.querySelectorAll('.tl-chips'), function (g) {
+        [].forEach.call(root.querySelectorAll('.tl-chips[data-filter]'), function (g) {
             [].forEach.call(g.querySelectorAll('.tl-chip'), function (x, i) { x.setAttribute('aria-pressed', i === 0 ? 'true' : 'false'); });
         });
     }
     var jump = document.getElementById('tlJump');
     if (jump) jump.addEventListener('click', function () {
-        var first = units.filter(function (c) { return c.classList.contains('is-new'); })[0];
+        var first = freshShown()[0];
         if (first) reveal(first, true);
     });
+
+    // the side's choice sits with the other filters; its chip stays in view under them while they are folded away
+    function setupSides() {
+        var FS = window.FamilySides, K = window.FamilyKinship, SITE = window.FamilySite || {};
+        if (!FS || !K || !FS.enabled('timeline') || !(SITE.data && SITE.data.people)) return;
+        var json = function (url) { return fetch(url).then(function (r) { return r.ok ? r.json() : null; }); };
+        Promise.all([json(SITE.data.people), json('discoveries/history.json')]).then(function (got) {
+            if (!got[0] || !got[1]) return;
+            var meta = Object.assign({}, got[0].meta || {}, SITE.tree || {});
+            (got[1].entries || []).forEach(function (e) { peopleOf[e.id] = e.personIds || []; });
+            SD = FS.start({ page: 'timeline', people: K.pruneHidden(got[0].people || [], meta), meta: meta });
+            if (!SD) return;
+            var box = document.getElementById('tlFilters'), empty = document.getElementById('tlEmpty');
+            if (!box) {     // a page with no line and no type to filter by has no filter bar yet
+                box = document.createElement('details');
+                box.className = 'tl-filters'; box.id = 'tlFilters';
+                box.innerHTML = '<summary></summary>';
+                box.firstChild.textContent = I.t('timeline.filter');
+                empty.parentNode.insertBefore(box, empty);
+            }
+            var line = box.querySelector('.tl-chips[data-filter="line"]'), set = SD.chipControl({ box: 'tl-fset', list: 'tl-chips', chip: 'tl-chip' });
+            if (line && line.closest('.tl-fset')) box.insertBefore(set, line.closest('.tl-fset').nextSibling); else box.insertBefore(set, box.querySelector('.tl-fset'));
+            box.parentNode.insertBefore(SD.chip('tl-side-chip'), box.nextSibling);
+            SD.onChange(function () { sideChanged(); });
+            if (SD.active()) { sideChanged(); toHash(); }      // a link to a finding the side hides: everyone, so it can be read
+        }).catch(function () { /* without the people the page stays as it is: every finding */ });
+    }
+    function sideChanged() {
+        apply();
+        groupTags.forEach(function (x) {
+            var n = [].filter.call(x.group.querySelectorAll('.tl-finding.is-new'), onSide).length;
+            x.tag.textContent = I.t('timeline.groupNew', { n: n });
+            x.tag.hidden = !n;
+        });
+        showBanner();
+    }
 
     function toHash() {
         if (!/^#(find|src)-/.test(location.hash)) return;
@@ -215,5 +271,6 @@
     apply();
     showBanner();
     toHash();
+    setupSides();
     window.__timeline = { fresh: fresh.length, prev: prevVisit };
 })();
