@@ -293,6 +293,7 @@ A highlight:
 | `label` | | What it shows, as a visitor reads it: "Thomas Hartley, line 5". |
 | `supports` | | `personId`, `field`, `claim`, `sourceId`: what the region is evidence for. A region that marks a person names them in `personId` (the build warns when it does not), so the site can hold it back for a living or hidden person. |
 | `transcription` | | The words in the region, as written. |
+| `translation` | | The same words in the site's language, for a record written in another one. When a visitor chooses the finding, the viewer shows the translation first and the words as written under it. Missing: the words as written are shown alone. Engine 2.9.0. |
 | `verification` | | `unchecked` (the default), `verified` or `disputed`. Only `verified` is drawn. |
 | `locatedBy` | | `stuart`, `owner` or `suggestion`. |
 | `verifiedBy`, `method` | | Who checked it and how. Both are required with `verified`. |
