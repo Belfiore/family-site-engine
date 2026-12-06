@@ -1972,6 +1972,10 @@
      "type": "string",
      "description": "The words in the region, as written."
     },
+    "translation": {
+     "type": "string",
+     "description": "Optional (engine 2.9.0). The same words in the site's language, for a record written in another one. The viewer shows it first and the words as written under it."
+    },
     "verification": {
      "type": "string",
      "enum": [

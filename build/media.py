@@ -641,7 +641,7 @@ def public(site, cfg, table=None):
             if sp and (not _shown(people.get(sp), cfg) or (people.get(sp) or {}).get('isLiving')):
                 report['withheld'].append(dict(item, reason='supports a person the site does not show in full')); continue
             if region_problem(h.get('region')) or too_large(h['region'], limit): continue       # the page, not the evidence: never drawn (check() says so)
-            hs.append({x: h[x] for x in ('id', 'label', 'region', 'transcription', 'supports') if h.get(x) not in (None, '', {})})
+            hs.append({x: h[x] for x in h if x in ('id', 'label', 'region', 'transcription', 'translation', 'supports') or x.startswith('translation_') if h.get(x) not in (None, '', {})})
         if hs and a.get('type') != 'photo':
             b['highlights'] = hs
             report['drawn'] += len(hs)

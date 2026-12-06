@@ -74,6 +74,17 @@ html.mv-open, html.mv-open body { overflow: hidden; }
 .mv-root .mv-stage.is-loading .mv-layer { opacity: 0; }
 .mv-root .mv-note { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); max-width: min(90%, 34rem); margin: 0; padding: 8px 14px; border-radius: 6px; background: rgba(0, 0, 0, .65); color: var(--mv-ink); font-size: .85rem; line-height: 1.4; text-align: center; pointer-events: none; }
 .mv-root .mv-note[hidden] { display: none; }
+/* the Highlights button: over the bottom right corner of the picture, solid enough to read on any scan */
+.mv-root .mv-stage .mv-hl-toggle {
+    position: absolute; right: 16px; bottom: 16px; z-index: 3; min-height: 46px; padding: 0 16px 0 14px; gap: 9px; cursor: pointer;
+    background: rgba(18, 16, 14, .9); border: 1.5px solid var(--mv-line); border-radius: 999px; box-shadow: 0 4px 16px rgba(0, 0, 0, .5);
+    font-size: 1rem; white-space: nowrap;
+}
+.mv-root .mv-stage .mv-hl-toggle:hover { background: rgba(40, 36, 32, .95); }
+.mv-root .mv-stage .mv-hl-toggle[aria-pressed="false"] { border-color: rgba(255, 255, 255, .45); }
+.mv-root .mv-stage .mv-hl-toggle[disabled] { opacity: .7; cursor: default; border-color: rgba(255, 255, 255, .3); }
+.mv-root .mv-stage .mv-hl-toggle .mv-hl-dot { width: 15px; height: 15px; }
+.mv-root .mv-stage .mv-hl-toggle .mv-hl-state { font-weight: 700; }
 
 /* highlights: in the picture's own transform, so they never drift */
 .mv-root .mv-hl { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -99,6 +110,9 @@ html.mv-open, html.mv-open body { overflow: hidden; }
 .mv-root .mv-finding::before { content: ''; flex: none; width: 12px; height: 12px; border-radius: 2px; border: 1.5px solid var(--mv-line); background: var(--mv-fill); }
 .mv-root .mv-finding.is-selected { border-color: var(--mv-line); background: rgba(255, 255, 255, .09); }
 .mv-root .mv-finding-text { margin: -2px 0 10px 22px; font-style: italic; }
+.mv-root .mv-finding-tr { font-style: normal; margin-bottom: 4px; }
+.mv-root .mv-finding-orig { color: var(--mv-muted); }
+.mv-root .mv-finding-k { font-style: normal; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; }
 .mv-root .lb-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 16px 0 8px; }
 .mv-root .lb-tabs button { min-height: 36px; font-family: var(--font-display, Georgia, serif); font-size: .62rem; letter-spacing: 1.3px; text-transform: uppercase; padding: 6px 10px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, .18); background: transparent; color: var(--h-line, #d9cfbb); cursor: pointer; }
 .mv-root .lb-tabs button[aria-selected="true"] { background: var(--mv-ink); color: var(--mv-side); }
@@ -122,7 +136,8 @@ html.mv-open, html.mv-open body { overflow: hidden; }
     .mv-root .mv-tools { flex: 1 1 100%; justify-content: space-between; gap: 4px; }
     .mv-root .mv-pct, .mv-root .mv-actual { display: none; }
     .mv-root .lb-btn { padding: 0 8px; }
-    .mv-root .mv-hl-toggle { font-size: .82rem; gap: 5px; white-space: nowrap; }      /* the word and On or Off stay: a dot alone does not say what it does */
+    .mv-root .mv-stage .mv-hl-toggle { right: 10px; bottom: 10px; font-size: .92rem; }      /* the word and On or Off stay: a dot alone does not say what it does */
+    .mv-root .mv-note { bottom: 66px; }                                                     /* clear of the button */
     .mv-root .mv-open { display: none; }
     .mv-root .mv-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
     .mv-root .mv-side { max-height: 44vh; border-left: 0; border-top: 1px solid rgba(255, 255, 255, .12); border-radius: 12px 12px 0 0; padding-top: 22px; box-shadow: 0 -8px 24px rgba(0, 0, 0, .35); }

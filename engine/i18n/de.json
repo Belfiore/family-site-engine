@@ -919,6 +919,7 @@
   "media.tabTranscription": "Transkription",
   "media.tabOriginal": "Originaltext",
   "media.tabTranslation": "Übersetzung",
+  "media.asWritten": "Im Original:",
   "media.tabSummary": "Zusammenfassung",
   "media.scanNote": "Der Originalscan steht neben diesem Text. Unsichere Lesungen sind in Klammern markiert.",
   "media.source": "Unterlage",

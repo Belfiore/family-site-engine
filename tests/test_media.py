@@ -390,6 +390,9 @@ class TestPublic(Case):
         assets, report = media.public(self.site, self.cfg())
         a = assets['images/records/census-1881-leeds-large.png']
         self.assertEqual([h['id'] for h in a['highlights']], ['h-thomas', 'h-mary'])
+        by = {h['id']: h for h in a['highlights']}
+        self.assertEqual(by['h-thomas'].get('translation'), 'Thomas Hartley, head of the household, aged 30, a wool merchant', 'a translation of the words reaches the viewer')
+        self.assertNotIn('translation', by['h-mary'], 'and a region without one has none')
         self.assertEqual(sorted(i['highlight'] for i in report['awaiting']), ['h-disputed', 'h-unchecked'])
         self.assertEqual([i['highlight'] for i in report['withheld']], ['h-living'])
         for h in a['highlights']:

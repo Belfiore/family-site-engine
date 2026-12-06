@@ -162,7 +162,20 @@ function site(tmp, name, flags, previous, tweak) {
         const seen = await page.evaluate(() => { const g = document.querySelector('.mv-box[data-hl="h-mary"] polygon').getBoundingClientRect(), s = document.querySelector('.mv-stage').getBoundingClientRect(); return { inside: g.left >= s.left && g.right <= s.right && g.top >= s.top && g.bottom <= s.bottom, mid: Math.abs(g.left + g.width / 2 - (s.left + s.width / 2)), wide: g.width / s.width, sel: !!document.querySelector('.mv-box.is-selected[data-hl="h-mary"]') }; });
         check(seen.inside && seen.mid < 30 && seen.wide > 0.6 && seen.sel, 'choosing a finding brings it into view, large and marked (as near the middle as the edge of the page allows)', JSON.stringify(seen));
         check(/Mary Ann Hartley, wife, 28/.test(await page.locator('.mv-finding-text').innerText()), 'and shows what it says');
+        check(await page.locator('.mv-finding-text').count() === 1 && await page.locator('.mv-finding-orig').count() === 0, 'a finding with no translation shows its words once, as written');
         await shot(page, 'viewer-finding');
+        // a finding with a translation: the translation first, then the words as written
+        await page.click('[data-finding="h-thomas"]'); await page.waitForTimeout(450);
+        const both = await page.evaluate(() => Array.from(document.querySelectorAll('.mv-finding-text')).map(p => p.innerText.trim()));
+        check(both.length === 2 && both[0] === 'Thomas Hartley, head of the household, aged 30, a wool merchant' && /^AS WRITTEN:\s+Thomas Hartley, head, 30, wool merchant$/i.test(both[1]), 'a finding with a translation shows the translation first and the words as written under it', JSON.stringify(both));
+        await shot(page, 'viewer-finding-translation');
+        await page.click('[data-finding="h-mary"]'); await page.waitForTimeout(450);
+        // the Highlights button floats over the bottom right corner of the picture, not in the tools
+        const place = await page.evaluate(() => { const b = document.querySelector('.mv-hl-toggle').getBoundingClientRect(), s = document.querySelector('.mv-stage').getBoundingClientRect(); return { inStage: !!document.querySelector('.mv-stage .mv-hl-toggle'), inTools: !!document.querySelector('.mv-tools .mv-hl-toggle'), right: s.right - b.right, bottom: s.bottom - b.bottom, h: b.height }; });
+        check(place.inStage && !place.inTools && place.right >= 8 && place.right <= 24 && place.bottom >= 8 && place.bottom <= 24 && place.h >= 44, 'the Highlights button floats over the bottom right corner of the picture', JSON.stringify(place));
+        const before = await page.evaluate(() => document.querySelector('.mv-count').textContent);
+        await page.dblclick('.mv-hl-toggle'); await page.waitForTimeout(350);
+        check(await page.evaluate(() => document.querySelector('.mv-count').textContent) === before && await page.locator('.mv-hl-toggle').getAttribute('aria-pressed') === 'true', 'pressing it twice neither zooms nor turns the page, and leaves it as it was');
         // previous, next, the keys, the ends
         await page.click('.mv-next'); await waitImg(page);
         check(await page.locator('.mv-count').innerText() === '2 of 3', 'Next goes to 2 of 3');

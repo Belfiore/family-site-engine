@@ -156,7 +156,7 @@ def make(dest, on=True, assets=True):
              'sourceIds': ['census-1881-leeds'], 'personIds': ['thomas-hartley', 'mary-ann-briggs', 'susan-hartley'], 'originalUrl': 'https://example.org/archive/census-1881',
              'highlights': [
                  {'id': 'h-thomas', 'label': 'Thomas Hartley, line 5', 'region': {'type': 'rect', 'x': BOX[0] / W, 'y': BOX[1] / H, 'w': BOX[2] / W, 'h': BOX[3] / H},
-                  'supports': {'personId': 'thomas-hartley', 'field': 'name', 'sourceId': 'census-1881-leeds'}, 'transcription': 'Thomas Hartley, head, 30, wool merchant',
+                  'supports': {'personId': 'thomas-hartley', 'field': 'name', 'sourceId': 'census-1881-leeds'}, 'transcription': 'Thomas Hartley, head, 30, wool merchant', 'translation': 'Thomas Hartley, head of the household, aged 30, a wool merchant',
                   'verification': 'verified', 'locatedBy': 'owner', 'verifiedBy': 'the sample owner', 'method': 'read against the page'},
                  {'id': 'h-mary', 'label': 'Mary Ann Hartley, line 6', 'region': {'type': 'polygon', 'points': [[0.085, 0.231], [0.63, 0.231], [0.63, 0.258], [0.085, 0.258]]},
                   'supports': {'personId': 'mary-ann-briggs'}, 'transcription': 'Mary Ann Hartley, wife, 28',

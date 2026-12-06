@@ -919,6 +919,7 @@
   "media.tabTranscription": "Transcription",
   "media.tabOriginal": "Original text",
   "media.tabTranslation": "Translation",
+  "media.asWritten": "As written:",
   "media.tabSummary": "Summary",
   "media.scanNote": "The original scan is shown beside this text. Readings marked uncertain are flagged in brackets.",
   "media.source": "Record",

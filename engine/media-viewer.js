@@ -154,6 +154,15 @@
     var KEY_PANEL = 'fse-media-panel';
     function reduced() { return window.FamilyPrefs ? window.FamilyPrefs.reduceMotion() : !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    // The words of a finding: the translation first, in the reader's language, then the words as written. With no
+    // translation in the data there is nothing to put first, and the words as written stand alone as before.
+    function findingWords(h) {
+        var as = pick(h, 'transcription'), tr = pick(h, 'translation');
+        if (!as && !tr) return '';
+        if (!tr || tr === as) return '<p class="mv-finding-text">' + esc(as || tr) + '</p>';
+        return '<p class="mv-finding-text mv-finding-tr">' + esc(tr) + '</p>' +
+            (as ? '<p class="mv-finding-text mv-finding-orig"><span class="mv-finding-k">' + esc(I.t('media.asWritten')) + '</span> ' + esc(as) + '</p>' : '');
+    }
     function pick(o, f) { return o ? (I && I.pick ? I.pick(o, f) : o[f]) : undefined; }
     function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
     function session(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch (_) { return null; } return null; }
@@ -218,7 +227,6 @@
                     '<button class="lb-btn mv-in" id="lbIn" type="button" aria-label="' + esc(I.t('media.zoomIn')) + '">' + icon('M5 10h10M10 5v10') + '</button>' +
                     '<button class="lb-btn mv-fit" id="lbReset" type="button" aria-label="' + esc(I.t('media.fitLabel')) + '">' + esc(I.t('media.fit')) + '</button>' +
                     '<button class="lb-btn mv-actual" type="button" aria-label="' + esc(I.t('media.actualLabel')) + '">1:1</button>' +
-                    '<button class="lb-btn mv-hl-toggle" type="button" aria-pressed="true" aria-keyshortcuts="h"><span class="mv-hl-dot" aria-hidden="true"></span><span class="mv-hl-word">' + esc(I.t('media.highlights')) + '</span><span class="mv-hl-state" aria-hidden="true"></span></button>' +
                     '<button class="lb-btn mv-panel-toggle" type="button" aria-expanded="true" aria-controls="lbSide">' + icon('M3 4h14v12H3zM12 4v12') + '<span class="mv-sr">' + esc(I.t('media.panelHide')) + '</span></button>' +
                     '<a class="lb-btn mv-open" id="lbOpen" target="_blank" rel="noopener"></a>' +
                     '<button class="lb-btn lb-close mv-close" id="lbClose" type="button" aria-label="' + esc(I.t('media.close')) + '">' + icon('M5 5l10 10M15 5L5 15') + '</button>' +
@@ -229,6 +237,8 @@
                     '<img class="mv-ph" alt="" aria-hidden="true">' +
                     '<div class="mv-layer"><img id="lbImg" alt="" draggable="false"><svg class="mv-hl" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true" focusable="false"></svg></div>' +
                     '<p class="mv-note" hidden></p>' +
+                    // the Highlights button floats over the bottom right corner of the picture, where the eye already is
+                    '<button class="lb-btn mv-hl-toggle" type="button" aria-pressed="true" aria-keyshortcuts="h"><span class="mv-hl-dot" aria-hidden="true"></span><span class="mv-hl-word">' + esc(I.t('media.highlights')) + '</span><span class="mv-hl-state" aria-hidden="true"></span></button>' +
                 '</div>' +
                 '<aside class="lb-side mv-side" id="lbSide" aria-label="' + esc(I.t('media.about')) + '"><div class="mv-grip" aria-hidden="true"></div><div class="mv-side-in"></div></aside>' +
             '</div>' +
@@ -313,6 +323,7 @@
         el.prev.addEventListener('click', function () { go(V.i - 1); });
         el.next.addEventListener('click', function () { go(V.i + 1); });
         el.hlToggle.addEventListener('click', hlFlip);
+        ['pointerdown', 'pointerup', 'dblclick', 'wheel'].forEach(function (t) { el.hlToggle.addEventListener(t, function (e) { e.stopPropagation(); }); });   // it sits on the stage: pressing it never pans, zooms or turns the page
         el.panel.addEventListener('click', function () { var open = el.panel.getAttribute('aria-expanded') !== 'true'; panelState(open); session(KEY_PANEL, open ? 'open' : 'closed'); setTimeout(function () { fitView(false); }, 0); });
         el.strip.addEventListener('click', function (e) { var b = e.target.closest('[data-i]'); if (b) go(+b.getAttribute('data-i')); });
         el.body.addEventListener('click', function (e) {
@@ -573,7 +584,7 @@
             out += row(I.t('media.findings'), '<p class="mv-hint">' + esc(I.t('media.findingHint')) + '</p><ul class="mv-findings">' + hs.map(function (h) {
                 var on = V.sel === h.id;
                 return '<li><button type="button" class="mv-finding' + (on ? ' is-selected' : '') + '" data-finding="' + esc(h.id) + '" aria-pressed="' + on + '">' + esc(pick(h, 'label') || h.id) + '</button>' +
-                    (on && pick(h, 'transcription') ? '<p class="mv-finding-text">' + esc(pick(h, 'transcription')) + '</p>' : '') + '</li>';
+                    (on ? findingWords(h) : '') + '</li>';
             }).join('') + '</ul>');
         }
         var tabs = [];
