@@ -2,6 +2,10 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 2.6.0
+
+- Record highlights: one rule, a real toggle, and the tools to roll it out (#50) by @Belfiore
+
 ## 2.5.0
 
 - The standard bar: the same menu on every site (#49) by @Belfiore
