@@ -1222,5 +1222,99 @@ class TestFamilyLines(unittest.TestCase):
         self.assertEqual(got, {'x': 'main', 'y': 'main'})
 
 
+class TestReplacedPictures(unittest.TestCase):
+    """A clean picture swapped in for a marked one (`replaces` in data/assets.json) is the same document to the timeline."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix='replaces-')
+        cls.versions = FX.build_all(os.path.join(cls.tmp, 'src'), upto=3)
+        cls.out = {}
+        prev = 'none'
+        for name, folder, now in cls.versions:
+            o = os.path.join(cls.tmp, 'out', name)
+            rc, text = build(folder, o, prev, now)
+            assert rc == 0, text
+            cls.out[name], prev = o, o
+        cls.old = next(e['image'] for e in entries(cls.out['v3']) if 'Alice Hartley' in e['headline'] and 'photograph' in e['headline'])
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def swap(self, name, replaces='path', delete_old=False, with_field=True):
+        """A copy of v3 whose Alice photograph is a different file (a clean copy), the way a researcher swaps a marked one out."""
+        src = os.path.join(self.tmp, name)
+        shutil.copytree(self.versions[2][1], src)
+        new = 'images/people/alice-clean.png'
+        with open(os.path.join(src, self.old), 'rb') as f: data = f.read()
+        with open(os.path.join(src, new), 'wb') as f: f.write(data + b'clean')     # different bytes, so a different hash
+        pf = os.path.join(src, 'data', 'people.json')
+        doc = jload(pf)
+        for p in doc['people']:
+            for m in p.get('media') or []:
+                if m.get('file') == self.old: m['file'] = m['thumb'] = new
+        with open(pf, 'w', encoding='utf-8') as f: json.dump(doc, f, indent=1)
+        a = {'id': 'alice-clean', 'file': new}
+        if with_field:
+            a['replaces'] = self.old if replaces == 'path' else hashlib.sha256(data).hexdigest()[:10]
+        with open(os.path.join(src, 'data', 'assets.json'), 'w', encoding='utf-8') as f: json.dump({'assets': [a]}, f, indent=1)
+        if delete_old: os.remove(os.path.join(src, self.old))
+        o = os.path.join(self.tmp, name + '-out')
+        rc, text = build(src, o, self.out['v3'], '2026-12-31T10:00:00Z')
+        self.assertEqual(rc, 0, text)
+        return src, o, text
+
+    def fresh(self, o, base=None):
+        """The finds in o that were not in the history it was built from."""
+        had = {e['id'] for e in entries(base or self.out['v3'])}
+        return [e for e in entries(o) if e['id'] not in had]
+
+    def test_without_replaces_a_new_file_is_a_new_document(self):
+        _, o, _ = self.swap('plain', with_field=False)
+        self.assertTrue(self.fresh(o))
+
+    def test_a_clean_copy_that_replaces_the_old_file_adds_nothing_and_revises_nothing(self):
+        _, o, _ = self.swap('byfile')
+        self.assertEqual(self.fresh(o), [])
+        self.assertEqual(entries(o), entries(self.out['v3']))
+        before = {e['id']: e for e in internal(self.out['v3'])}
+        after = {e['id']: e for e in internal(o)}
+        self.assertEqual(set(before), set(after))
+        self.assertEqual([i for i in before if before[i].get('status') != after[i].get('status')], [])
+        self.assertFalse([e for e in entries(o) if e.get('status') in ('revised', 'withdrawn')])
+
+    def test_the_old_file_can_be_named_by_its_content_hash_once_it_is_gone(self):
+        _, o, _ = self.swap('byhash', replaces='hash', delete_old=True)
+        self.assertEqual(self.fresh(o), [])
+
+    def test_the_identity_holds_on_the_next_build_too(self):
+        _, o, _ = self.swap('twice')
+        src = os.path.join(self.tmp, 'twice')
+        o2 = os.path.join(self.tmp, 'twice-out2')
+        rc, text = build(src, o2, o, '2027-01-05T10:00:00Z')
+        self.assertEqual(rc, 0, text)
+        self.assertEqual(self.fresh(o2), [])
+
+    def test_replaces_naming_a_missing_file_is_a_warning_and_replacing_itself_is_an_error(self):
+        import media
+        site = os.path.join(self.tmp, 'byfile')
+        doc = {'assets': [{'id': 'a', 'file': 'images/people/alice-clean.png', 'replaces': 'images/nowhere.png'}]}
+        errors, warnings = media.check_assets_file(site, doc)
+        self.assertEqual(errors, [])
+        self.assertTrue(any('replaces' in w and 'images/nowhere.png' in w for w in warnings))
+        doc['assets'][0]['replaces'] = 'images/people/alice-clean.png'
+        errors, _ = media.check_assets_file(site, doc)
+        self.assertTrue(any('cannot replace itself' in e for e in errors))
+
+    def test_a_site_with_no_replaces_builds_as_before(self):
+        src = os.path.join(self.tmp, 'noassets')
+        shutil.copytree(self.versions[2][1], src)
+        o = os.path.join(self.tmp, 'noassets-out')
+        rc, text = build(src, o, self.out['v2'], self.versions[2][2])
+        self.assertEqual(rc, 0, text)
+        self.assertEqual(heads(o), heads(self.out['v3']))
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=1)

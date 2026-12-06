@@ -81,7 +81,18 @@ def curated_path(site, cfg):
 def snapshot(site, cfg):
     ddir = os.path.join(site, (cfg.get('data') or {}).get('dir') or 'data')
     doc = lambda n: read_json(os.path.join(ddir, n + '.json'), n + '.json')
-    return D.build_snapshot(site, cfg, doc('people'), doc('sources'), doc('places'), read_json(curated_path(site, cfg), CURATED))
+    return D.build_snapshot(site, cfg, doc('people'), doc('sources'), doc('places'), read_json(curated_path(site, cfg), CURATED),
+                            replaces=replaced_files(ddir))
+
+
+def replaced_files(ddir):
+    """{new file: old file} from `replaces` in data/assets.json. A site without that file, or without the field, gets {}."""
+    p = os.path.join(ddir, 'assets.json')
+    if not os.path.isfile(p): return {}
+    try: assets = (read_json(p, 'assets.json') or {}).get('assets') or []
+    except Exception: return {}      # the build's own checks say what is wrong with the file
+    return {D.norm_path(a['file']): D.norm_path(a['replaces']) if not D.HASH_RE.match(str(a['replaces'])) else a['replaces']
+            for a in assets if isinstance(a, dict) and isinstance(a.get('file'), str) and isinstance(a.get('replaces'), str) and a['replaces'].strip()}
 
 
 def write_json(path, obj):

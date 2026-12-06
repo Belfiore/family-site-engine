@@ -477,6 +477,11 @@ def check_assets_file(site, doc, by_person=None, source_ids=None, places=None):
         for k in ('thumb', 'original', 'pdf'):
             if a.get(k) and not re.match(r'^https?://', a[k]) and not os.path.exists(os.path.join(site, norm(a[k]))):
                 warnings.append('%s.%s: %s is not in the site' % (where, k, a[k]))
+        rp = str(a.get('replaces') or '').strip()
+        if rp:
+            if norm(rp) == f: errors.append('%s.replaces: a file cannot replace itself' % where)
+            elif not re.match(r'^[0-9a-f]{10}$', rp) and not os.path.exists(os.path.join(site, norm(rp))):
+                warnings.append('%s.replaces: %s is not in the site and is not a 10 character content hash, so the timeline cannot keep its identity' % (where, rp))
         for pid in a.get('personIds') or []:
             if by_person is not None and pid not in by_person: errors.append('%s.personIds: no one with the id %s' % (where, pid))
         for sid in a.get('sourceIds') or []:
