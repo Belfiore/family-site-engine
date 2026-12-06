@@ -2,6 +2,10 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 2.10.0
+
+- Show side: one side of the family on the tree, the map and the timeline (#51) by @Belfiore
+
 ## 2.9.0
 
 - Viewer: a floating Highlights button, and findings in translation and as written (#54) by @Belfiore
