@@ -2,6 +2,10 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 2.9.0
+
+- Viewer: a floating Highlights button, and findings in translation and as written (#54) by @Belfiore
+
 ## 2.8.0
 
 - Assets: replaces keeps a picture's timeline identity when a clean copy takes its place (#53) by @Belfiore
