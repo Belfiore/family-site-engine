@@ -21,7 +21,7 @@ The same rules, for the browser, are in engine/media-viewer.js (it only draws wh
 page patterns that make a picture archival is engine/media-selectors.json, read here and by the browser script.
 See docs/archival-media.md. No dependencies.
 """
-import json, os, re, unicodedata
+import json, os, re, subprocess, unicodedata
 from urllib.parse import unquote
 
 ID = re.compile(r'^[a-z0-9][a-z0-9-]*$')
@@ -162,9 +162,10 @@ def derive(site, cfg, people=None, sources=None, assets_doc=None):
     return table
 
 
-def check(site, cfg, by_person=None, source_ids=None, places=None):
+def check(site, cfg, by_person=None, source_ids=None, places=None, on_base=None):
     """(errors, warnings). data/assets.json is checked when the site has one; the rules for regions (region_warnings)
-    are checked on every site, with or without that file."""
+    are checked on every site, with or without that file. on_base is an optional set of site-relative paths already
+    on the merge base (for tests); when omitted, git is asked."""
     try:
         doc = _load(site, cfg, 'assets.json')
     except ValueError as e:
@@ -173,8 +174,131 @@ def check(site, cfg, by_person=None, source_ids=None, places=None):
     if by_person is None:
         by_person = {p['id']: p for p in (_load(site, cfg, 'people.json') or {}).get('people') or [] if isinstance(p, dict) and p.get('id')}
     warnings += region_warnings(site, cfg, by_person, doc)
-    missing = missing_warning(review(site, cfg)) if highlights_on(cfg) else None      # a site with highlights switched off is not asked for regions
-    return errors, warnings + ([missing] if missing else [])
+    report = review(site, cfg)
+    if highlights_on(cfg):                  # a site with highlights switched off is not asked for regions
+        missing = missing_warning(report)
+        if missing: warnings.append(missing)
+    warnings += baked_warnings(site, report, on_base=on_base)
+    return errors, warnings
+
+
+def _git(cwd, *args):
+    """stdout of git in cwd, stripped, or None when git cannot say."""
+    try:
+        p = subprocess.run(['git', '-C', cwd] + list(args), capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if p.returncode != 0:
+        return None
+    return (p.stdout or '').strip()
+
+
+def git_toplevel(site):
+    """The git repository that holds this site folder, or None if the site is not in a tracked repo.
+
+    A temporary test folder, even one created inside a checkout, is ignored: the site's
+    site.config.json has to be a tracked file.
+    """
+    top = _git(site, 'rev-parse', '--show-toplevel')
+    if not top:
+        return None
+    top = os.path.abspath(top)
+    rel = os.path.relpath(os.path.join(os.path.abspath(site), 'site.config.json'), top).replace('\\', '/')
+    if rel.startswith('..'):
+        return None
+    if _git(top, 'ls-files', '--error-unmatch', rel) is None:
+        return None
+    return top
+
+
+def merge_base(site, env=None):
+    """The merge-base commit of this site with main (or GITHUB_BASE_REF), or None if git cannot say.
+
+    FSE_MEDIA_BASE, when set, is used as the commit itself (for a CI job that already knows the base).
+    A build on main has HEAD as the merge base, so no file is new.
+    """
+    env = os.environ if env is None else env
+    pinned = (env.get('FSE_MEDIA_BASE') or '').strip()
+    if pinned:
+        return pinned
+    top = git_toplevel(site)
+    if not top:
+        return None
+    refs, seen = [], set()
+    base_ref = (env.get('GITHUB_BASE_REF') or '').strip()
+    if base_ref:
+        refs.extend([base_ref, 'origin/' + base_ref])
+    refs.extend(['main', 'origin/main', 'master', 'origin/master'])
+    for ref in refs:
+        if not ref or ref in seen:
+            continue
+        seen.add(ref)
+        sha = _git(top, 'merge-base', 'HEAD', ref)
+        if sha:
+            return sha
+    return None
+
+
+def path_on_commit(top, commit, relpath):
+    """True when relpath (from the repository root) exists in the tree at commit."""
+    if not top or not commit or not relpath or relpath.startswith('/'):
+        return False
+    try:
+        p = subprocess.run(['git', '-C', top, 'cat-file', '-e', '%s:%s' % (commit, relpath)],
+                           capture_output=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return p.returncode == 0
+
+
+def paths_on_base(site, paths, on_base=None, env=None):
+    """Which of the site-relative paths already existed at the merge base.
+
+    on_base, when a set, is that answer (for tests). When it is None, git is asked.
+    When git cannot say, returns None (unknown, not 'none of them').
+    """
+    if on_base is not None:
+        return set(on_base)
+    top = git_toplevel(site)
+    base = merge_base(site, env=env)
+    if not top or not base:
+        return None
+    present, site_abs = set(), os.path.abspath(site)
+    for path in paths:
+        abs_file = os.path.normpath(os.path.join(site_abs, path))
+        try:
+            rel = os.path.relpath(abs_file, top).replace('\\', '/')
+        except ValueError:
+            continue
+        if rel.startswith('..'):
+            continue
+        if path_on_commit(top, base, rel):
+            present.add(path)
+    return present
+
+
+def baked_warnings(site, report, on_base=None, env=None):
+    """A warning for each baked image that is not already on the merge base. Never an error.
+
+    Existing baked images keep working and are listed in the report as needing a clean original.
+    When the merge base cannot be found, nothing is warned, so a live site on main, or a folder
+    that is not a git repository, is not treated as if every baked file were new.
+    """
+    items = (report or {}).get('bakedFiles') or []
+    if not items:
+        return []
+    paths = [i.get('file') for i in items if i.get('file')]
+    present = paths_on_base(site, paths, on_base=on_base, env=env)
+    if present is None:
+        return []
+    warnings = []
+    for i in items:
+        f = i.get('file') or ''
+        if not f or f in present:
+            continue
+        aid = i.get('asset') or f
+        warnings.append('media: %s  %s  is a new painted image, clean original required' % (aid, f))
+    return warnings
 
 
 def fold(s):
@@ -571,9 +695,9 @@ def report_lines(report):
                 if i['kind'] == k:
                     lines.append('    %s  %s%s' % (i['asset'], i['file'], '  (%s waiting for approval)' % n(i['waiting'], 'region', 'regions') if i.get('waiting') else ''))
     if baked_files:
-        lines.append('media: %s with boxes in the pixels. No overlay is drawn on them until a clean file replaces each:' % n(len(baked_files), 'document picture', 'document pictures'))
+        lines.append('media: %s with boxes in the pixels, clean original needed. No overlay is drawn on them until a clean file replaces each:' % n(len(baked_files), 'document picture', 'document pictures'))
         for i in baked_files:
-            lines.append('    %s  %s  (%s)' % (i['asset'], i['file'], i['kind']))
+            lines.append('    %s  %s  (%s)  clean original needed' % (i['asset'], i['file'], i['kind']))
     if living:
         lines.append('media: %s about a living person. No region is added on these:' % n(len(living), 'document picture', 'document pictures'))
         for i in living:
