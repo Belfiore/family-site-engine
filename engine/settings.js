@@ -3,8 +3,8 @@
  *
  * The page is drawn by the build with every control in place (build/settings_page.py); this script makes them work.
  * Each change is saved the moment it is made, with a short "Saved" that screen readers hear too. Nothing here keeps
- * anything of its own: text size and motion go through FamilyPrefs (prefs.js), the language through FamilyI18n, and
- * who the visitor is through FamilyVisitor (only on a site with visitor identity).
+ * anything of its own: text size, motion and highlights go through FamilyPrefs (prefs.js), the language through
+ * FamilyI18n, and who the visitor is through FamilyVisitor (only on a site with visitor identity).
  */
 (function () {
     'use strict';
@@ -41,6 +41,9 @@
     // ------------------------------------------------------------------ appearance
     var markText = choices('textSize', P.get('textSize'), function (v) { P.set('textSize', v); toast(); });
     var markMotion = choices('motion', P.get('motion'), function (v) { P.set('motion', v); toast(); });
+    // highlights on records: the same value as the Highlights button in the viewer. The row is there only on a site that draws one
+    var markHl = choices('highlights', P.get('highlights'), function (v) { P.set('highlights', v); toast(); });
+    P.on(function (name) { if (name === 'highlights' || name === null) markHl(P.get('highlights')); });     // changed in the viewer in another tab
     var deviceNote = root.querySelector('[data-stg-device]');
     if (deviceNote) deviceNote.hidden = !P.deviceReducesMotion();
 
@@ -105,7 +108,7 @@
             P.reset();
             if (I.switcher) I.forget();
             if (V && V.status() !== 'none') V.clear();
-            markText(P.get('textSize')); markMotion(P.get('motion')); markLang(I.default);
+            markText(P.get('textSize')); markMotion(P.get('motion')); markHl(P.get('highlights')); markLang(I.default);
             ask(false);
             if (reload) { try { sessionStorage.setItem(FLASH, 'settings.resetDone'); } catch (_) {} location.reload(); return; }
             toast(I.t('settings.resetDone'));

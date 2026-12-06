@@ -1,7 +1,9 @@
-"""The visitor's Settings page (settings.html): text size, motion, language, who they are, and a reset.
+"""The visitor's Settings page (settings.html): text size, motion, highlights on records, language, who they are, and
+a reset.
 
 Every site gets it, behind the gear at the far right of the bar. A section appears only when there is something real
-to choose: "Who are you?" only on a site with visitor identity, the language only on a site with more than one, and
+to choose: "Who are you?" only on a site with visitor identity, the language only on a site with more than one,
+"Highlights on records" only on a site that draws at least one (cfg['_highlights_shown'], set by the build), and
 "Lock this device" only on a protected site. The page is drawn here with the controls in place; engine/settings.js
 makes them work and saves each change as it is made (prefs.js, FamilyVisitor, FamilyI18n). See docs/settings.md.
 """
@@ -69,7 +71,16 @@ def body(cfg):
             '<div class="stg-seg" data-stg-motion>%s%s</div>' % (
                 radio(cfg, 'motion', 'device', 'settings.motionDevice'), radio(cfg, 'motion', 'reduce', 'settings.motionReduce')),
             w(cfg, 'settings.motionDeviceOn', 'p', 'stg-note').replace('<p', '<p data-stg-device hidden', 1),
-            '</fieldset>', '</section>']
+            '</fieldset>']
+    shown = bool(cfg.get('_highlights_shown'))
+    if shown:
+        # the same value as the Highlights button in the viewer (prefs.js: highlights)
+        out += ['<fieldset class="stg-field">', '<legend class="stg-legend">%s</legend>' % w(cfg, 'settings.hlLegend'),
+                w(cfg, 'settings.hlDesc', 'p', 'stg-desc'),
+                '<div class="stg-seg" data-stg-highlights>%s%s</div>' % (
+                    radio(cfg, 'highlights', 'on', 'settings.hlOn'), radio(cfg, 'highlights', 'off', 'settings.hlOff')),
+                '</fieldset>']
+    out += ['</section>']
 
     out += ['<section class="stg-sec" id="privacy" aria-labelledby="priv-h">',
             w(cfg, 'settings.privacyHeading', 'h2', 'stg-sec-title').replace('<h2', '<h2 id="priv-h"', 1),
@@ -79,7 +90,7 @@ def body(cfg):
                 w(cfg, 'settings.lockDesc', 'p', 'stg-desc'), '</div>']
     out += ['<div class="stg-action" data-stg-reset-box>',
             '<button type="button" class="stg-btn stg-btn--quiet" data-stg-reset>%s</button>' % w(cfg, 'settings.reset'),
-            w(cfg, 'settings.resetDesc', 'p', 'stg-desc'),
+            w(cfg, 'settings.resetDescHl' if shown else 'settings.resetDesc', 'p', 'stg-desc'),
             '<div class="stg-confirm" data-stg-confirm hidden>%s<div class="stg-confirm-actions">'
             '<button type="button" class="stg-btn stg-btn--danger" data-stg-reset-yes>%s</button>'
             '<button type="button" class="stg-btn stg-btn--quiet" data-stg-reset-no>%s</button></div></div>' % (

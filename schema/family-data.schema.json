@@ -2094,7 +2094,32 @@
     },
     "bakedHighlight": {
      "type": "boolean",
-     "description": "true when the pixels already have boxes drawn on them."
+     "description": "true when the pixels already have boxes drawn on them. A file whose name contains highlight or boxed is taken to be baked unless this says false."
+    },
+    "highlightsNeeded": {
+     "type": "boolean",
+     "description": "Engine 2.6.0. false for a document that needs no regions (a single entry certificate, a letter where the whole page matters), with highlightNote saying why. Missing means true for a document: the build lists it until it has verified regions. Ignored for a photograph."
+    },
+    "highlightNote": {
+     "type": "string",
+     "description": "Engine 2.6.0. Why the document needs no regions, in a few words. Required when highlightsNeeded is false."
+    },
+    "recordType": {
+     "type": "string",
+     "enum": [
+      "census",
+      "manifest",
+      "register",
+      "certificate",
+      "service",
+      "directory",
+      "newspaper",
+      "memorial",
+      "papers",
+      "photo",
+      "other"
+     ],
+     "description": "Engine 2.6.0. The kind of record, for the build's missing highlights report. Optional: the build guesses it from the type of the asset and of its source, and this corrects a wrong guess."
     },
     "collections": {
      "type": "array",

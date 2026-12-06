@@ -276,18 +276,21 @@ Optional. What a site knows about its archival pictures beyond `media`: a descri
 | `sourceIds`, `personIds` | | Ids in `sources.json` and `people.json`. Joined with what `media` already says. |
 | `originalUrl` | | The record at its archive (`https://`). |
 | `establishes`, `significance` | | What the record proves, in words Stuart can defend, and why it matters. |
-| `bakedHighlight` | | `true` when boxes are drawn into the pixels. A file whose name contains `highlight` is taken to be baked unless this says `false`. |
+| `bakedHighlight` | | `true` when boxes are drawn into the pixels. A file whose name contains `highlight` or `boxed` is taken to be baked unless this says `false`. |
 | `collections` | | Names of groups this picture belongs to. |
-| `highlights` | | Regions on `file` (below). |
+| `highlights` | | Regions on `file` (below): one for each line, entry or field the site cites. At most 8 on one picture before the build warns. |
+| `highlightsNeeded` | | `false` for a document that needs no regions: a single entry certificate, a letter where the whole page matters. Missing means `true` for a document, and the build lists it until it has verified regions. Ignored for a photograph. Engine 2.6.0. |
+| `highlightNote` | Required with `highlightsNeeded: false` | Why it needs none, in a few words: "single entry certificate". The build stops without it. |
+| `recordType` | | `census`, `manifest`, `register`, `certificate`, `service`, `directory`, `newspaper`, `memorial`, `papers`, `photo` or `other`. Groups the build's missing highlights report. Optional: the build guesses it from `type`, the type of the source in `sources.json`, the title and the file name, and this corrects a wrong guess. |
 
 A highlight:
 
 | Field | | |
 | --- | --- | --- |
 | `id` | Required | Unique within the asset. |
-| `region` | Required | `{ "type": "rect", "x", "y", "w", "h" }` or `{ "type": "polygon", "points": [[x, y], ...] }`, every number from 0 to 1 of `file`, from the top left. |
+| `region` | Required | `{ "type": "rect", "x", "y", "w", "h" }` or `{ "type": "polygon", "points": [[x, y], ...] }`, every number from 0 to 1 of `file`, from the top left. One that covers 85% of the picture or more is not drawn ([the size cap](archival-media.md#dataassetsjson)). |
 | `label` | | What it shows, as a visitor reads it: "Thomas Hartley, line 5". |
-| `supports` | | `personId`, `field`, `claim`, `sourceId`: what the region is evidence for. |
+| `supports` | | `personId`, `field`, `claim`, `sourceId`: what the region is evidence for. A region that marks a person names them in `personId` (the build warns when it does not), so the site can hold it back for a living or hidden person. |
 | `transcription` | | The words in the region, as written. |
 | `verification` | | `unchecked` (the default), `verified` or `disputed`. Only `verified` is drawn. |
 | `locatedBy` | | `stuart`, `owner` or `suggestion`. |

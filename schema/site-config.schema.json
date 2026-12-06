@@ -1233,6 +1233,22 @@
     "viewer": {
      "type": "boolean",
      "description": "true wires every archival picture on every page to the viewer, with its asset's details and verified highlights. Missing or false: the site builds as before (the family tree uses the viewer either way)."
+    },
+    "highlights": {
+     "type": "boolean",
+     "description": "Optional (engine 2.6.0). false switches every highlight off for the site: no region is drawn in the viewer, on a picture in a page or on an occupation's evidence, the Highlights button and the row on the Settings page are not shown, and the build does not ask for regions. Missing or true: verified regions are drawn, and each visitor can turn them off for themselves."
+    },
+    "highlightMaxArea": {
+     "type": "number",
+     "description": "Optional (engine 2.6.0). The size cap for a region: one whose bounding box covers this share of the picture or more (above 0, up to 1) is never drawn, and the build says so. Missing: 0.85."
+    },
+    "highlightStyle": {
+     "type": "string",
+     "enum": [
+      "marker",
+      "gold"
+     ],
+     "description": "Optional (engine 2.6.0). How a highlight looks: \"marker\" is a red line with a soft yellow tint, \"gold\" the antique gold the engine drew before. Missing: marker. A heritage style may set its own two colours (--mv-hl-line, --mv-hl-fill)."
     }
    },
    "additionalProperties": false

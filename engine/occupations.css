@@ -108,7 +108,13 @@
 .occ-fig { margin: .6rem 0 0; }
 .occ-imgwrap { position: relative; display: block; border: 1px solid var(--occ-rule); border-radius: 6px; overflow: hidden; background: var(--occ-soft); line-height: 0; }
 .occ-imgwrap img { display: block; width: 100%; height: auto; }
-.occ-hl { position: absolute; box-sizing: border-box; border: 2px solid var(--occ-accent); background: rgba(var(--occ-accent-rgb), .14); border-radius: 3px; box-shadow: 0 0 0 9999px rgba(26, 26, 46, .12); pointer-events: none; }
+/* the box on the evidence: the same look as a highlight in the viewer (media-viewer.css has the same two rules; the map
+   page may not load that file), the same two variables for a heritage style, and the visitor's same choice */
+:root { --fse-hl-line: rgba(204, 36, 29, .95); --fse-hl-fill: rgba(255, 214, 51, .24); --fse-hl-page-line: rgba(204, 36, 29, .95); }
+html.fse-hl-gold { --fse-hl-line: rgba(226, 190, 108, .95); --fse-hl-fill: rgba(214, 176, 92, .2); --fse-hl-page-line: rgba(196, 150, 60, .95); }
+.occ-hl { position: absolute; box-sizing: border-box; border: 2px solid var(--mv-hl-line, var(--fse-hl-page-line)); background: var(--mv-hl-fill, var(--fse-hl-fill)); border-radius: 2px; pointer-events: none; }
+html.fse-hl-off .occ-hl, html.fse-hl-off .occ-hl-cap { display: none; }
+@media print { .occ-hl, .occ-hl-cap { display: none; } }
 .occ-fig figcaption { margin-top: .3rem; color: var(--occ-muted); font-size: .84rem; line-height: 1.35; }
 .occ-noimg { margin: .5rem 0 0; color: var(--occ-muted); font-size: .88rem; }
 .occ-links { margin: .6rem 0 0; display: flex; flex-wrap: wrap; gap: .3rem 1rem; }

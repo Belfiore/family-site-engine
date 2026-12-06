@@ -21,7 +21,7 @@ The shared engine behind three public family history sites. Each site keeps its 
 | `schema/` | `family-data.schema.json` and `site-config.schema.json` |
 | `sample/` | Made-up family used by tests and as a starter site |
 | `tests/` | `test_build.py` and `test_discoveries.py` (Python), `test_access.py` (Python), `test_i18n.py` (Python), `check-i18n.js` (Playwright, with `i18n_fixtures.py`), `check-sample.js`, `check-timeline.js`, `check-gate.js`, `check-visitor.js`, `check-access.js`, `check-map-relations.js` and `check-map-follow.js` (Playwright and Node), `timeline_fixtures.py` (seven made-up versions of a family), `access_fixtures.py` (the sample with access and visitor on, plus extra made-up people), `gate-server.js` (runs the real `_worker.js` locally), `helpers.js`, `test_themes.py` (heritage styles, with `themes_fixtures.py`), `check-themes.js`, `test_occupations.py`, `check-occupations.js` (with `occupation_fixtures.py`), `check-stories.js` (Family Stories, Branches and Settings, with `stories_fixtures.py`), `test_findings.py` and `check-findings.js` (findings grouped by source, with `findings_fixtures.py`) |
-| `tools/` | Map fonts and styles, Street View viewpoints, `backfill-discoveries.py`, `build-theme-fonts.py` (copies the heritage styles' free fonts from `@fontsource`), `backfill-occupations.py` (suggestions only) |
+| `tools/` | Map fonts and styles, Street View viewpoints, `backfill-discoveries.py`, `build-theme-fonts.py` (copies the heritage styles' free fonts from `@fontsource`), `backfill-occupations.py` (suggestions only), and the highlight tools: `suggest-highlights.py` (suggestions only), `regions-from-baked.py` (recovers painted boxes as regions), `check-highlights.py` (the contact sheet; reports, never decides), `make-sample-census.py` (the sample's made-up census page) |
 | `channels.json` | Which engine version each channel (canary, beta, stable) builds with |
 | `sites.json` | Sites to notify when `channels.json` changes |
 | `VERSION`, `CHANGELOG.md` | Current version and release notes |
@@ -89,6 +89,7 @@ node tests/check-themes.js              # every page in every style, desktop and
 python3 tests/test_occupations.py       # occupations: the rules, the data checks, the browser script against the build, off means unchanged, Stuart, the timeline, the backfill
 node tests/check-occupations.js         # the Occupation line, the evidence panel, the map pin, German; SHOTS=dir for screenshots
 python3 tests/test_media.py             # archival media: the asset table, assets.json checks, highlights, privacy, off means unchanged
+python3 tests/test_highlight_tools.py   # the highlight tools: recovering painted boxes, the contact sheet (needs Pillow: pip install pillow)
 node tests/check-media.js               # the archival viewer from every page; SHOTS=dir for screenshots
 node tests/check-archival-wiring.js     # every archival picture wired; DIST=path for a real site built with media.viewer on
 node tests/check-stories.js             # Family Stories at 1, 2, 6 and 20 stories, Branches, the gear and Settings; SHOTS=dir for screenshots
@@ -243,12 +244,35 @@ Full design in `docs/occupations.md`. What to keep true:
 Optional (`media.viewer`, default off; the family tree uses the viewer either way). Full design in `docs/archival-media.md`, what the sites show in `docs/archival-media-audit.md`. The rules, the same as in the doc:
 
 1. **Every meaningful archival image is wired to the one viewer through the shared selector list** (`engine/media-selectors.json`, read by `build/media.py` and passed to `engine/media-viewer.js`); a page generator may not bypass it.
-2. **Highlights come from data, only verified ones show, coordinates are fractions of the clean file, and the original scan is never modified.** `build/media.py` (`public`) is the one door: verified, not on a photo, not on a baked image, not supporting a living or hidden person.
-3. **A baked-in image is kept until a clean one exists.** Never remove the boxes from a picture, never recompress or overwrite one.
+2. **Highlights come from data, only verified ones show, coordinates are fractions of the clean file, and the original scan is never modified.** `build/media.py` (`public`) is the one door: verified, not on a photo, not on a baked image, not supporting a living or hidden person, not covering the page (the size cap, `HIGHLIGHT_MAX_AREA`, the same number as `FamilyHighlights.MAX_AREA` in `engine/media-viewer.js`).
+3. **A baked-in image is kept until a clean one exists.** Never remove the boxes from a picture, never recompress or overwrite one. A file whose name contains `highlight` or `boxed` is baked (`BAKED_NAME`).
 4. **Every viewer string exists in English and German** (`media.*` in `engine/i18n/*.json`).
 5. **Living people are never more exposed in the viewer than in the tree**: by name only, no years, no highlight.
 6. **Locating a region is research work done in asset prep, never guessed in the browser or the build.** `tools/suggest-highlights.py` only writes its suggestions file, marks everything unchecked, and boxes nothing without OCR.
 7. **`tests/check-archival-wiring.js` must pass for every site build** (with `DIST=` a build made with the viewer on).
+
+### Highlights: the rule
+
+The same five paragraphs as "Highlights: the rules for the researcher" in `docs/archival-media.md` (`tests/test_media.py` keeps the two copies word for word the same; change both or neither):
+
+**Every document gets regions or a reason.** When a record with an image is added, its entry in `data/assets.json` must have either `highlights` (one region for each line, entry or field that the site cites from it) or `"highlightsNeeded": false` with a `highlightNote` saying why (for example "single entry certificate", "letter, the whole page is relevant", "photograph"). The build lists every document that has neither, by type, as a warning. It never fails the build for this.
+
+**Box the evidence, never the page.** A region marks the line, row group, entry, stamp or article that the site cites, and nothing more. A region covering most of the picture is not drawn. A single entry record is flagged `highlightsNeeded: false` rather than boxed.
+
+**Clean file, regions in data.** `file` is the clean image exactly as fetched. Regions are fractions of that file. No box, tint or mark is ever drawn into an image that goes on a site. A file whose name contains `highlight` or `boxed` is treated as baked and gets no overlay until a clean file replaces it.
+
+**Placed, checked, then approved.** Every region is placed by reading the page, anchored to something countable (the line number, the first and last row of the household, the column headers), with the words it should contain in `transcription`. It is crop checked with `tools/check-highlights.py`, and the contact sheet goes in the PR. It is drawn only once the owner has marked it `verified` with `verifiedBy` and `method`. A region that cannot be placed with certainty is left out and noted. No box is better than a wrong box.
+
+**People.** A region that marks a person names them in `supports.personId`. No region is added on a record about a living person.
+
+How the engine holds to it:
+
+- **One rule for a region in the browser, one in the build.** `FamilyHighlights` (the first part of `engine/media-viewer.js`) decides what is drawable, whether highlights are on, and how they look; the viewer, a picture in a page and the box on an occupation's evidence (`engine/occupations.js`) all ask it. `build/media.py` has the same rules for the build (`too_large`, `region_warnings`, `public`). Do not test a region anywhere else.
+- **Missing regions are a warning and a report line, never an error.** `media.check` runs on every site, with or without `data/assets.json`. The report (`report_lines`, and `python3 build/media.py --site <site>`) uses asset ids, highlight ids, person ids and file names only: never a label or a name, because a record may be about someone living.
+- **The visitor's choice is one value.** `highlights` in `engine/prefs.js` (on by default, kept per site under `fse-prefs.v1:<path>`), read and written only through `FamilyHighlights.on/set/onChange`, shown as `html.fse-hl-off`. The viewer's Highlights button, the H key and the row on the Settings page all change that one value. The owner's switch is `media.highlights: false`.
+- **The look is two CSS variables.** `media.highlightStyle` (`marker` by default, or `gold`) sets the engine's own defaults; a heritage style may set `--mv-hl-line` and `--mv-hl-fill`. `engine/occupations.css` carries the same two rules as `engine/media-viewer.css`.
+- **A thumbnail is always clean.** A box is drawn in the viewer and over a record shown whole in a page, nowhere else (`whole` and `CLEAN` in `engine/media-viewer.js`). Nothing in the engine may render a picture with its regions into a new image.
+- **Nothing here is family data.** Engine code, tests and docs examples use the sample site only (`sample/`, `tools/make-sample-census.py`, `tests/media_fixtures.py`).
 
 Off means unchanged: with `media.viewer` off there is no `media-assets.json`, no `media` key in `site-config.js`, no viewer tag and no `data-asset` on any page but the tree page. `tests/test_media.py` checks it; also `diff -r` the real sites. Keep `#lightbox`, `#lbImg` and `.lb-text`: the sites' own tests read them. Tests use made-up data only (`tests/media_fixtures.py`).
 
