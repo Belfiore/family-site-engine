@@ -101,6 +101,15 @@
      "caption": "Thomas Hartley, about 1890",
      "alt": "Thomas Hartley",
      "sourceId": "family-photographs"
+    },
+    {
+     "id": "m-thomas-census",
+     "type": "document",
+     "file": "images/records/census-1881-park-row.png",
+     "thumb": "images/records/census-1881-leeds.png",
+     "caption": "1881 census, Park Row, Leeds: the whole page (sample, made up)",
+     "alt": "A made-up 1881 census page for Park Row, Leeds, with five households",
+     "sourceId": "census-1881-leeds"
     }
    ],
    "openQuestions": [],

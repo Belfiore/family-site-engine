@@ -39,7 +39,9 @@ One entry for each record that mentions this occupation. A source named in `sour
 | `url` | A link to this entry in an online index (http or https only) |
 | `note` | What a reader should know about this record ("read from an index; the page has not been seen") |
 
-`image.highlight` is `{ "x", "y", "w", "h" }`, each a fraction of the picture from 0 to 1, measured from the top left. Give it only when the place on the picture is certain. A highlight with no `image.file`, or one that runs off the picture, stops the build. With no highlight the picture shows without a box, and nothing in the engine guesses where a line is.
+`image.highlight` is `{ "x", "y", "w", "h" }`, each a fraction of the picture from 0 to 1, measured from the top left. Give it only when the place on the picture is certain. A highlight with no `image.file`, or one that runs off the picture, stops the build. A box that covers 85% of the picture or more marks the page and not the line: it is not drawn, and the build warns ([the size cap](archival-media.md#dataassetsjson)). With no highlight the picture shows without a box, and nothing in the engine guesses where a line is.
+
+From engine 2.6.0 the box is a highlight like any other. It has the same look as a region in the viewer (`media.highlightStyle`, or a heritage style's own `--mv-hl-line` and `--mv-hl-fill`), it goes when the visitor turns highlights off (the viewer's Highlights button, or the Settings page) together with the line of words that points at it, and it is not drawn on a site whose owner has switched highlights off (`media.highlights: false`). The picture itself is always shown. Before 2.6.0 the box had the occupation panel's own colour, dimmed the rest of the picture, and could not be turned off.
 
 ```json
 {
@@ -86,7 +88,7 @@ Optional, and almost never needed. The tree and the map carry the occupation scr
 
 ## Data checks
 
-The build stops on: a `dateEnd` before `date`, a bad date, an unknown `verification` or `stance`, a highlight with no picture, a highlight off the edge of the picture. It warns of: a picture file that is not in the site, an occupation marked confirmed, probable or verified that cites no source, `disputed` with no reason, a conflicting record with no `uncertainty`, `recorded` that repeats `title`, the same occupation twice, a date after the person's death and an occupation with no title.
+The build stops on: a `dateEnd` before `date`, a bad date, an unknown `verification` or `stance`, a highlight with no picture, a highlight off the edge of the picture. It warns of: a picture file that is not in the site, a box that covers 85% of its picture or more (not drawn), an occupation marked confirmed, probable or verified that cites no source, `disputed` with no reason, a conflicting record with no `uncertainty`, `recorded` that repeats `title`, the same occupation twice, a date after the person's death and an occupation with no title.
 
 ## Finding occupations in research already done
 

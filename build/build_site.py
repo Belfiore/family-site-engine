@@ -91,6 +91,8 @@ def browser_settings(cfg, version, base, data_urls, kb_url):
         out['sides'] = cfg['_sides']
     if cfg.get('_media'):           # only a site with the archival viewer on (media.viewer) has this key
         out['media'] = cfg['_media']
+    hl = media.browser_highlights(cfg)      # only a site that sets one of the highlight settings has this key
+    if hl: out['highlights'] = hl
     lang = i18n.settings(cfg)
     if lang['active']:      # likewise only a site that sets a language other than English, or more than one
         out['language'] = {'default': lang['default'], 'available': lang['available']}
@@ -143,6 +145,7 @@ def main(argv=None):
     exclude.append(sitecfg.STORIES_DIR.replace(os.sep, '/'))
     exclude.append('occupations.suggestions.json')     # a researcher's list written by tools/backfill-occupations.py; never published
     exclude.append('highlights.suggestions.json')      # likewise tools/suggest-highlights.py
+    exclude += ['highlights.check.html', '*.regions.json']      # and the contact sheet (tools/check-highlights.py) and recovered regions (tools/regions-from-baked.py)
     if tl_on:      # the researcher's notes and the backfill script's suggestions are read here, never published as they are
         exclude += [os.path.relpath(timeline.curated_path(site, cfg), site), 'discoveries.suggestions.json']
     n = copy_site(site, out, exclude)
@@ -192,10 +195,15 @@ def main(argv=None):
         cfg['_media'] = {'assets': '%s?v=%s' % (name, short_hash(os.path.join(out, name))), 'selectors': media.selectors()}
         cfg['_media_index'] = media.index(site, cfg)
     else:
-        try: media_report = media.public(site, cfg)[1] if os.path.exists(os.path.join(site, (cfg.get('data') or {}).get('dir') or 'data', 'assets.json')) else None
-        except (OSError, ValueError): media_report = None
-    for line in media.report_lines(media_report) if media_report else []:
-        print('note: ' + line)
+        media_report = media.review(site, cfg)      # every site, with or without data/assets.json
+    if not media.highlights_on(cfg):
+        print('note: media: highlights are switched off for this site (media.highlights: false): no region is drawn, and none is asked for')
+    else:
+        for line in media.report_lines(media_report) if media_report else []:
+            print('note: ' + line)
+    # the row on the Settings page is there only when a visitor has a box to turn off: a region the viewer draws, or
+    # the box on an occupation's evidence
+    cfg['_highlights_shown'] = bool(media.highlights_on(cfg) and ((media.settings(cfg) and (media_report or {}).get('drawn')) or cfg.get('_occupation_boxes')))
 
     # 6. settings for the browser, and the theme
     ddir = (cfg.get('data') or {}).get('dir') or 'data'

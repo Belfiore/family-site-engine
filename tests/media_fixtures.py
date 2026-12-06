@@ -102,9 +102,35 @@ PAGE = """<!DOCTYPE html>
 """
 
 
-def make(dest, on=True, assets=True):
+SAMPLE_PAGE = 'images/records/census-1881-park-row.png'
+
+
+def plain(dest):
+    """A copy of the sample without its own archival example (the census page with one household marked, its
+    data/assets.json and media.viewer). These tests bring their own page, regions and settings, and say exactly what
+    they expect of them, so they start from a site that has none."""
     if os.path.exists(dest): shutil.rmtree(dest)
     shutil.copytree(os.path.join(ROOT, 'sample'), dest)
+    for f in (os.path.join(dest, 'data', 'assets.json'), os.path.join(dest, *SAMPLE_PAGE.split('/'))):
+        if os.path.exists(f): os.remove(f)
+    pp = os.path.join(dest, 'data', 'people.json')
+    with open(pp, encoding='utf-8') as f: pdoc = json.load(f)
+    for p in pdoc['people']:
+        if p.get('media'): p['media'] = [m for m in p['media'] if m.get('file') != SAMPLE_PAGE]
+    with open(pp, 'w', encoding='utf-8') as f: json.dump(pdoc, f, indent=1, ensure_ascii=False)
+    ip = os.path.join(dest, 'index.html')
+    with open(ip, encoding='utf-8') as f: page = f.read()
+    start, end = page.index('<section id="h-census">'), page.index('<section id="h-photos">')
+    with open(ip, 'w', encoding='utf-8') as f: f.write(page[:start] + page[end:])
+    cp = os.path.join(dest, 'site.config.json')
+    with open(cp, encoding='utf-8') as f: cfg = json.load(f)
+    cfg.pop('media', None)
+    with open(cp, 'w', encoding='utf-8') as f: json.dump(cfg, f, indent=1, ensure_ascii=False)
+    return dest
+
+
+def make(dest, on=True, assets=True):
+    plain(dest)
     rec = os.path.join(dest, 'images', 'records')
     png(os.path.join(rec, 'census-1881-leeds-large.png'), page_pixel(False), signature(False))
     png(os.path.join(rec, 'census-1881-leeds-large-highlighted.png'), page_pixel(True), signature(True))
@@ -130,7 +156,7 @@ def make(dest, on=True, assets=True):
              'sourceIds': ['census-1881-leeds'], 'personIds': ['thomas-hartley', 'mary-ann-briggs', 'susan-hartley'], 'originalUrl': 'https://example.org/archive/census-1881',
              'highlights': [
                  {'id': 'h-thomas', 'label': 'Thomas Hartley, line 5', 'region': {'type': 'rect', 'x': BOX[0] / W, 'y': BOX[1] / H, 'w': BOX[2] / W, 'h': BOX[3] / H},
-                  'supports': {'personId': 'thomas-hartley', 'field': 'name', 'sourceId': 'census-1881-leeds'}, 'transcription': 'Thomas Hartley, head, 30, wool merchant',
+                  'supports': {'personId': 'thomas-hartley', 'field': 'name', 'sourceId': 'census-1881-leeds'}, 'transcription': 'Thomas Hartley, head, 30, wool merchant', 'translation': 'Thomas Hartley, head of the household, aged 30, a wool merchant',
                   'verification': 'verified', 'locatedBy': 'owner', 'verifiedBy': 'the sample owner', 'method': 'read against the page'},
                  {'id': 'h-mary', 'label': 'Mary Ann Hartley, line 6', 'region': {'type': 'polygon', 'points': [[0.085, 0.231], [0.63, 0.231], [0.63, 0.258], [0.085, 0.258]]},
                   'supports': {'personId': 'mary-ann-briggs'}, 'transcription': 'Mary Ann Hartley, wife, 28',

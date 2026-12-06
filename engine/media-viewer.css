@@ -1,8 +1,16 @@
 /* The archival media viewer (media-viewer.js), on every page that has it: the family tree always, and every page of a site
  * with media.viewer on. A dark archival room: the picture in the middle, "About this item" on the right (a bottom sheet on
  * a phone), the filmstrip and the previous and next buttons along the foot. Colours come from the site's tokens and its
- * heritage style, with the tree's earlier values as fallbacks. Highlights are a translucent antique gold with a thin line,
- * drawn over the picture; the words underneath stay readable. */
+ * heritage style, with the tree's earlier values as fallbacks.
+ *
+ * Highlights are a line round the evidence with a light tint, drawn over the picture; the words underneath stay
+ * readable. Two looks, chosen by the site (media.highlightStyle): "marker", a red line with a soft yellow tint, and
+ * "gold", the antique gold the engine drew before (html.fse-hl-gold, put there by media-viewer.js). A heritage style
+ * may give its own two colours by setting --mv-hl-line and --mv-hl-fill on :root; they win over both looks.
+ * occupations.css carries the same two rules for the map page, which may not load this file (a test holds them together).
+ * html.fse-hl-off is the visitor's choice (prefs.js, media-viewer.js): no box is shown anywhere. */
+:root { --fse-hl-line: rgba(204, 36, 29, .95); --fse-hl-fill: rgba(255, 214, 51, .24); --fse-hl-page-line: rgba(204, 36, 29, .95); }
+html.fse-hl-gold { --fse-hl-line: rgba(226, 190, 108, .95); --fse-hl-fill: rgba(214, 176, 92, .2); --fse-hl-page-line: rgba(196, 150, 60, .95); }
 .mv-root {
     --mv-bg: rgb(var(--h-ink-rgb, 18, 18, 34));          /* opaque: nothing of the page shows through */
     --mv-side: var(--pc-lb-side, var(--h-ink, #20203a));
@@ -11,8 +19,8 @@
     --mv-muted: var(--h-line-strong, #bfb5a1);
     --mv-gold: var(--h-gold-soft, #d6b878);
     --mv-focus: var(--h-gold-pale, #f6e7b8);
-    --mv-hl-fill: rgba(214, 176, 92, 0.2);
-    --mv-hl-line: rgba(226, 190, 108, 0.95);
+    --mv-line: var(--mv-hl-line, var(--fse-hl-line));
+    --mv-fill: var(--mv-hl-fill, var(--fse-hl-fill));
     position: fixed; inset: 0; z-index: 2147483000;
     display: grid; grid-template-rows: auto 1fr auto;
     background: var(--mv-bg); color: var(--mv-ink);
@@ -43,8 +51,11 @@ html.mv-open, html.mv-open body { overflow: hidden; }
 .mv-root .lb-btn[hidden] { display: none; }
 .mv-root .lb-btn svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .mv-root .mv-pct { min-width: 3.4em; text-align: center; font-size: .8rem; color: var(--mv-muted); font-variant-numeric: tabular-nums; }
-.mv-root .mv-hl-toggle[aria-pressed="false"] .mv-hl-dot { background: transparent; }
-.mv-root .mv-hl-dot { width: 12px; height: 12px; border-radius: 2px; border: 1.5px solid var(--mv-hl-line); background: var(--mv-hl-fill); }
+.mv-root .mv-hl-dot { flex: none; width: 12px; height: 12px; border-radius: 2px; border: 1.5px solid var(--mv-line); background: var(--mv-fill); }
+.mv-root .mv-hl-toggle[aria-pressed="false"] .mv-hl-dot { background: transparent; border-style: dashed; opacity: .7; }
+.mv-root .mv-hl-state { min-width: 1.7em; text-align: left; color: var(--mv-muted); font-variant-numeric: tabular-nums; }
+.mv-root .mv-hl-state:empty { display: none; }
+.mv-root .mv-hl-toggle[aria-pressed="true"] .mv-hl-state { color: var(--mv-focus); }
 .mv-root .mv-panel-toggle[aria-expanded="true"] { background: rgba(255, 255, 255, .12); }
 .mv-root .mv-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -63,14 +74,26 @@ html.mv-open, html.mv-open body { overflow: hidden; }
 .mv-root .mv-stage.is-loading .mv-layer { opacity: 0; }
 .mv-root .mv-note { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); max-width: min(90%, 34rem); margin: 0; padding: 8px 14px; border-radius: 6px; background: rgba(0, 0, 0, .65); color: var(--mv-ink); font-size: .85rem; line-height: 1.4; text-align: center; pointer-events: none; }
 .mv-root .mv-note[hidden] { display: none; }
+/* the Highlights button: over the bottom right corner of the picture, solid enough to read on any scan */
+.mv-root .mv-stage .mv-hl-toggle {
+    position: absolute; right: 16px; bottom: 16px; z-index: 3; min-height: 46px; padding: 0 16px 0 14px; gap: 9px; cursor: pointer;
+    background: rgba(18, 16, 14, .9); border: 1.5px solid var(--mv-line); border-radius: 999px; box-shadow: 0 4px 16px rgba(0, 0, 0, .5);
+    font-size: 1rem; white-space: nowrap;
+}
+.mv-root .mv-stage .mv-hl-toggle:hover { background: rgba(40, 36, 32, .95); }
+.mv-root .mv-stage .mv-hl-toggle[aria-pressed="false"] { border-color: rgba(255, 255, 255, .45); }
+.mv-root .mv-stage .mv-hl-toggle[disabled] { opacity: .7; cursor: default; border-color: rgba(255, 255, 255, .3); }
+.mv-root .mv-stage .mv-hl-toggle .mv-hl-dot { width: 15px; height: 15px; }
+.mv-root .mv-stage .mv-hl-toggle .mv-hl-state { font-weight: 700; }
 
 /* highlights: in the picture's own transform, so they never drift */
 .mv-root .mv-hl { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .mv-root .mv-box { cursor: pointer; }
-.mv-root .mv-box rect, .mv-root .mv-box polygon { fill: var(--mv-hl-fill); stroke: var(--mv-hl-line); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
-.mv-root .mv-box:hover rect, .mv-root .mv-box:hover polygon { fill: rgba(214, 176, 92, .3); }
-.mv-root .mv-box.is-selected rect, .mv-root .mv-box.is-selected polygon { stroke-width: 2.5px; fill: rgba(214, 176, 92, .28); }
-.mv-root.mv-hl-off .mv-hl { display: none; }
+.mv-root .mv-box rect, .mv-root .mv-box polygon { fill: var(--mv-fill); stroke: var(--mv-line); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.mv-root .mv-box:hover rect, .mv-root .mv-box:hover polygon { stroke-width: 2.75px; }
+.mv-root .mv-box.is-selected rect, .mv-root .mv-box.is-selected polygon { stroke-width: 4px; }      /* the chosen one: a thicker line */
+.mv-root .mv-box.is-overlap rect, .mv-root .mv-box.is-overlap polygon { fill-opacity: 0; }           /* one over another: the line only, so two tints never pile up (still there to click) */
+.mv-root.mv-hl-off .mv-hl, html.fse-hl-off .mv-root .mv-hl { display: none; }
 
 /* About this item */
 .mv-root .mv-side { position: relative; overflow-y: auto; overscroll-behavior: contain; padding: 18px 20px 30px; background: var(--mv-side); border-left: 1px solid rgba(255, 255, 255, .08); }
@@ -84,9 +107,12 @@ html.mv-open, html.mv-open body { overflow: hidden; }
 .mv-root .mv-people li { margin: 0 0 4px; font-size: .98rem; }
 .mv-root .mv-life { color: var(--mv-muted); font-size: .88rem; }
 .mv-root .mv-finding { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin: 0 0 6px; padding: 8px 12px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 6px; background: rgba(255, 255, 255, .03); color: var(--mv-ink); font: inherit; font-size: .95rem; text-align: left; cursor: pointer; }
-.mv-root .mv-finding::before { content: ''; flex: none; width: 12px; height: 12px; border-radius: 2px; border: 1.5px solid var(--mv-hl-line); background: var(--mv-hl-fill); }
-.mv-root .mv-finding.is-selected { border-color: var(--mv-hl-line); background: rgba(214, 176, 92, .12); }
+.mv-root .mv-finding::before { content: ''; flex: none; width: 12px; height: 12px; border-radius: 2px; border: 1.5px solid var(--mv-line); background: var(--mv-fill); }
+.mv-root .mv-finding.is-selected { border-color: var(--mv-line); background: rgba(255, 255, 255, .09); }
 .mv-root .mv-finding-text { margin: -2px 0 10px 22px; font-style: italic; }
+.mv-root .mv-finding-tr { font-style: normal; margin-bottom: 4px; }
+.mv-root .mv-finding-orig { color: var(--mv-muted); }
+.mv-root .mv-finding-k { font-style: normal; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; }
 .mv-root .lb-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 16px 0 8px; }
 .mv-root .lb-tabs button { min-height: 36px; font-family: var(--font-display, Georgia, serif); font-size: .62rem; letter-spacing: 1.3px; text-transform: uppercase; padding: 6px 10px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, .18); background: transparent; color: var(--h-line, #d9cfbb); cursor: pointer; }
 .mv-root .lb-tabs button[aria-selected="true"] { background: var(--mv-ink); color: var(--mv-side); }
@@ -110,8 +136,8 @@ html.mv-open, html.mv-open body { overflow: hidden; }
     .mv-root .mv-tools { flex: 1 1 100%; justify-content: space-between; gap: 4px; }
     .mv-root .mv-pct, .mv-root .mv-actual { display: none; }
     .mv-root .lb-btn { padding: 0 8px; }
-    .mv-root .mv-hl-toggle { font-size: 0; gap: 0; }
-    .mv-root .mv-hl-toggle .mv-hl-dot { width: 16px; height: 16px; }
+    .mv-root .mv-stage .mv-hl-toggle { right: 10px; bottom: 10px; font-size: .92rem; }      /* the word and On or Off stay: a dot alone does not say what it does */
+    .mv-root .mv-note { bottom: 66px; }                                                     /* clear of the button */
     .mv-root .mv-open { display: none; }
     .mv-root .mv-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
     .mv-root .mv-side { max-height: 44vh; border-left: 0; border-top: 1px solid rgba(255, 255, 255, .12); border-radius: 12px 12px 0 0; padding-top: 22px; box-shadow: 0 -8px 24px rgba(0, 0, 0, .35); }
@@ -131,7 +157,10 @@ img.mv-arch:focus-visible { outline: 3px solid var(--gold, var(--h-gold-soft, #d
 .mv-tip.has-text .mv-tip-text { display: block; }
 .mv-inline-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 2; pointer-events: none; }
 .mv-inline { position: absolute; overflow: visible; }
-.mv-inline rect, .mv-inline polygon { fill: rgba(214, 176, 92, .2); stroke: rgba(196, 150, 60, .95); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.mv-inline rect, .mv-inline polygon { fill: var(--mv-hl-fill, var(--fse-hl-fill)); stroke: var(--mv-hl-line, var(--fse-hl-page-line)); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.mv-inline .is-overlap { fill-opacity: 0; }
+html.fse-hl-off .mv-inline { display: none; }
+@media print { .mv-inline-layer { display: none; } }        /* on paper the record is the record: no box */
 
 @media (prefers-reduced-motion: reduce) {
     .mv-root.is-entering { animation: none; }

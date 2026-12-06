@@ -2,6 +2,22 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 2.9.0
+
+- Viewer: a floating Highlights button, and findings in translation and as written (#54) by @Belfiore
+
+## 2.8.0
+
+- Assets: replaces keeps a picture's timeline identity when a clean copy takes its place (#53) by @Belfiore
+
+## 2.7.0
+
+- Highlights: keep the clean original so boxes can always be turned off (#52) by @Belfiore
+
+## 2.6.0
+
+- Record highlights: one rule, a real toggle, and the tools to roll it out (#50) by @Belfiore
+
 ## 2.5.0
 
 - The standard bar: the same menu on every site (#49) by @Belfiore

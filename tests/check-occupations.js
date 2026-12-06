@@ -35,6 +35,7 @@ function fixture(tmp, name, flags) {
         const c = await browser.newContext({ viewport: o.viewport || { width: 1280, height: 800 }, hasTouch: !!o.touch, isMobile: !!o.touch });
         c.on('request', r => { if (!/^(http:\/\/127\.0\.0\.1|data:|blob:|https:\/\/tiles\.openfreemap\.org\/)/.test(r.url())) external.push(r.url()); });
         await c.route(u => !/^(http:\/\/127\.0\.0\.1|data:|blob:)/.test(u.href), r => r.abort());
+        if (o.before) await o.before(c);
         const page = await c.newPage();
         page.on('pageerror', e => errors.push(key + p + ': ' + e.message));
         if (o.lang) await page.addInitScript(v => { try { localStorage.setItem('fse-language', v); } catch (e) { /* none */ } }, o.lang);
@@ -147,6 +148,57 @@ function fixture(tmp, name, flags) {
         return { inside: h.left >= w.left - 1 && h.right <= w.right + 1 && h.top >= w.top - 1 && h.bottom <= w.bottom + 1 && h.width > 4 && h.height > 4 };
     });
     check(box.inside, 'the box lies inside the picture');
+    // the size cap (FamilyHighlights, the one rule): a box over 85% of the picture is the page, not the evidence, and is not drawn
+    {
+        const big = await open('en', TREE, { before: c => c.route(/\/people\.json/, async route => {
+            const r = await route.fetch(), d = await r.json();
+            const ev = d.people.find(p => p.id === 'thomas-hartley').occupations[0].evidence.find(e => e.image && e.image.highlight);
+            ev.image.highlight = { x: 0, y: 0, w: 1, h: 1 };
+            await route.fulfill({ response: r, json: d });
+        }) });
+        await big.waitForFunction(() => document.documentElement.classList.contains('tc-ready'));
+        await person(big, 'thomas-hartley');
+        await big.click('#drawer #pf-work .occ-src');
+        await big.waitForTimeout(400);
+        check(await popOpen(big) && await big.locator('.occ-pop .occ-imgwrap img').count() === 1, 'a box given as the whole picture: the panel and the picture as usual');
+        check(await big.locator('.occ-pop .occ-hl').count() === 0 && await big.locator('.occ-pop .occ-fig figcaption').count() === 0, 'but no box round everything, and no line saying a part is highlighted');
+        await big.context().close();
+    }
+    // the shared look, and the visitor's one choice (FamilyHighlights, prefs.js): the same as a highlight in the viewer
+    {
+        const look = () => page.evaluate(() => { const h = getComputedStyle(document.querySelector('.occ-pop .occ-hl')), c = document.querySelector('.occ-pop .occ-hl-cap');
+            return { line: h.borderTopColor, fill: h.backgroundColor, shadow: h.boxShadow, shown: h.display !== 'none', cap: !!c && getComputedStyle(c).display !== 'none' }; });
+        let v = await look();
+        check(v.line === 'rgba(204, 36, 29, 0.95)' && v.fill === 'rgba(255, 214, 51, 0.24)' && v.shadow === 'none' && v.shown && v.cap, 'the box has the look of a highlight: the marker line and tint, nothing dimmed around it', JSON.stringify(v));
+        await page.evaluate(() => FamilyHighlights.set(false));
+        v = await look();
+        check(!v.shown && !v.cap && await page.locator('.occ-pop .occ-imgwrap img').isVisible(), 'highlights turned off: the box and its line of words go, the picture stays', JSON.stringify(v));
+        check(await page.evaluate(() => FamilyPrefs.get('highlights')) === 'off', 'it is the same value as the viewer\'s button and the Settings page');
+        await page.evaluate(() => FamilyHighlights.set(true));
+        v = await look();
+        check(v.shown && v.cap, 'and back on again');
+        await page.evaluate(() => document.documentElement.classList.add('fse-hl-gold'));
+        v = await look();
+        check(v.line === 'rgba(196, 150, 60, 0.95)' && v.fill === 'rgba(214, 176, 92, 0.2)', 'gold: the box follows', JSON.stringify(v));
+        await page.evaluate(() => document.documentElement.classList.remove('fse-hl-gold'));
+        await page.addStyleTag({ content: ':root { --mv-hl-line: rgb(10, 80, 160); --mv-hl-fill: rgba(10, 80, 160, 0.1); }' });
+        v = await look();
+        check(v.line === 'rgb(10, 80, 160)' && v.fill === 'rgba(10, 80, 160, 0.1)', 'a heritage style\'s own two colours: the box follows', JSON.stringify(v));
+        await page.evaluate(() => { const t = document.head.querySelectorAll('style'); t[t.length - 1].remove(); });
+    }
+    // a site whose owner has switched highlights off: no box, the picture as usual
+    {
+        const off = await open('en', TREE, { before: c => c.addInitScript(() => {
+            let v; Object.defineProperty(window, 'FamilySite', { configurable: true, get: () => v, set: x => { v = Object.assign({}, x, { highlights: { off: true } }); } });
+        }) });
+        await off.waitForFunction(() => document.documentElement.classList.contains('tc-ready'));
+        await person(off, 'thomas-hartley');
+        await off.click('#drawer #pf-work .occ-src');
+        await off.waitForTimeout(400);
+        check(await off.evaluate(() => FamilyHighlights.enabled()) === false, 'media.highlights: false reaches the browser');
+        check(await popOpen(off) && await off.locator('.occ-pop .occ-imgwrap img').count() === 1 && await off.locator('.occ-pop .occ-hl').count() === 0 && await off.locator('.occ-pop .occ-hl-cap').count() === 0, 'and the evidence has its picture with no box and no line about one');
+        await off.context().close();
+    }
     check(await page.locator('.occ-pop .occ-open').count() >= 1, 'a link to the full record is offered');
     await shot(page, 'pop-desktop');
     const geo = await page.evaluate(() => { const r = document.querySelector('.occ-pop').getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, vw: innerWidth, vh: innerHeight }; });

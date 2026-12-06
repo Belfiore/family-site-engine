@@ -25,6 +25,7 @@
  "head": {"fonts": null, "stylesheets": ["styles.css"]},
  "theme": {"--gold": "#8a6a2f", "--gold-dark": "#6b5022"},
  "data": {"dir": "data"},
+ "media": {"viewer": true},
  "tree": {
   "familyLabel": "Hartley & Moreau family",
   "rootPersonId": "daniel-hartley",
