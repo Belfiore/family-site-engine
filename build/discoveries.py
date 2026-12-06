@@ -167,6 +167,14 @@ def collect_refs(o, places, sources):
         for v in o: collect_refs(v, places, sources)
 
 
+def norm_path(rel):
+    """The path as media.norm writes it: no ./, query or fragment, decoded."""
+    from urllib.parse import unquote
+    p = unquote(str(rel or '').split('#')[0].split('?')[0]).strip().replace('\\', '/')
+    while p.startswith('./'): p = p[2:]
+    return p
+
+
 def file_sha(site, rel):
     if not rel or URL_RE.match(rel): return None
     p = os.path.join(site, rel)
@@ -208,9 +216,15 @@ def tr_of(d, fields, key='tr'):
     return {key: tr} if tr else {}
 
 
-def build_snapshot(site, cfg, people_doc, sources_doc, places_doc, curated_doc, file_id=None):
+HASH_RE = re.compile(r'^[0-9a-f]{10}$')
+
+
+def build_snapshot(site, cfg, people_doc, sources_doc, places_doc, curated_doc, file_id=None, replaces=None):
     """file_id(path) says which picture a path is (a hash of its contents); the default reads the file from the site folder.
-    The backfill script gives it a way to ask git instead, for the site as it was at an earlier commit."""
+    The backfill script gives it a way to ask git instead, for the site as it was at an earlier commit.
+    replaces: {a picture's path: the file it replaces}, from `replaces` in data/assets.json. The new picture
+    then keeps the old one's identity, so swapping a marked copy for a clean one is not a new document. The old file is
+    named by its path (read the same way as any picture) or by its 10 character content hash."""
     snap = Snapshot()
     meta = (people_doc or {}).get('meta') or {}
     tree = cfg.get('tree') or {}
@@ -357,6 +371,10 @@ def build_snapshot(site, cfg, people_doc, sources_doc, places_doc, curated_doc, 
             if not rel: continue
             if m.get('thumb') and m.get('file') and m['thumb'] != m['file']: snap.full_of.setdefault(m['thumb'], m['file'])
             ident = (file_id(rel) if file_id else file_sha(site, rel)) or slug(rel)
+            old = (replaces or {}).get(rel) or (replaces or {}).get(norm_path(rel))
+            if old:     # the clean copy keeps the identity of the file it replaces; if that file cannot be read, nothing changes
+                old_id = old if HASH_RE.match(old) else ((file_id(old) if file_id else file_sha(site, old)) or None)
+                ident = old_id or ident
             kind = 'photo' if (m.get('type') or 'photo') in ('photo', 'portrait', 'gravestone') else 'document'
             add(kind, '%s:%s' % (pid, ident), [pid], v={'type': m.get('type') or 'photo', 'caption': m.get('caption') or '', 'alt': m.get('alt') or '',
                                                        'file': rel, 'thumb': m.get('thumb') or rel}, c='', src=[m['sourceId']] if m.get('sourceId') else [],

@@ -267,6 +267,7 @@ Optional. What a site knows about its archival pictures beyond `media`: a descri
 | `id` | Required | Lower case, digits and hyphens. Never renamed once live. |
 | `file` | Required | The clean image every coordinate is measured on. |
 | `thumb`, `original`, `pdf` | | A smaller copy, the original scan if `file` is a cleaned copy, a PDF. |
+| `replaces` | | The file this one replaces, when a clean copy is swapped in for an older (for example marked) one: its path, or its 10 character content hash once the old file is deleted. The Discovery Timeline then keeps the old file's identity, so the swap adds no find and revises none. See [the timeline](discovery-timeline.md#swapping-a-picture-for-a-clean-copy). |
 | `type` | | `photo`, `document`, `clipping`, `map` or `other`. Highlights are not drawn on a `photo`. |
 | `title`, `description` | | The title, and what it shows, plainly. `_de` for German. |
 | `date`, `dateDisplay` | | `1900`, `1900-06` or `1900-06-12`, and the words to show instead, if any. |

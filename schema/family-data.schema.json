@@ -2021,6 +2021,10 @@
     "thumb": {
      "type": "string"
     },
+    "replaces": {
+     "type": "string",
+     "description": "The file this one replaces (a marked copy swapped for a clean one): its path, or its 10 character content hash once the file is gone. The Discovery Timeline then keeps the old file's identity."
+    },
     "original": {
      "type": "string"
     },

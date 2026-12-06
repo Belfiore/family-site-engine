@@ -26,8 +26,19 @@ Each publication, the data is reduced to **claims** (the build's word is "atoms"
 | A source that now backs a claim that already existed | Yes | Record |
 | A claim removed | **No.** It is not a discovery. If a find was published about that claim, the find says "This find has since been withdrawn." (or "Part of this find has since been withdrawn.") instead of staying up as fact | |
 | A picture file renamed or moved | No. Pictures are known by their content, not their file name | |
+| A clean picture swapped in for a marked one, with `replaces` in `data/assets.json` | No. The new file takes the old file's identity, so it is the same document (see below) | |
 | Story text, summaries and other prose edited | No. The engine reads facts, not paragraphs | |
 | Capital letters, punctuation, accents or a one-letter spelling variant changed | No. Digits are never ignored: a changed year is a change | |
+
+### Swapping a picture for a clean copy
+
+Because pictures are known by their content, a clean copy of a marked picture is a different file and would look like a new document, and the finds about the old one would be marked revised. To say "this file takes the place of that one", name the old file in `replaces` on the new file's entry in `data/assets.json` (see [the data format](data-format.md#dataassetsjson)):
+
+```json
+{ "id": "census-1950-farr", "file": "images/records/census-1950-farr.jpg", "replaces": "images/records/census-1950-farr-highlighted.jpg" }
+```
+
+The timeline then uses the old file's content as the identity of the new one: no "New record" find is added and no existing find changes. Keep the old file in the site while the entry is there. If you want to delete it, put its 10 character content hash in `replaces` instead (the first 10 characters of the file's SHA-256, for example from `sha256sum`), and the identity holds without the file. The build warns when `replaces` names a file that is not in the site and is not a hash, and stops if a file replaces itself. A site with no `replaces` builds exactly as before.
 
 ### Grouping and headlines
 
