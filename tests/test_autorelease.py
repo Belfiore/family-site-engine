@@ -476,6 +476,10 @@ class TestTheWorkflowFile(unittest.TestCase):
         self.assertLess(plan.index('The token can push to main'), plan.index('Decide whether this push makes a release'))
         self.assertIn('add-mask', plan)
         self.assertNotIn('PUSH_TOKEN@', self.text, 'the token never goes into a URL')
+        # actions/checkout stores an Authorization header. Leaving it in place makes the dry run send a second one.
+        step = plan[plan.index('The token can push to main'):plan.index('Decide whether this push makes a release')]
+        self.assertLess(step.index('git fetch --quiet origin main'), step.index('--unset-all http.https://github.com/.extraheader'))
+        self.assertLess(step.index('--unset-all http.https://github.com/.extraheader'), step.index('push --dry-run origin FETCH_HEAD:refs/heads/main'))
 
     def test_it_cannot_loop(self):
         self.assertIn("!startsWith(github.event.head_commit.message, '[auto-release]')", self.text)
