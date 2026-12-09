@@ -2,6 +2,11 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 2.10.1
+
+- Check early that the release token can push to main (#15) by @Belfiore
+- Drop the checkout Authorization header before the release token dry run (#55) by @Belfiore
+
 ## 2.10.0
 
 - Show side: one side of the family on the tree, the map and the timeline (#51) by @Belfiore
