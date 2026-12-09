@@ -32,12 +32,16 @@ Scripts load in this order, and each one only uses what loaded before it: the si
 - Any placed fact in `people.json` that `places.json` does not list yet is added by itself.
 - Voyages come from each person's `voyages`.
 - A sentence from a person's timeline is borrowed when it fits the event.
-- A dated fact with no place yet goes to the "Not yet on the map" tray.
+- A dated fact with no place yet goes to the "Not yet on the map" tray. While `places.json` has no places at all, a dated fact that already names a place waits there too, until that place is in the file. A site that already has places keeps the old rule: a place id the file does not know is left off the map.
 - People in the tree's hidden regions are left out, except suspected relatives.
 
 Living people are on the map like anyone else, with whatever their record holds.
 
 Dates: an exact day or month is kept as it is; a season becomes its quarter; "about", "probably" and "likely" mark a date as approximate; ranges and decades keep both ends. The timeline plays an approximate or ranged date at its earliest possible point and lights its range bar while the playhead is inside it.
+
+## A map with no places yet
+
+A site can turn the map on before its places are collected, with `{ "places": [] }` in `places.json`. The map then opens on the home region with a short note in the site's own words (`map.emptyNote`, default "No places are on the map yet.", or `emptyNote_de` when German is chosen), keeps the key and the "Not yet on the map" list, and leaves out the years, Timeline, "View as list" and the person search, which have nothing to work on. A link that asks for Timeline, a place or a person opens plain Explore. If the map tiles fail to load, the usual line that the family's places are all here is left off, since there are none yet. A person whose facts already name a place (`placeId`) is fine: the build warns once that `places.json` does not have those places yet, and the dated facts wait in "Not yet on the map". A site that already has places is drawn as before, with no note.
 
 ## Drawing places
 

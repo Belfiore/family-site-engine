@@ -165,6 +165,13 @@ class TestBuiltSample(unittest.TestCase):
         self.assertEqual(len(kb['examples']), 4, 'the four starter questions in the settings')
         self.assertGreaterEqual(len(kb['sections']), 8)
 
+    def test_a_map_with_places_has_no_empty_note_in_the_page(self):
+        # the note is added by the script only when places.json is empty, so a site that has places keeps this page
+        html = self.pages['map.html']
+        self.assertNotIn('id="emptyNote"', html)
+        self.assertNotIn('is-empty', html)
+        self.assertNotIn('emptyNote', read(os.path.join(self.out, 'site-config.js')))
+
 
 def pages_engine_names():
     import pages
@@ -266,6 +273,40 @@ class TestBuildChanges(unittest.TestCase):
         js = read(os.path.join(self.out, 'site-config.js'))
         self.assertIn('"map": null', js)
         self.assertIn('"ask": null', js)
+
+    def test_a_map_with_no_places_yet(self):
+        # places.json with no places, while people.json still names places: one warning, and the build carries on
+        self.site.edit_json('data/places.json', lambda d: d.update(places=[]))
+        self.site.edit_json('site.config.json', lambda c: c['map'].update(
+            emptyNote='The places are being collected.', emptyNote_de='Die Orte werden noch gesammelt.'))
+        cfg = sitecfg.load(self.site.dir)
+        checked = validate.check_config(cfg)
+        self.assertEqual(checked['errors'], [], checked)
+        self.assertFalse(any('emptyNote' in w for w in checked['warnings']), checked['warnings'])
+        r = validate.validate_site(self.site.dir, cfg)
+        self.assertEqual(r['errors'], [])
+        place_warnings = [w for w in r['warnings'] if 'places.json' in w]
+        self.assertEqual(len(place_warnings), 1, place_warnings)
+        self.assertIn('places.json has no places yet', place_warnings[0])
+        self.assertNotIn('\u2014', place_warnings[0])
+        self.assertNotIn('\u2013', place_warnings[0])
+        code, log = run_build(self.site.dir, self.out)
+        self.assertEqual(code, 0, log)
+        html = read(os.path.join(self.out, 'map.html'))
+        # the note is not in the page: the script adds it only when it finds no places
+        self.assertNotIn('id="emptyNote"', html)
+        js = read(os.path.join(self.out, 'site-config.js'))
+        self.assertIn('The places are being collected.', js)
+        self.assertIn('Die Orte werden noch gesammelt.', js)
+        self.assertIn('No places are on the map yet.', read(os.path.join(self.out, 'engine', VERSION, 'map-data.js')))
+
+    def test_a_missing_place_still_warns_on_its_own_when_the_map_has_places(self):
+        # a site that has places keeps one warning per unknown place, as before
+        self.site.edit_json('data/people.json', lambda d: self.site.person(d, 'arthur-hartley')['birth'].update(placeId='no-such-place'))
+        cfg = sitecfg.load(self.site.dir)
+        r = validate.validate_site(self.site.dir, cfg)
+        self.assertTrue(any('place no-such-place is not in places.json' in w for w in r['warnings']), r['warnings'])
+        self.assertFalse(any('no places yet' in w for w in r['warnings']))
 
     def test_tree_show_confidence_reaches_the_browser_only_when_set(self):
         code, log = run_build(self.site.dir, self.out)
