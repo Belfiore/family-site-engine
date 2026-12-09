@@ -159,7 +159,7 @@ class TestKeysInCode(unittest.TestCase):
 
     def test_every_script_that_reads_the_words_asks_for_them(self):
         """A script with I.t(...) in it has the /* @i18n */ line, or comes after one that has (they share the runtime)."""
-        asks = {'stuart.js', 'tree-canvas.js', 'timeline.js', 'visitor.js', 'map-data.js', 'nav.js'}
+        asks = {'stuart.js', 'tree-canvas.js', 'timeline.js', 'visitor.js', 'map-data.js', 'nav.js', 'chat.js'}
         for name in sorted(asks):
             first = read(os.path.join(ROOT, 'engine', name)).split('\n', 1)[0]
             self.assertTrue(first.startswith('/* @i18n') or name == 'nav.js', '%s has no /* @i18n */ line' % name)

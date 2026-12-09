@@ -112,6 +112,9 @@ jobs:
       - name: The Ask Stuart button in a browser
         run: node tests/check-stuart-button.js
 
+      - name: The site chat in a browser
+        run: node tests/check-chat.js
+
       - name: Family Stories, Branches and Settings in a browser
         run: node tests/check-stories.js
 

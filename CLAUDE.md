@@ -97,6 +97,7 @@ python3 tests/test_findings.py          # findings grouped by source: which docu
 node tests/check-findings.js            # source cards in a browser: the fold, each finding's own passage, counts, links, a profile, a site's page; SHOTS=dir
 python3 tests/test_sides.py             # Show side: who is on a side, which sides are offered, the settings checks, off means unchanged
 node tests/check-sides.js               # Show side on the tree, the map and the timeline, desktop and phone; SHOTS=dir for screenshots
+node tests/check-chat.js                # the optional site chat: the button, a question the site can answer, one it cannot; SHOTS=dir
 ```
 
 ## Previewing an engine change against a real site
@@ -289,6 +290,17 @@ Optional (`sides.enabled`, off by default). One choice on the family tree, the f
 - **It is a way of looking, not privacy.** Search finds everyone the site shows, and a link to a hidden person shows everyone and says so. It shows nothing a page did not already show.
 - **The same people everywhere.** Counts are people after `FamilyKinship.pruneHidden`. The map narrows events in `eventPasses`, where the Family filter does. The timeline reads a finding's people from the public `discoveries/history.json`.
 - Checks: `python3 tests/test_sides.py`, `node tests/check-sides.js` (`SHOTS=dir` saves screenshots), with `tests/sides_fixtures.py`.
+
+## Site chat
+
+Optional (`chat.enabled`, off by default). A second button beside Ask Stuart that answers from the site's own pages through an endpoint the site runs. Full design in `docs/chat.md`. What to keep true:
+
+- **Off means unchanged.** With `chat` absent or not enabled there is no `chat.js` or `chat.css`, no `chat/index.json`, no chat tag in any page, and no `chat` key in `engine-build.json` or `site-config.js`. `tests/test_build.py` (`TestChat`) checks it.
+- **Ask Stuart stays as he is.** `pages.ask` and `engine/stuart.js` are the archivist in the browser. The chat does not replace him, and it does not turn him on.
+- **One index.** `build/chat_index.py` is the only place that decides which passages the chat may send. Living people are a name and their relationships (parents, spouse, children). People in `tree.hiddenRegions` are left out, except a suspected relative the tree already shows. A sentence that names someone withheld, or that adds a year or a home to someone living, is left out.
+- **The key stays on the service.** `chat.endpoint` is an https address with no user, password, query or fragment. `tools/chat-proxy.py` reads `CHAT_API_KEY` from the environment. Nothing in the repository is a key.
+- **The words are in both dictionaries** (`chat.*` in `engine/i18n/en.json` and `de.json`). The site's own name and greeting can add `_de`.
+- Checks: the chat cases in `python3 tests/test_build.py`, and `node tests/check-chat.js` (`SHOTS=dir` saves screenshots).
 
 ## Style
 

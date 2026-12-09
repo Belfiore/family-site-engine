@@ -1323,6 +1323,47 @@
     }
    },
    "additionalProperties": false
+  },
+  "chat": {
+   "type": "object",
+   "properties": {
+    "enabled": {
+     "type": "boolean",
+     "description": "Turn on the site chat (default false). When this is false the site is built exactly as before."
+    },
+    "name": {
+     "type": "string",
+     "description": "The name on the button and in the window. Default: Guide. Use another name when Ask Stuart is also on, so the two buttons are not both called Stuart."
+    },
+    "greeting": {
+     "type": "string",
+     "description": "The first message. When omitted, the engine's own sentence is used, in the visitor's language. Add greeting_de for a German version of the site's own words."
+    },
+    "placeholder": {
+     "type": "string",
+     "description": "The hint in the question box. When omitted, the engine's own hint is used. Add placeholder_de for German."
+    },
+    "endpoint": {
+     "type": "string",
+     "description": "The site's own answer service. Required when enabled. An https address, with no user, password, query or fragment. The browser sends the question and the passages it found. The key stays on that service. http://127.0.0.1 and http://localhost are allowed for a local check."
+    },
+    "pages": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "HTML pages at the top of the site to read. When omitted, every such page is read, and so are the published Markdown stories. An empty list reads none of them (the data is still read)."
+    },
+    "skipClasses": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Classes of page furniture the chat should not read, added to the engine's own list."
+    }
+   },
+   "additionalProperties": false,
+   "description": "An optional chat button. It answers from the site's own pages and records at the time of the question, through an endpoint the site runs. See docs/chat.md."
   }
  }
 }
