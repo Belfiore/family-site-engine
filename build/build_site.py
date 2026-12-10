@@ -145,6 +145,7 @@ def main(argv=None):
     exclude.append(sitecfg.STORIES_DIR.replace(os.sep, '/'))
     exclude.append('occupations.suggestions.json')     # a researcher's list written by tools/backfill-occupations.py; never published
     exclude.append('highlights.suggestions.json')      # likewise tools/suggest-highlights.py
+    exclude.append('story-candidates')                 # and the folder tools/story-candidates.py writes its suggestions in
     exclude += ['highlights.check.html', '*.regions.json']      # and the contact sheet (tools/check-highlights.py) and recovered regions (tools/regions-from-baked.py)
     if tl_on:      # the researcher's notes and the backfill script's suggestions are read here, never published as they are
         exclude += [os.path.relpath(timeline.curated_path(site, cfg), site), 'discoveries.suggestions.json']

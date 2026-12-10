@@ -56,6 +56,9 @@ jobs:
       - name: Occupations, the rules, the data checks and the backfill
         run: python3 tests/test_occupations.py
 
+      - name: Story candidates, the detectors, privacy and the output folder
+        run: python3 tests/test_story_candidates.py
+
       - name: The sample site's data
         run: python3 build/validate.py --site sample
 
