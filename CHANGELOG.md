@@ -2,6 +2,10 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 2.14.1
+
+- Follow bar: the x closes the list instead of reopening it over the map (#69) by @Belfiore
+
 ## 2.14.0
 
 - Wait up to 75 minutes for each site after a release (#66) by @Belfiore
