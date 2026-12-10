@@ -106,6 +106,10 @@ jobs:
 
       - name: The map's relationships and source preview in a browser
         run: node tests/check-map-relations.js
+
+      - name: The map's follow bar in a browser (map.followBar)
+        run: node tests/check-map-follow-bar.js
+
       - name: The settings page, editing the settings file
         run: node tests/check-admin-edit.js
 

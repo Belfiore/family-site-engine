@@ -18,10 +18,11 @@ The family map (`pages.map`, usually `map.html`) shows where the family was born
 | `engine/source-preview.js`, `source-preview.css` | The source title link, its preview card and its drawer (see [source preview](source-preview.md)) |
 | `engine/map-steps.js` | `FM.eventCard` and `FM.stepStage`, shared by Timeline now and a guided tour later |
 | `engine/map-timeline.js` | Timeline mode |
+| `engine/map-follow.js`, `map-follow.css` | The follow bar, its family tree overlay and its phone sheet. Sent only to a site with `map.followBar` on (see [the follow bar](#the-follow-bar)) |
 | `engine/map-styles/` | `atlas.json` (the engine's own style over OpenFreeMap tiles) and `fallback.json` with its GeoJSON (a plain map from the engine's own files, used when the tiles do not load) |
 | `engine/fonts/` | Cormorant Garamond glyphs for map labels |
 
-Scripts load in this order, and each one only uses what loaded before it: the site settings, MapLibre, `records.js` (the lightbox), `map-glyphs.js`, `map-data.js`, `kinship.js`, `map-player.js`, `map-viewpoint.js`, `source-preview.js`, `map-ui.js`, `map-steps.js`, `map-timeline.js`.
+Scripts load in this order, and each one only uses what loaded before it: the site settings, MapLibre, `records.js` (the lightbox), `map-glyphs.js`, `map-data.js`, `kinship.js`, `map-player.js`, `map-viewpoint.js`, `source-preview.js`, `map-ui.js`, `map-steps.js`, `map-timeline.js`, and last, only with `map.followBar`, `map-follow.js`.
 
 ## The event index
 
@@ -112,7 +113,26 @@ python3 tools/build-styles.py /path/to/positron.json                   # writes 
 
 ## Relationships to
 
-**Follow a person.** Pick a person in the left panel and the map shows only the places of the people in the scope you choose: "Just them", "With spouse", "Parents and children", "All ancestors" or "All descendants". Other people's pins are not drawn. The "Beyond" and "Not yet on the map" chips, the cluster counts and "View as list" count the same set, and every other filter (the family, the key rows, the years, Explore or Timeline) still applies on top. The x clears the person and brings every pin back.
+**Follow a person.** Pick a person in the left panel and the map shows only the places of the people in the scope you choose: "Just them", "With spouse", "Parents and children", "All ancestors" or "All descendants". Other people's pins are not drawn. The "Beyond" and "Not yet on the map" chips, the cluster counts and "View as list" count the same set, and every other filter (the family, the key rows, the years, Explore or Timeline) still applies on top. The x clears the person and brings every pin back. With `map.followBar` on, the search, the scopes and the x move out of the left panel into a bar at the bottom of the map: see [the follow bar](#the-follow-bar).
+
+## The follow bar
+
+Following someone through their life is the heart of the map, and in the left panel it is easy to miss. A site that sets `map.followBar` to `true` gets it as the map's front door instead. Off (the default), the page is sent exactly as before.
+
+**On a computer**, a bar floats at the bottom of the map: "Follow someone through their life…", with `/` to start typing and a "Find in family tree" button.
+
+- The list grows upward from the bar. A name that starts with what was typed comes first, with the letters marked, and with nothing typed the last three people followed come first ("Recently followed", kept in the visitor's browser for this site only).
+- Once someone is followed, the bar shows who, their years, the scope chips, "Play their life" and an x to stop following. Clicking the name searches again. Closing their panel keeps them followed: the bar holds that, and the x is the one way to stop.
+- The bar keeps clear of the key and the panel, and the map's camera leaves room for it, so a pin never sits under it. "Clear filters" in the key clears the filters and keeps the person.
+- In Timeline, the bar steps aside and a chip in the dock says who is followed; clicking it searches, and picking someone plays their life.
+
+**Find in family tree** opens a large overlay with a simple tree of everyone: drag to move around (it glides on when let go), scroll or pinch to zoom at the pointer, the arrow keys to walk to relatives, and a search that flies to a person and pulses their card. One click follows that person and closes it. Someone with no places yet is shown faded and says so instead of opening an empty map. Esc closes it, Tab stays inside it, and it is laid out while the page is idle, so it opens at once. It does not load the family tree page's own script.
+
+**On a phone** the bar is a pill, "Follow someone's life", between the key's icon and Stuart. It opens a sheet with the search, "Recently followed" and "Start with" (the tree's own person, their parents and grandparents). There is no tree on a phone: the family icon beside a name opens a family walk instead, with their parents, partner and children, each of which opens their family in turn, a back arrow, and "Follow" at the top. Back, a drag down, the x or a tap outside closes the sheet, and only one sheet is open at a time. In Timeline, who is followed is the dock's first row.
+
+**One state.** The bar reads and writes the same person and scope as the rest of the map, and the URL still keeps `person` and `scope`, so links, Back and Forward work as before. With `privacy.hideLiving`, living relatives are shown by relationship everywhere in the bar, the overlay and the sheet, as they are on the rest of the map. Every movement is a transform or an opacity, between 120 and 340 milliseconds, and can be interrupted; with reduced motion (the visitor's system setting or the site's own Settings) nothing slides, glides or pulses.
+
+`tests/check-map-follow-bar.js` checks all of this in a browser, on a computer and on a phone.
 
 The key has a "Relationships to" list at the top, the same choice the family tree page has ("Relationships to" in its header). Choose a person and every name on the map is followed by what that person is to the one chosen ("your great-grandaunt"): the name chips in a place's panel, the cards in Timeline mode, the hover card on a pin, the pin's label for screen readers, and "View as list". Choose "No one" and the page is as it was.
 

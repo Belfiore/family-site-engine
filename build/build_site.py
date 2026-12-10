@@ -185,6 +185,8 @@ def _build(args, site, out, version, base, cfg, hide):
     if not cfg.get('_occupations'): not_sent += ['occupations.js', 'occupations.css']
     # (the "Show side" files go only to a site that turns sides.enabled on)
     if not cfg.get('_sides'): not_sent += ['sides.js', 'sides.css']
+    # (the follow bar's files go only to a site that turns map.followBar on)
+    if not (cfg.get('map') or {}).get('followBar'): not_sent += ['map-follow.js', 'map-follow.css']
     # (the chat's files go only to a site that turns chat.enabled on)
     chat_on = bool((cfg.get('chat') or {}).get('enabled'))
     if not chat_on: not_sent += ['chat.js', 'chat.css']
