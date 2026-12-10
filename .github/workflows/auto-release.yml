@@ -232,6 +232,9 @@ jobs:
         env:
           TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.SITES_DISPATCH_TOKEN }}
           SINCE: ${{ steps.dispatch.outputs.at }}
+          # how long to wait for each site's build, in seconds: 75 minutes, because a large site's own checks
+          # (FitzMaurice's all-pairs relationship checks) take about 55. This job's timeout-minutes (90) must stay above it.
+          TIMEOUT: '4500'
         run: python3 tools/autorelease.py verify
 
       - name: Roll back, tell the sites again, open an issue

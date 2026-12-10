@@ -55,7 +55,7 @@ A merge to `main` releases by itself (`auto-release.yml`, logic in `tools/autore
 2. `VERSION` is bumped (patch by default; the PR label `minor` or `major` raises it; the label `no-release` skips the release), `CHANGELOG.md` gets the merged PRs, tag `vX.Y.Z` and a GitHub release are made.
 3. `canary`, `beta` and `stable` in `channels.json` move to the new version. A major release is published but holds the channels and opens an issue.
 4. Every site in `sites.json` gets the `engine-release` dispatch.
-5. Each site's build and live URL (`200`) are checked. On any failure the channels go back to the previous versions, the sites are dispatched again and an issue lists the failures.
+5. Each site's build and live URL (`200`) are checked, waiting up to 75 minutes for each build (`TIMEOUT` in the workflow). On any failure the channels go back to the previous versions, the sites are dispatched again and an issue lists the failures.
 
 The workflow's own commits carry `[auto-release] [skip ci]` and the workflow ignores them, so it cannot loop. It needs the `RELEASE_TOKEN` secret (a fine-grained token that can push to `main` and read and dispatch the sites); without it the first step fails with a message and nothing changes. Do not remove the `[auto-release]` guard, the `concurrency` block or the stale-main check from the workflow: `tests/test_autorelease.py` reads the file to make sure they stay.
 
