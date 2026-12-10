@@ -121,6 +121,9 @@ jobs:
       - name: The site chat in a browser
         run: node tests/check-chat.js
 
+      - name: Story text beside a picture stays at least half the column
+        run: node tests/check-record-columns.js
+
       - name: Family Stories, Branches and Settings in a browser
         run: node tests/check-stories.js
 

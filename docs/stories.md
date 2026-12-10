@@ -59,7 +59,7 @@ A story the site wrote as its own HTML page (`immigration.html`, say) keeps its 
 
 ## What the build makes
 
-- `stories.html`: Family Stories. One to three stories are told large, picture beside the words, the side changing from one to the next. From four on the cards form a grid; from eight, when the dates span more than one century, there is a section for each century. Each card has the picture, the dates and places, the title, the summary and the reading time, and the whole card is one link. On hover the picture grows a little and the arrow moves; with less motion asked for (on the device or in [Settings](settings.md)) nothing moves.
+- `stories.html`: Family Stories. One to three stories are told large, picture beside the words, each half the row, the side changing from one to the next. From four on the cards form a grid; from eight, when the dates span more than one century, there is a section for each century. Each card has the picture, the dates and places, the title, the summary and the reading time, and the whole card is one link. On hover the picture grows a little and the arrow moves; with less motion asked for (on the device or in [Settings](settings.md)) nothing moves.
 - `story-<file name>.html`: one page for each Markdown story, with links to the earlier and the later story. `the-crossing.md` becomes `story-the-crossing.html`.
 - Family Stories in the navigation bar: the name opens `stories.html`; the chevron beside it (and resting the pointer on it) opens the list of stories. It takes the place of the first story page in `nav`; for a site whose stories are all Markdown it sits just before Ask Stuart. Story pages are not entries of their own in the bar. A site with no story has no Family Stories entry.
 

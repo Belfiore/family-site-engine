@@ -489,3 +489,36 @@ html.fse-reduce-motion *, html.fse-reduce-motion *::before, html.fse-reduce-moti
     transition-delay: 0s !important;
     scroll-behavior: auto !important;
 }
+
+/* Story text beside a picture.
+ *
+ * Loaded after the site's own sheet, on every page. A site's branch.css often floats
+ * figure.record at min(340px, 46%). Two of those fit side by side, and the words
+ * (and the next heading) are then left a thin strip. clear keeps a second figure from
+ * sitting beside the first. min-width: 0 stops a wide picture from growing the float.
+ * A heading starts below any float, at the full width of the column, so it cannot
+ * break across a strip. A figure that is not floated (a grid of records, the sample
+ * page) is unchanged: clear does nothing when nothing is floated, and min-width: 0
+ * does not shrink a block that already fills its column.
+ *
+ * .split is a picture beside the story (Vigliotti). The site's rule makes the picture
+ * the wider column. Here the columns are equal, so the words are half the row.
+ * The narrow-screen copy matches the site's own stack (max-width: 860px). It has to
+ * live here because this sheet loads later and would otherwise keep the two columns. */
+.record {
+    clear: right;
+    min-width: 0;
+}
+.page-container h1,
+.page-container h2,
+.page-container h3,
+.page-container .section-header,
+.page-container .section-heading {
+    clear: both;
+}
+.split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+@media (max-width: 860px) {
+    .split { grid-template-columns: minmax(0, 1fr); }
+}
