@@ -766,6 +766,10 @@
     "noscript": {
      "type": "string"
     },
+    "emptyNote": {
+     "type": "string",
+     "description": "What the map says while places.json has no places, in the site's own words. Default: \"No places are on the map yet.\" Add emptyNote_de for German. Plain text."
+    },
     "associates": {
      "type": "object",
      "properties": {

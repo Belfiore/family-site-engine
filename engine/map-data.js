@@ -289,10 +289,13 @@
 
         // ---- unplaced facts (for the tray and for Timeline beats with "Place not known")
         var unplaced = [];
+        // a site that already has places keeps the old rule below: a place id the file does not know is left off the map
+        var mapHasPlaces = !!Object.keys(places).length;
         peopleDoc.people.forEach(function (p) {
             if (!visible(p.id) || (orkney[p.id] && !KEEP[p.id]) || placeholder[p.id]) return;
             function un(ref, f, type, what) {
-                if (!f || f.placeId) return;
+                // while places.json has no places at all, a fact that already names a place waits in the tray until that place is in the file
+                if (!f || (f.placeId && (places[f.placeId] || mapHasPlaces))) return;
                 var disp = factDisplay(ref, f);
                 if (!disp && !f.date) return;
                 disp = L(disp);

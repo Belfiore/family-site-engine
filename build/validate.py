@@ -202,11 +202,13 @@ def validate_site(site, cfg):
                 elif k in ('sourceId',) and v and v not in sources:
                     warnings.append('%s: cites %s, which is not in sources.json' % (path, v))
                 elif k in ('placeId', 'fromPlaceId', 'toPlaceId') and v and ldoc is not None and v not in places:
-                    warnings.append('%s: place %s is not in places.json' % (path, v))
+                    if places: warnings.append('%s: place %s is not in places.json' % (path, v))
+                    else: unplaced_places.setdefault(v, []).append(path)   # a map with no places yet: one warning below
                 else:
                     walk(v, path + '.' + k, pid)
         elif isinstance(o, list):
             for i, v in enumerate(o): walk(v, '%s[%d]' % (path, i), pid)
+    unplaced_places = {}
     for pid, p in by.items():
         walk(p, pid, pid)
         oe, ow = occupations.check(pid, p, sources, places, site)
@@ -222,6 +224,12 @@ def validate_site(site, cfg):
                 f = m.get(k)
                 if f and not re.match(r'^(https?:)?//', f) and not os.path.exists(os.path.join(site, f)):
                     warnings.append('%s.media[%d].%s: %s is not in the site' % (pid, i, k, f))
+    if unplaced_places:
+        n = sum(len(v) for v in unplaced_places.values())
+        one = n == 1
+        warnings.append('places.json has no places yet, but %d fact%s name%s a place (%s); the map cannot show %s until places.json has %s'
+                        % (n, '' if one else 's', 's' if one else '', ', '.join(sorted(unplaced_places)),
+                           'it' if one else 'them', 'it' if len(unplaced_places) == 1 else 'them'))
     if ldoc:
         for pl in ldoc.get('places') or []:
             for e in pl.get('events') or []:

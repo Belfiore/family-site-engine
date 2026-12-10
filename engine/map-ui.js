@@ -980,6 +980,11 @@
     function initYears() {
         var ys = [];
         DATA.events.forEach(function (e) { if (e.dateStart && !e.orkney) { ys.push(yearOf(e.dateStart)); ys.push(yearOf(e.dateEnd)); } });
+        if (FM.empty) {
+            // nothing placed yet: an empty list would make the slider read "Infinity to Infinity"
+            $('yearsBox').hidden = true;
+            if (!ys.length) ys = [MIN_YEAR, MAX_YEAR];
+        }
         var lo = Math.floor(Math.min.apply(null, ys) / 10) * 10, hi = Math.ceil(Math.max.apply(null, ys) / 10) * 10;
         FM.yearBounds = [lo, hi];
         [$('yearFrom'), $('yearTo')].forEach(function (inp) { inp.min = lo; inp.max = hi; inp.step = 1; });
@@ -1415,7 +1420,7 @@
     }
     function setMode(id, opts) {
         opts = opts || {};
-        if (!modes[id]) id = 'explore';
+        if (!modes[id] || (FM.empty && id !== 'explore')) id = 'explore';
         if (id === S.mode && !opts.force) return;
         var prev = S.mode;
         if (modes[prev] && modes[prev].leave) modes[prev].leave();
@@ -1601,7 +1606,8 @@
                 var msg = String((e && e.error && e.error.message) || '');
                 if (!styleState.failed && (src === 'openmaptiles' || /openfreemap|Failed to fetch|NetworkError|AJAXError/i.test(msg)) && (S.style === 'atlas' || S.style === 'today' || S.style === 'then') && !gotTiles) {
                     styleState.failed = true;
-                    note(I.t('map.modernMapDown'), 7000);
+                    // an empty map already says there are no places; this line would claim they are all here
+                    if (!FM.empty) note(I.t('map.modernMapDown'), 7000);
                     loadStyleJson('fallback').then(function (fb) {
                         if (S.style === 'then' && CFG.MAPTILER_KEY) styleFor('then', thenContext()).then(function (s2) { map.setStyle(s2); });
                         else map.setStyle(fb);
@@ -1611,7 +1617,7 @@
             setTimeout(function () {
                 if (!gotTiles && !styleState.failed && (S.style === 'atlas' || S.style === 'today')) {
                     styleState.failed = true;
-                    loadStyleJson('fallback').then(function (fb) { map.setStyle(fb); note(I.t('map.modernMapSlow'), 6000); });
+                    loadStyleJson('fallback').then(function (fb) { map.setStyle(fb); if (!FM.empty) note(I.t('map.modernMapSlow'), 6000); });
                 }
             }, 8000);
             map.on('style.load', addOverlays);
@@ -1659,10 +1665,39 @@
         });
     }
 
+    // ================================================================== a map with no places yet
+    function emptyText() {
+        var own = I.pick(MAPC, 'emptyNote');
+        return (typeof own === 'string' && own.trim()) ? own : I.t('map.emptyNote');
+    }
+    function showEmpty(st) {
+        $('fm').classList.add('is-empty');
+        ['personBox', 'listOpen', 'modeSwitch', 'yearsBox'].forEach(function (id) { if ($(id)) $(id).hidden = true; });
+        var note = $('emptyNote');
+        if (!note) {
+            note = document.createElement('div');
+            note.className = 'fm-empty';
+            note.id = 'emptyNote';
+            note.setAttribute('role', 'status');
+            var p = document.createElement('p');
+            p.id = 'emptyText';
+            note.appendChild(p);
+            $('stage').appendChild(note);
+        }
+        $('emptyText').textContent = emptyText();
+        note.hidden = false;
+        // nothing to open or follow: the map opens on the home region in Explore
+        st.place = null; st.person = null; st.mode = 'explore';
+    }
+
     function start() {
         var st = readURL();
         FM.data.load().then(function (d) {
             DATA = d; FM.DATA = d;
+            // no places at all yet: say so, and leave out what has nothing to work on.
+            // a site that has places never takes this path, so its map is unchanged.
+            FM.empty = !Object.keys(d.places || {}).length;
+            if (FM.empty) showEmpty(st);
             FM.rel.setup(d);
             FM.sp.resolver(function (id) { return DATA && DATA.sources[id] || null; });
             if (window.FamilyOccupations) window.FamilyOccupations.configure({
@@ -1675,7 +1710,7 @@
             renderFamily(); renderKey(); initYears(); renderPersonBox(); bindUI();
             if (!hasWebGL() || !window.maplibregl) {
                 document.body.classList.add('no-webgl');
-                $('listHint').textContent = I.t('map.noWebgl');
+                $('listHint').textContent = FM.empty ? emptyText() : I.t('map.noWebgl');
                 ready = true;
                 if (SD) SD.ready();
                 openList();
