@@ -72,6 +72,9 @@ jobs:
         with:
           node-version: '20'
 
+      - name: How people are related (the same answers as before, for every pair)
+        run: node tests/check-kinship.js
+
       - name: Install Playwright
         run: |
           npm ci
