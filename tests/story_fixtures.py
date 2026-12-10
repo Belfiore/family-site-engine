@@ -33,6 +33,12 @@ and the privacy cases it must hold to:
   long dashes .......................... a source title with an em dash and a fact with an en dash
 
 --covered adds a Markdown story about jean-baptiste-moreau and marks moreau.html as a story page in the bar.
+
+make_sums() is a second, smaller made-up family (Quill and Reed) whose dates are chosen so that every sum the tool works
+out ("what the dates add up to") has one known answer: ages, a father dead before a birth, a mother dead after one, both
+parents gone, a couple dead within months, a widow with young children, a child lost, a namesake, two of one family
+marrying two of another, distances, a move bounded by where a child was born, trades, homes and a gap in the records.
+nora-reed there is living: she is never counted, dated or named in a sum.
 Nothing here is a real person.
 """
 import argparse, json, os, shutil
@@ -147,6 +153,10 @@ def make(dest, covered=False):
     save(pp, doc)
 
     notes = {'discoveries': [
+        # a finding about one dated claim: on a timeline it sits under that claim
+        {'id': 'found-thomas-death', 'covers': ['death:thomas-hartley'], 'personIds': ['thomas-hartley'], 'findType': 'record', 'found': '2026-01-08',
+         'confidence': 'confirmed', 'headline': 'A made-up death index gives 2 March 1912 for the death of Thomas Hartley',
+         'source': {'text': 'Death index, made-up'}},
         {'id': 'found-edith-father', 'covers': ['parent:edith-clarke:robert-clarke'], 'personIds': ['edith-clarke', 'robert-clarke'],
          'findType': 'connection', 'found': '2026-01-05', 'confidence': 'confirmed',
          'headline': 'A made-up baptism register names Robert Clarke as the father of Edith Clarke',
@@ -184,6 +194,77 @@ def make(dest, covered=False):
         for item in cfg['nav']:
             if item.get('href') == 'moreau.html': item['section'] = 'stories'
         save(cp, cfg)
+    return dest
+
+
+SUMS_PLACES = [
+    # one degree of latitude is 111.19 km: Oldtown to Nearby is 5.6 km, Oldtown to Farport 556 km
+    {'id': 'oldtown', 'name': 'Oldtown, Northland', 'country': 'Northland', 'precision': 'town', 'lat': 50.0, 'lng': 0.0},
+    {'id': 'nearby', 'name': 'Nearby, Northland', 'country': 'Northland', 'precision': 'village', 'lat': 50.05, 'lng': 0.0},
+    {'id': 'farport', 'name': 'Farport, Southland', 'country': 'Southland', 'precision': 'town', 'lat': 45.0, 'lng': 0.0},
+    {'id': 'southland', 'name': 'Southland', 'country': 'Southland', 'precision': 'country', 'lat': 44.0, 'lng': 1.0},
+]
+SUMS_LIVING = 'nora-reed'
+
+
+def make_sums(dest):
+    if os.path.exists(dest): shutil.rmtree(dest)
+    os.makedirs(os.path.join(dest, 'data'))
+    shutil.copy(os.path.join(ROOT, 'sample', 'site.config.json'), dest)
+    src = ['parish-book']
+
+    def when(date, place=None, **kw):
+        names = {x['id']: x['name'] for x in SUMS_PLACES}
+        return dict({'date': date, 'confidence': 'confirmed', 'sourceIds': src}, **({'place': names[place], 'placeId': place} if place else {}), **kw)
+
+    def person(pid, name, sex, born=None, died=None, parents=(), children=(), spouses=(), **kw):
+        given, _, surname = name.partition(' ')
+        return dict({'id': pid, 'displayName': kw.pop('display', name), 'givenNames': given, 'surname': surname, 'sex': sex, 'isLiving': False,
+                     'parents': list(parents), 'children': list(children),
+                     'spouses': [{'id': s, 'order': i + 1, 'marriageDate': d, 'place': {x['id']: x['name'] for x in SUMS_PLACES}[pl], 'placeId': pl,
+                                  'confidence': 'confirmed', 'sourceIds': src} for i, (s, d, pl) in enumerate(spouses)]},
+                    **({'birth': born} if born else {}), **({'death': died} if died else {}), **kw)
+
+    def home(place, address, years):
+        return dict({'address': address, 'years': years, 'confidence': 'confirmed', 'sourceIds': src}, place={x['id']: x['name'] for x in SUMS_PLACES}[place], placeId=place)
+    people = [
+        person('enoch-reed', 'Enoch Reed', 'M', when('1800', 'oldtown'), children=['silas-reed', 'dinah-reed']),
+        # born 5.6 km apart, married 556 km away; he died at 30, she ten days after their last child was born
+        person('walter-quill', 'Walter Quill', 'M', when('1820-03-10', 'oldtown'), when('1851-01-05', 'oldtown'),
+               children=['amos-quill', 'amos-quill-ii', 'clara-quill'], spouses=[('hester-quill', '1840-05-01', 'farport')]),
+        person('hester-quill', 'Hester Quill', 'F', when('1822-06-01', 'nearby'), when('1851-06-15', 'oldtown'),
+               children=['amos-quill', 'amos-quill-ii', 'clara-quill'], spouses=[('walter-quill', '1840-05-01', 'farport')]),
+        person('amos-quill', 'Amos Quill', 'M', when('1841-02-02', 'oldtown'), when('1843-03-03', 'oldtown'), parents=['walter-quill', 'hester-quill']),
+        person('amos-quill-ii', 'Amos Quill', 'M', when('1845-04-04', 'oldtown'), when('1900', 'oldtown'), parents=['walter-quill', 'hester-quill'],
+               spouses=[('dinah-reed', '1866-01-01', 'oldtown')], display='Amos Quill (born 1845)'),
+        # born 151 days after her father died; married at 17 a man 21 years older; widowed at 23; died at 89, 556 km from home
+        person('clara-quill', 'Clara Quill', 'F', when('1851-06-05', 'oldtown'), when('1940-08-08', 'farport'), parents=['walter-quill', 'hester-quill'],
+               children=['ruth-reed', 'walter-reed', SUMS_LIVING], spouses=[('silas-reed', '1868-07-07', 'oldtown')],
+               residences=[home('farport', '1 Quay Street, Farport', '1935')], nameVariants=[{'name': 'Clara Reed', 'sourceIds': src}]),
+        person('silas-reed', 'Silas Reed', 'M', when('1830-01-01', 'oldtown'), when('1875-02-02', 'farport'), parents=['enoch-reed'],
+               children=['ruth-reed', 'walter-reed', SUMS_LIVING], spouses=[('clara-quill', '1868-07-07', 'oldtown')],
+               occupations=[{'title': 'Carter', 'years': '1860', 'confidence': 'confirmed', 'sourceIds': src},
+                            {'title': 'Innkeeper', 'years': '1870', 'confidence': 'confirmed', 'sourceIds': src}],
+               residences=[home('oldtown', '2 Mill Lane, Oldtown', '1860'), home('oldtown', '9 High Street, Oldtown', '1865'),
+                           home('farport', '1 Quay Street, Farport', '1870')]),
+        # a full date the data calls approximate counts as a year: "about 20" at her wedding, never "19"
+        person('dinah-reed', 'Dinah Reed', 'F', when('1846-05-05', 'oldtown', display='about May 1846'), when('1899', 'oldtown'), parents=['enoch-reed'],
+               spouses=[('amos-quill-ii', '1866-01-01', 'oldtown')]),
+        person('ruth-reed', 'Ruth Reed', 'F', when('1870', 'farport', dateQualifier='about', display='about 1870'), when('1950', 'southland'),
+               parents=['silas-reed', 'clara-quill']),
+        person('walter-reed', 'Walter Reed', 'M', when('1873-09-09', 'farport'), when('before 1960', display='before 1960'), parents=['silas-reed', 'clara-quill']),
+        dict(person(SUMS_LIVING, 'Nora Reed', 'F', when('1874-12-12', 'farport'), parents=['silas-reed', 'clara-quill']), isLiving=True),
+    ]
+    people[9]['death']['date'] = '1960'                      # "before 1960": no one date, so never used in a sum
+    save(os.path.join(dest, 'data', 'people.json'), {'meta': {'schemaVersion': 1, 'title': 'Quill and Reed'}, 'people': people})
+    save(os.path.join(dest, 'data', 'places.json'), {'meta': {'schemaVersion': 1}, 'places': SUMS_PLACES})
+    save(os.path.join(dest, 'data', 'sources.json'), {'meta': {'schemaVersion': 1}, 'sources': [
+        {'id': 'parish-book', 'title': 'Made-up parish book of Oldtown', 'type': 'parish register', 'repository': 'Sample archive'}]})
+    # a brick wall broken: with her mother found, Ruth's line goes back two generations
+    save(os.path.join(dest, 'data', 'discoveries.json'), {'discoveries': [
+        {'id': 'found-ruth-mother', 'covers': ['parent:ruth-reed:clara-quill'], 'personIds': ['ruth-reed', 'clara-quill'], 'findType': 'connection',
+         'found': '2026-02-01', 'confidence': 'confirmed', 'headline': 'A made-up letter names Clara Reed as the mother of Ruth Reed',
+         'source': {'text': 'A made-up letter of 1890'}}]})
     return dest
 
 
