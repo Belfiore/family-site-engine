@@ -177,6 +177,21 @@ function timelineSite(tmp) {
         await de.context().close();
     }
 
+    section('How two people are related, in German, through a parent link that is not confirmed');
+    {
+        // Ellen Hartley's link to her parents is "probable": tap her link dot, then her father
+        const page = await open('both', '/family-tree.html', store('de'));
+        await treeReady(page);
+        await page.evaluate(() => __tree.centerOn('ellen-hartley', null, false));
+        await page.click('.card[data-id="ellen-hartley"] .c-link');
+        await page.click('.card[data-id="thomas-hartley"]');
+        const shown = await page.waitForSelector('#relPop:not([hidden])', { timeout: 5000 }).then(() => true, () => false);
+        const notes = await page.$$eval('#relPop .rp-notes li', li => li.map(x => x.textContent));
+        check(shown && notes.indexOf('Die Verbindung von Ellen Hartley zu Thomas Hartley ist wahrscheinlich.') >= 0, 'the panel opens and notes that the link is probable (wahrscheinlich)', JSON.stringify(notes));
+        if (SHOTS) { await page.waitForTimeout(400); await page.screenshot({ path: path.join(SHOTS, 'relation-probable-de.png') }); }   // the panel slides in
+        await page.context().close();
+    }
+
     section('The map and Stuart in German');
     {
         const page = await open('both', '/map.html', store('de'));

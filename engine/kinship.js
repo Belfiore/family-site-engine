@@ -24,6 +24,8 @@
 (function () {
     'use strict';
     var I = window.FamilyI18n;
+    // How sure a link is, in words ("probable", "wahrscheinlich"): the same words as the tree's badges (tree-canvas.js)
+    function confWord(c) { var k = 'tree.conf.' + String(c || 'unverified'); return I.has(k) ? I.t(k) : String(c || 'unverified'); }
 
         // People in a hidden region (tree.hiddenRegions) stay in data/people.json untouched but are not drawn.
         // A person listed in tree.suspectedRelatives ({ personId: besideId }) is kept from a hidden region and
