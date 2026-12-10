@@ -72,6 +72,14 @@ OCCUPATION_MIN_SPAN_YEARS = 20
 CHILD_DEATH_MIN = 2
 CHILD_DEATH_MAX_AGE = 12
 CHILD_DEATH_WINDOW_YEARS = 10
+
+# brick wall broken: the child's own birth or baptism record joins the evidence when the data has one with a source. Read
+# only from fields: the birth, a "baptised" place event, or a fact or timeline item whose label says baptism or christening
+BAPTISM = re.compile(r'\b(baptis\w*|baptiz\w*|christen\w*)', re.I)
+
+# the Markdown summary: at most this many candidates of a shape get a row and an evidence pack there, so one shape does not
+# fill it. Every candidate stays in the full list at the end of story-candidates.md and in story-candidates.json
+SUMMARY_MAX_PER_SHAPE = {'rich-document': 3}
 # 9 Brick wall broken: researcher findings of these types (connection: tied to a parent; correction: of a person or a parent link).
 
 # The score: points per signal, each capped, then the total. Already covered: the total is multiplied by a fraction.
@@ -97,7 +105,8 @@ SHAPES = [
                                    'event, or a fact, occupation or finding about the person in military words. Strong with evidence of service; '
                                    'a draft registration alone is not strong.' % DRAFT_MIN_OWN_RECORDS),
     ('rich-document', 'One rich document', 'One source (one document, as build/findings.py decides) behind %d or more facts about %d or more '
-                                           'people, or %d or more facts about %d or more people. Strong when the site has a picture of it.'
+                                           'people, or %d or more facts about %d or more people. Strong when the site has a picture of it; only pictures of '
+                                           'this document count as its record images.'
                                            % (RICH_DOC_MIN_FACTS, RICH_DOC_MIN_PEOPLE_WITH_FACTS, RICH_DOC_MIN_FACTS_MANY_PEOPLE, RICH_DOC_MIN_PEOPLE)),
     ('household', 'Household over time', 'One address, or a place exact to the %s, in %d or more records with different years, spanning %d or '
                                          'more years.' % ('/'.join(HOUSEHOLD_PRECISIONS), HOUSEHOLD_MIN_RECORDS, HOUSEHOLD_MIN_SPAN_YEARS)),
@@ -110,7 +119,8 @@ SHAPES = [
     ('child-deaths', 'Children lost young', '%d or more children of one couple dying under %d, within %d years.'
                                             % (CHILD_DEATH_MIN, CHILD_DEATH_MAX_AGE, CHILD_DEATH_WINDOW_YEARS)),
     ('brick-wall', 'Brick wall broken', 'A researcher\'s connection finding that ties a person to a parent, or a correction of a person or a '
-                                        'parent link.'),
+                                        'parent link. The person\'s own birth or baptism record, when the data has one with a source, is part '
+                                        'of the evidence.'),
 ]
 SHAPE_NAME = {s[0]: s[1] for s in SHAPES}
 YEAR = re.compile(r'(?<!\d)(1[0-9]{3}|20[0-9]{2})(?!\d)')
@@ -518,14 +528,22 @@ def detect_rich_document(S):
                 (len(claims) >= RICH_DOC_MIN_FACTS_MANY_PEOPLE and len(people) >= RICH_DOC_MIN_PEOPLE)): continue
         title = src.get('title') if sid else next((f['sourceText'] for f in facts if f['sourceText']), key)
         if not sid and S.withheld_words(title): continue
-        files = [i for i in S.images.values() if (sid and sid in i['sourceIds'])] + \
-                [S.images[f['file']] for f in facts if f.get('file') in S.images]
+        files = doc_pictures(S, sid, facts)
         reason = '"%s" is behind %d fact%s about %d %s.' % (shorten(title, 80), len(claims), '' if len(claims) == 1 else 's', len(people),
                                                           'person' if len(people) == 1 else 'people')
         if files: reason += ' The site has a picture of it.'
         out.append({'key': sid or 'cite-' + D.sha(key), 'subjects': people, 'evidence': facts, 'reason': reason, 'strong': bool(files),
-                    'document': {'sourceId': sid, 'title': title, 'type': src.get('type') if sid else None, 'url': src.get('url') if sid else None}})
+                    'images': files, 'document': {'sourceId': sid, 'title': title, 'type': src.get('type') if sid else None, 'url': src.get('url') if sid else None}})
     return out
+
+
+def doc_pictures(S, sid, facts):
+    """The pictures of one document: the record pictures tied to its source, and the files its own facts show. Not the
+    pictures of the other sources those facts also cite."""
+    files = {f['file'] for f in facts if f.get('file')}
+    imgs = [i for k, i in sorted(S.images.items()) if k in files or (sid and sid in i['sourceIds'])]
+    return imgs + [{'file': f, 'assetId': None, 'personIds': [], 'sourceIds': []} for f in sorted(files)
+                   if f not in S.images and f not in S.not_records and not S.withheld_words(f)]
 
 
 def detect_household(S):
@@ -776,10 +794,30 @@ def detect_brick_wall(S):
         if conn: bits.append('%d connection finding%s tie%s %s to %s' % (len(conn), '' if len(conn) == 1 else 's', 's' if len(conn) == 1 else '',
                                                                     S.name(c), and_list([S.name(p) for p in pars]) or 'a parent'))
         if len(fs) > len(conn): bits.append('%d correction%s' % (len(fs) - len(conn), '' if len(fs) - len(conn) == 1 else 's'))
-        ev = fs + [f for f in S.facts_of.get(c, []) if f['kind'] == 'parent']
+        born = birth_records(S, c)
+        if born:
+            what = and_list(sorted({'birth' if f['kind'] == 'birth' else 'baptism' for f in born}))
+            n_src = len({d for f in born for d in f['docs']})
+            bits.append('the record of %s\'s %s (%d source%s) is part of the evidence' % (S.name(c), what, n_src, '' if n_src == 1 else 's'))
+        links = [f for f in S.facts_of.get(c, []) if f['kind'] == 'parent' and ((S.snap.atoms.get(f['key']) or {}).get('v') or {}).get('child') == c]
+        ev = fs + links + born         # the findings, the links to the parents (not to the person's own children), and the birth
         reason = '; '.join(bits)
         out.append({'key': c, 'subjects': [c] + pars, 'evidence': ev, 'strong': any(f['confidence'] == 'confirmed' for f in fs),
-                    'parents': pars, 'reason': (reason[:1].upper() + reason[1:] + '.') if reason else ''})
+                    'parents': pars, 'birthRecords': [f['key'] for f in born], 'reason': (reason[:1].upper() + reason[1:] + '.') if reason else ''})
+    return out
+
+
+def birth_records(S, pid):
+    """A person's birth or baptism, from the data's own fields only: the birth, a "baptised" place event, or a fact or
+    timeline item labelled as a baptism or christening. Only those that cite a source: a record, not a date alone. A
+    researcher's finding is not read for it: that would be reading free text."""
+    out = []
+    for f in S.facts_of.get(pid, []):
+        if not f['sourceIds']: continue
+        v = (S.snap.atoms.get(f['key']) or {}).get('v') or {}
+        if f['kind'] == 'birth' or (f['kind'] == 'placeevent' and str(v.get('type') or '').lower() == 'baptised') or \
+                (f['kind'] in ('fact', 'event') and BAPTISM.search(str(v.get('label') or ''))):
+            out.append(f)
     return out
 
 
@@ -864,7 +902,7 @@ def pack(S, shape, c):
             if f.get(k): item[k] = f[k]
         fact_out.append(item)
     sids = sorted({x for f in facts for x in f['sourceIds'] if x in S.sources})
-    imgs = images_of(S, facts)
+    imgs = c['images'] if shape == 'rich-document' else images_of(S, facts)
     years = sorted({y for f in facts for y in (years_in(f['date']) or ([f['year']] if f['year'] else []))})
     places, seen = [], set()
     for f in facts:
@@ -880,7 +918,8 @@ def pack(S, shape, c):
                                                         'confidence': n.get('confidence'), 'sourceIds': n['sourceIds']} for n in c.get('names') or []]
     docs = sorted({d for f in ev for d in f['docs']})
     ev_years = sorted({y for f in ev for y in (years_in(f['date']) or ([f['year']] if f['year'] else []))})
-    ev_imgs = images_of(S, [f for f in facts if f['key'] in ev_keys], extra_sources=[x for n in c.get('names') or [] for x in n['sourceIds']])
+    ev_imgs = c['images'] if shape == 'rich-document' else \
+        images_of(S, [f for f in facts if f['key'] in ev_keys], extra_sources=[x for n in c.get('names') or [] for x in n['sourceIds']])
     conf = {k: 0 for k in ('confirmed', 'probable', 'family tradition', 'unverified', 'not given')}
     for f in ev: conf[f['confidence'] if f['confidence'] in CONFIDENCE_POINTS else 'not given'] += 1
     cover = coverage(S, subjects)
@@ -977,6 +1016,8 @@ def gaps(S, shape, c, facts, subjects):
         p = S.by[subjects[0]]
         if p.get('parentLinkConfidence') in ('probable', 'unverified', 'family tradition'):
             out.append('The link to the parents is %s.' % p['parentLinkConfidence'])
+        if not c.get('birthRecords'):
+            out.append('No birth or baptism record of %s with a source.' % S.name(subjects[0]))
     if shape == 'child-deaths':
         for k in subjects[len(c['parents']):]:
             if not any(f['kind'] in ('death', 'burial') and f['sourceIds'] for f in S.facts_of.get(k, [])):
@@ -1036,15 +1077,21 @@ def markdown(doc, top):
                '' if len(doc['candidates']) == 1 else 's'), '']
     out += ['## Detectors', '', '| Shape | Candidates | Rule |', '| --- | --- | --- |']
     out += ['| %s | %d | %s |' % (cell(d['name']), d['candidates'], cell(d['rule'])) for d in doc['detectors']]
-    out += ['', '## Ranked', '', '| Rank | Shape | People | Span | Score | Already covered |', '| --- | --- | --- | --- | --- | --- |']
+    # the summary: the ranked candidates, with no more of one shape than SUMMARY_MAX_PER_SHAPE allows
+    summary, held, per = [], {}, {}
     for c in doc['candidates']:
-        dr = c['dateRange']
-        out.append('| %d | %s | %s | %s | %d | %s |' % (c['rank'], SHAPE_NAME[c['shape']], cell(shorten(and_list([p['name'] for p in c['people']]), 80)),
-                                                      span_text(dr['from'], dr['to']) if dr else '', c['score']['total'],
-                                                      {'all': 'yes', 'some': 'partly', 'none': 'no'}[c['score']['alreadyCovered']['level']]))
-    shown = doc['candidates'] if top is None else doc['candidates'][:top]
-    if top is not None and top < len(doc['candidates']):
-        out += ['', 'The evidence packs of the first %d are below; story-candidates.json has all of them.' % top]
+        n = per[c['shape']] = per.get(c['shape'], 0) + 1
+        if n > SUMMARY_MAX_PER_SHAPE.get(c['shape'], n): held[c['shape']] = held.get(c['shape'], 0) + 1
+        else: summary.append(c)
+    out += ['', '## Summary', '']
+    for shape in sorted(held, key=lambda x: [s[0] for s in SHAPES].index(x)):
+        out.append('Only the first %d "%s" candidates are in the summary, so the other shapes show up; the other %d are in the full list at '
+                   'the end and, with their evidence packs, in story-candidates.json.' % (SUMMARY_MAX_PER_SHAPE[shape], SHAPE_NAME[shape], held[shape]))
+    if held: out.append('')
+    out += ranked_table(summary)
+    shown = summary if top is None else summary[:top]
+    if top is not None and top < len(summary):
+        out += ['', 'The evidence packs of the first %d in the summary are below; story-candidates.json has all of them.' % top]
     for c in shown:
         s = c['score']
         out += ['', '## %d. %s' % (c['rank'], c['title']), '',
@@ -1091,7 +1138,18 @@ def markdown(doc, top):
         out += ['- %s (%s): %s%s' % (x['story'], x['title'], ', '.join(x['people']), ' (draft)' if x.get('draft') else '') for x in c['storyCoverage']] \
             or ['- No story on the site names these people.']
         if c['related']: out += ['', 'Related candidates: %s' % ', '.join('`%s`' % r for r in c['related'])]
+    out += ['', '## Full list', '', 'Every candidate, ranked.', ''] + ranked_table(doc['candidates'])
     return no_dashes('\n'.join(out).rstrip() + '\n')
+
+
+def ranked_table(cands):
+    out = ['| Rank | Shape | People | Span | Score | Already covered |', '| --- | --- | --- | --- | --- | --- |']
+    for c in cands:
+        dr = c['dateRange']
+        out.append('| %d | %s | %s | %s | %d | %s |' % (c['rank'], SHAPE_NAME[c['shape']], cell(shorten(and_list([p['name'] for p in c['people']]), 80)),
+                                                      span_text(dr['from'], dr['to']) if dr else '', c['score']['total'],
+                                                      {'all': 'yes', 'some': 'partly', 'none': 'no'}[c['score']['alreadyCovered']['level']]))
+    return out
 
 
 def main(argv=None):

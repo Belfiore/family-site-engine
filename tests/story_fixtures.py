@@ -9,13 +9,15 @@ and the privacy cases it must hold to:
   crossing ............................. jean-baptiste-moreau (the sample: born in Lyon, a passenger list, Soho)
   war service .......................... william-hartley (a made-up service record); george-turner (a draft card only, cited
                                          by two of his records); sarah-turner (the same card cited once, for her address: no candidate)
-  one rich document .................... the 1881 census of Park Row (the sample)
+  one rich document .................... the 1881 census of Park Row (the sample); thomas-hartley's occupation also cites his
+                                         marriage record, whose picture is not a picture of the census
   household over time .................. 14 Park Row, Leeds in 1871, 1881 and 1891 (thomas-hartley, mary-ann-briggs)
   records that disagree ................ claire-moreau (the sample: two birth years)
   name change or variants .............. mary-ann-briggs and marguerite-moreau (the sample)
   occupation over decades .............. thomas-hartley (the sample: wool merchant, 1871 to 1911)
   children lost young .................. james-hartley (the sample) and agnes-hartley (added), within five years
-  brick wall broken .................... edith-clarke tied to her father robert-clarke (added) by a connection finding
+  brick wall broken .................... edith-clarke tied to her father robert-clarke (added) by a connection finding;
+                                         her birth (the sample) and a made-up baptism record are part of the evidence
   living people ........................ susan-hartley is given a crossing, a service record and a name variant, and a
                                          deceased person's fact names her: none of it may appear. janet-hartley is
                                          a living relative: name and relationship only
@@ -39,6 +41,7 @@ NEW_SOURCES = [
     {'id': 'burial-register-1886', 'title': 'Burial register, made-up parish, 1886', 'type': 'parish register', 'repository': 'Sample archive'},
     {'id': 'pension-susan', 'title': 'Military record, a living person', 'type': 'military record', 'repository': 'Sample archive'},
     {'id': 'legend-roll', 'title': 'Muster roll of a legend', 'type': 'military record', 'repository': 'Sample archive'},
+    {'id': 'baptism-register-1883', 'title': 'Made-up parish baptism register, 1883', 'type': 'parish register', 'repository': 'Sample archive'},
     {'id': 'draft-card-1917', 'title': 'World War I Draft Registration Card, made-up county, 1917', 'type': 'military record', 'repository': 'Sample archive'},
 ]
 
@@ -96,6 +99,11 @@ def make(dest, covered=False):
                           'birth': {'date': '1850', 'place': 'Leeds, Yorkshire', 'placeId': 'leeds', 'confidence': 'probable'}})
     by['edith-clarke']['parents'] = ['robert-clarke']
     by['edith-clarke']['parentLinkConfidence'] = 'probable'
+    by['edith-clarke'].setdefault('facts', []).append({'label': 'Baptism', 'value': '1883, a made-up parish', 'confidence': 'probable',
+                                                       'sourceIds': ['baptism-register-1883']})
+    # one rich document: a fact the census is behind also cites another record, with a picture of its own
+    for o in by['thomas-hartley'].get('occupations') or []:
+        if 'census-1881-leeds' in (o.get('sourceIds') or []): o['sourceIds'] = o['sourceIds'] + ['marriage-hartley-briggs']
     # living: a crossing, a service record and a name variant that must not appear; a deceased person's fact that names her
     s = by[LIVING]
     s['immigration'] = {'date': '1960', 'port': 'Calais', 'ship': 'Made-up ferry', 'confidence': 'confirmed', 'sourceIds': ['pension-susan']}

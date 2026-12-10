@@ -98,6 +98,18 @@ class Shapes(unittest.TestCase):
         self.assertGreaterEqual(len(ev), SC.RICH_DOC_MIN_FACTS)
         self.assertTrue(all('census-1881-leeds' in f['sourceIds'] for f in ev))
 
+    def test_rich_document_counts_only_its_own_pictures(self):
+        c = self.cand('rich-document-census-1881-leeds')
+        ev = [f for f in c['facts'] if f['role'] == 'evidence']
+        self.assertTrue(any('marriage-hartley-briggs' in f['sourceIds'] for f in ev))     # a fact also cites the marriage record...
+        files = [i['file'] for i in c['recordImages']]
+        self.assertNotIn('images/records/marriage-1874.png', files)                      # ...whose picture is not a picture of the census
+        self.assertEqual(files, ['images/records/census-1881-leeds.png', 'images/records/census-1881-park-row.png'])
+        self.assertEqual(c['score']['images']['count'], 2)
+        self.assertEqual(c['score']['images']['points'], 2 * SC.POINTS_PER_IMAGE)
+        other = self.cand('occupation-wool-merchant-thomas-hartley')                    # other shapes still show every cited picture
+        self.assertIn('images/records/marriage-1874.png', [i['file'] for i in other['recordImages']])
+
     def test_household(self):
         c = self.cand('household-14-park-row-leeds')
         self.assertIn('3 records with different years, 1871 to 1891', c['reason'])
@@ -134,6 +146,38 @@ class Shapes(unittest.TestCase):
         link = [x for x in c['facts'] if x['key'] == 'parent:edith-clarke:robert-clarke'][0]
         self.assertEqual(link['discoveryId'], 'found-edith-father')        # the claim the finding covers names it
         self.assertIn('The link to the parents is probable.', c['gaps'])
+
+    def test_brick_wall_takes_the_birth_and_baptism_records(self):
+        c = self.cand('brick-wall-edith-clarke')
+        ev = {f['key']: f for f in c['facts'] if f['role'] == 'evidence'}
+        self.assertIn('birth:edith-clarke', ev)                     # the birth, with its source
+        self.assertIn('fact:edith-clarke:baptism', ev)              # a fact labelled Baptism, with its source
+        self.assertEqual(ev['fact:edith-clarke:baptism']['sourceIds'], ['baptism-register-1883'])
+        self.assertIn("record of Edith Moreau's baptism and birth", c['reason'])
+        self.assertNotIn('No birth or baptism record of Edith Moreau with a source.', c['gaps'])
+        self.assertGreaterEqual(c['score']['sources']['count'], 3)  # the finding's census, the birth's census and the baptism register
+        # the links to her parents are evidence; her link to her own child is not
+        self.assertIn('parent:edith-clarke:robert-clarke', ev)
+        self.assertNotIn('parent:marguerite-moreau:edith-clarke', ev)
+        # nothing is taken from the words of a finding: its headline names a baptism register, and it stays a finding
+        self.assertEqual([k for k in ev if k.startswith('note:')], ['note:found-edith-father'])
+
+    def test_brick_wall_without_a_birth_record_says_so_and_ranks_lower(self):
+        site = fixture('no-birth-record')
+        pp = os.path.join(site, 'data', 'people.json')
+        doc = json.loads(read(pp))
+        e = [p for p in doc['people'] if p['id'] == 'edith-clarke'][0]
+        e['birth'].pop('sourceIds', None)                            # a birth with no source is a date, not a record
+        e['facts'] = [f for f in e['facts'] if f.get('label') != 'Baptism'] + [{'label': 'Baptism', 'value': 'family memory'}]
+        with open(pp, 'w', encoding='utf-8') as f: json.dump(doc, f)
+        out, _, _ = candidates_of(site)
+        c = [x for x in out['candidates'] if x['id'] == 'brick-wall-edith-clarke'][0]
+        ev = {f['key'] for f in c['facts'] if f['role'] == 'evidence'}
+        self.assertNotIn('birth:edith-clarke', ev)
+        self.assertNotIn('fact:edith-clarke:baptism', ev)
+        self.assertIn('No birth or baptism record of Edith Moreau with a source.', c['gaps'])
+        self.assertNotIn('birth', c['reason'])
+        self.assertLess(c['score']['total'], self.cand('brick-wall-edith-clarke')['score']['total'])
 
     def test_every_shape_counted(self):
         counts = {d['id']: d['candidates'] for d in self.doc['detectors']}
@@ -332,6 +376,35 @@ class Files(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(sorted(os.listdir(out)), ['mine.txt', 'story-candidates.json', 'story-candidates.md'])      # no .gitignore outside the site
         self.assertEqual(run('--site', site, '--top', '-1')[0], 2)
+
+    def test_summary_caps_rich_documents(self):
+        self.assertEqual(SC.SUMMARY_MAX_PER_SHAPE, {'rich-document': 3})
+        site = fixture('cap')
+        saved = SC.SUMMARY_MAX_PER_SHAPE
+        SC.SUMMARY_MAX_PER_SHAPE = {'rich-document': 1}             # the fixture has 3 rich documents: hold back 2
+        try:
+            doc, md, _ = candidates_of(site)
+        finally:
+            SC.SUMMARY_MAX_PER_SHAPE = saved
+        rich = [c for c in doc['candidates'] if c['shape'] == 'rich-document']
+        self.assertEqual(len(rich), 3)                               # the JSON keeps every one, ranks unchanged
+        self.assertEqual(len(rich), {d['id']: d['candidates'] for d in doc['detectors']}['rich-document'])
+        self.assertTrue(all(c['facts'] and c['recordImages'] is not None for c in rich))
+        self.assertEqual([c['rank'] for c in doc['candidates']], list(range(1, len(doc['candidates']) + 1)))
+        summary, _, full = md.partition('\n## Full list\n')
+        head = summary.split('\n## Summary\n')[1].split('\n## %d. ' % doc['candidates'][0]['rank'])[0]
+        self.assertIn('Only the first 1 "One rich document" candidates are in the summary', head)
+        self.assertEqual(head.count('| One rich document |'), 1)    # the summary table
+        self.assertEqual(summary.count('- Shape: One rich document'), 1)    # and its evidence packs
+        self.assertIn('| %d | One rich document |' % rich[0]['rank'], head)
+        for c in rich[1:]:
+            self.assertNotIn('`%s`)' % c['id'], summary)
+        self.assertEqual(full.count('| One rich document |'), 3)    # the full list has them all
+        for c in doc['candidates']:
+            self.assertIn('\n| %d | %s |' % (c['rank'], SC.SHAPE_NAME[c['shape']]), full)
+        others = {c['shape'] for c in doc['candidates']} - {'rich-document'}
+        for shape in others:                                         # every other shape is in the summary
+            self.assertIn('| %s |' % SC.SHAPE_NAME[shape], head)
 
     def test_top_limits_the_packs_in_the_summary(self):
         doc, md, _ = candidates_of(fixture('top'), '--top', '3')
