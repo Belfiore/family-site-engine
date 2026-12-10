@@ -2,6 +2,10 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 2.12.0
+
+- Story candidates: what the dates add up to, a life that joins threads, timelines with ages (#61) by @Belfiore
+
 ## 2.11.0
 
 - Add tools/story-candidates.py: story candidates with evidence packs (#59) by @Belfiore
