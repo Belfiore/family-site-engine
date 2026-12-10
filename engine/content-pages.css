@@ -110,9 +110,10 @@
 .fs-arrow { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .fs-card--plain .fs-card-body { padding: 1.4rem 1.5rem; border: 1px solid var(--cp-line); border-radius: .35rem; background: var(--cp-card); height: 100%; }
 
-/* one to three stories: large, picture beside the words, the side changing from one story to the next */
+/* one to three stories: large, picture beside the words, the side changing from one story to the next.
+ * The two columns are equal, so the words are half the row and the picture is not the wider one. */
 .fs-list--feature { display: grid; gap: clamp(2.6rem, 6vw, 4.5rem); }
-.fs-list--feature .fs-card-in { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: center; gap: clamp(1.4rem, 4vw, 3rem); }
+.fs-list--feature .fs-card-in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: clamp(1.4rem, 4vw, 3rem); }
 .fs-list--feature .fs-card:nth-child(even) .fs-card-media { order: 2; }
 .fs-list--feature .fs-card-media { aspect-ratio: 4 / 3; }
 .fs-list--feature .fs-card-title { font-size: clamp(1.7rem, 3.4vw, 2.35rem); }

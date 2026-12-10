@@ -104,6 +104,15 @@ function build(tmp, name, flags) {
                 const ok = await page.evaluate(() => { const c = [...document.querySelectorAll('.fs-card-in')].map(x => x.getBoundingClientRect()); return c.every(r => r.width > 200); });
                 check(ok, size + ': the cards keep a readable width');
             }
+            if (layout === 'feature') {
+                const half = await page.evaluate(() => [...document.querySelectorAll('.fs-list--feature .fs-card-in')].every(card => {
+                    const body = card.querySelector('.fs-card-body'), media = card.querySelector('.fs-card-media');
+                    if (!body || !media) return true;
+                    const b = body.getBoundingClientRect(), m = media.getBoundingClientRect();
+                    return b.width + 4 >= m.width;
+                }));
+                check(half, size + ': beside a picture, the words are at least as wide as the picture');
+            }
             await shot(page, 'stories-' + count + '-' + size);
             await page.context().close();
         }
