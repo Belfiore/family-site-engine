@@ -72,7 +72,8 @@ jobs:
       - name: Install Playwright
         run: |
           npm ci
-          npx playwright install --with-deps chromium
+          # a runner sometimes updates only the Microsoft list, so the font packages are missing; try once more
+          npx playwright install --with-deps chromium || npx playwright install --with-deps chromium
 
       - name: The sample site in a browser
         run: node tests/check-sample.js
