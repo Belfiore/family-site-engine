@@ -2,6 +2,11 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 2.14.0
+
+- Wait up to 75 minutes for each site after a release (#66) by @Belfiore
+- Add an optional follow bar to the Family Map (map.followBar) (#64) by @Belfiore
+
 ## 2.13.1
 
 - Add an optional site chat that answers from each site's own pages (#57) by @Belfiore
