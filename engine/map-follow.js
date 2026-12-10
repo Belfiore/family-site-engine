@@ -867,7 +867,10 @@
     $('fbTree').addEventListener('click', function () { openTree(this); });
     $('fbClose').addEventListener('click', function () { closeSheet(); });
     $('fbScrim').addEventListener('click', function () { closeSheet(); });
-    stop.addEventListener('click', function (e) { e.stopImmediatePropagation(); FM.stopFollowing(); if (!phone()) $('personInput').focus(); else $('fbPill').focus(); }, true);
+    // the x stops following and closes the list, as the key's x always did. The cursor goes back to the search
+    // without opening the list over the map: a click, typing or the down arrow opens it
+    stop.addEventListener('click', function (e) { e.stopImmediatePropagation(); FM.stopFollowing(); U().closeCombo(); if (!phone()) quietFocus($('personInput')); else $('fbPill').focus(); }, true);
+    $('personInput').addEventListener('click', function () { if ($('personList').hidden) U().openCombo(); });
     keyClear.addEventListener('click', function () {
         FM.clearFilters();
         var h = $('keyBody').querySelector('.fm-h'); if (h) { h.setAttribute('tabindex', '-1'); h.focus(); }
@@ -917,7 +920,10 @@
     // the search list grows upwards and its first rows rise in, once, as it opens
     var enterTimer = null;
     // the sheet's list shows only once something is typed; until then the shortcuts and the walk are there
+    // focus that should not open the list (after the x)
+    function quietFocus(el) { view.quiet = true; try { el.focus({ preventScroll: true }); } finally { view.quiet = false; } }
     function comboOpening(q) {
+        if (view.quiet) return false;
         if (view.sheet) {
             var has = !!String(q || '').trim();
             bar.classList.toggle('fb-q', has);
