@@ -2,6 +2,11 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 2.13.0
+
+- A map with no places yet says so (#56) by @Belfiore
+- Hide living relatives: show them only as a relationship (privacy.hideLiving) (#58) by @Belfiore
+
 ## 2.12.0
 
 - Story candidates: what the dates add up to, a life that joins threads, timelines with ages (#61) by @Belfiore
