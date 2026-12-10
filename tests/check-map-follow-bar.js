@@ -105,6 +105,12 @@ const overlap = (a, b) => !!a && !!b && a.w > 0 && b.w > 0 && a.x < b.x + b.w &&
     await page.click('#personClear'); await page.waitForTimeout(1200);
     s = await st(page);
     check(!s.person && !/person=/.test(s.url) && s.bar === 'idle', 'the x stops following', JSON.stringify(s));
+    check(await page.evaluate(() => document.getElementById('personList').hidden && document.activeElement.id === 'personInput'), 'and closes the list, with the cursor back in the search');
+    // the way a site's own check does it: follow from the search, then the x from a script while the search still has focus
+    await page.fill('#personInput', 'Arthur'); await page.keyboard.press('Enter'); await page.waitForTimeout(1200);
+    await page.focus('#personInput'); await page.keyboard.press('Escape');
+    await page.evaluate(() => document.getElementById('personClear').click()); await page.waitForTimeout(400);
+    check(await page.evaluate(() => !FM.state.person && document.getElementById('personList').hidden), 'the x never leaves the list open over the map', JSON.stringify(await st(page)));
     await page.click('#personInput'); await page.waitForTimeout(250);
     check(await page.evaluate(() => { const g = document.querySelector('#personList .lb-group--recent'); return !!g && !!document.getElementById('opt-r-marguerite-moreau'); }), 'with nothing typed, the list starts with "Recently followed"');
     await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
