@@ -95,7 +95,7 @@ Optional. Off unless set; a site that leaves it off builds exactly as before.
 "privacy": { "hideLiving": true }
 ```
 
-When it is on, the build works on a copy of the site in which each living person is anonymous before anything reads the data, so the tree, the map, Stuart, the timeline, the media viewer, the stories and the site's own pages all get the same person:
+When it is on, the build works on a copy of the site in which each living person is anonymous before anything reads the data, so the tree, the map, Stuart, the timeline, the media viewer, the stories, the site chat and the site's own pages all get the same person:
 
 - the name becomes their relationship to `tree.rootPersonId`: Son, Daughter, Brother, Sister, Mother, Father, Wife, Husband, Grandson, Great-granddaughter, Niece, Nephew, Aunt, Uncle, Cousin, Son-in-law, Sister-in-law, Mother-in-law (in German on a site whose default language is German). Anyone further off, and the tree's own person, is "Living relative";
 - the id becomes `living-1`, `living-2` and so on, in every file;
@@ -303,6 +303,31 @@ Stuart's button on the site's own pages (the engine's pages place it themselves)
 ```
 
 `compact` shows only Stuart's portrait, as a round button; `avoid` lists controls the button must keep clear of. There is no button when the site has no Stuart page.
+
+## chat
+
+Optional. A button that answers questions from the pages and records on this site. Off unless turned on; a site that leaves it off builds exactly as before. It is separate from Ask Stuart. See [the site chat](chat.md).
+
+| Setting | Default | |
+| --- | --- | --- |
+| `enabled` | `false` | Add the button, the stylesheet and `chat/index.json` |
+| `name` | `Guide` | The name on the button and in the window. Add `name_de` for German |
+| `greeting` | the engine's sentence, in the visitor's language | The first message. Add `greeting_de` when the site writes its own |
+| `placeholder` | the engine's hint | The hint in the question box. Add `placeholder_de` for German |
+| `endpoint` | none, and required when `enabled` is true | The site's own answer service, an `https` address. The key stays there |
+| `pages` | every HTML page at the top of the site, and the published stories | Story pages to read. An empty list reads none of them |
+| `skipClasses` | none extra | Classes of page furniture to leave out |
+
+```json
+"chat": {
+  "enabled": true,
+  "name": "Guide",
+  "greeting": "Ask a question about this family. I answer only from the pages and records on this site.",
+  "endpoint": "https://answers.example.com/chat"
+}
+```
+
+When `privacy.hideLiving` is also on, the index is made from that anonymous copy, so a living person appears only as the relationship the rest of the site shows. See [the site chat](chat.md).
 
 ## media
 

@@ -10,7 +10,7 @@ import copy, json, os, re, shutil, subprocess, sys, tempfile, unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SAMPLE = os.path.join(ROOT, 'sample')
 sys.path.insert(0, os.path.join(ROOT, 'build'))
-import build_site, migrate, sitecfg, validate  # noqa: E402
+import build_site, chat_index, migrate, sitecfg, validate  # noqa: E402
 
 VERSION = open(os.path.join(ROOT, 'VERSION')).read().strip()
 BASE = 'engine/%s/' % VERSION
@@ -164,6 +164,16 @@ class TestBuiltSample(unittest.TestCase):
         self.assertEqual(kb['site']['anchors'][0]['id'], 'arthur-hartley')
         self.assertEqual(len(kb['examples']), 4, 'the four starter questions in the settings')
         self.assertGreaterEqual(len(kb['sections']), 8)
+
+    def test_the_sample_has_no_chat(self):
+        # the chat is off unless a site turns it on, and then the build matches a build from before it
+        self.assertFalse(os.path.exists(os.path.join(self.out, BASE, 'chat.js')))
+        self.assertFalse(os.path.exists(os.path.join(self.out, BASE, 'chat.css')))
+        self.assertFalse(os.path.exists(os.path.join(self.out, 'chat')))
+        self.assertNotIn('chat', jload(os.path.join(self.out, 'engine-build.json')))
+        for name, html in self.pages.items():
+            self.assertNotIn('chat.js', html, name)
+            self.assertNotIn('chat.css', html, name)
 
     def test_a_map_with_places_has_no_empty_note_in_the_page(self):
         # the note is added by the script only when places.json is empty, so a site that has places keeps this page
@@ -455,6 +465,247 @@ if (typeof module !== 'undefined') module.exports = FAMILY_DATA;
         import jsdata
         with self.assertRaises(ValueError):
             jsdata.read_assignment("const FAMILY_DATA = { people: fetchPeople() };")
+
+
+class TestChat(unittest.TestCase):
+    """The optional chat: off adds nothing, on reads the site and refuses a key in the address."""
+
+    def test_which_addresses_can_be_published(self):
+        self.assertTrue(chat_index.endpoint_ok('https://answers.example/chat'))
+        self.assertTrue(chat_index.endpoint_ok('http://127.0.0.1:8765/chat'))
+        self.assertTrue(chat_index.endpoint_ok('http://localhost:8765/chat'))
+        self.assertFalse(chat_index.endpoint_ok('http://example.com/chat'))
+        self.assertFalse(chat_index.endpoint_ok('https://example.com/chat?key=abc'))
+        self.assertFalse(chat_index.endpoint_ok('https://user:pass@example.com/chat'))
+        self.assertFalse(chat_index.endpoint_ok(''))
+
+    def test_chat_needs_an_endpoint_and_leaves_the_last_build(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            site, out = SampleCopy(tmp), os.path.join(tmp, '_site')
+            os.makedirs(out)
+            with open(os.path.join(out, 'marker'), 'w') as f: f.write('kept')
+            site.edit_json('site.config.json', lambda c: c.update(chat={'enabled': True}))
+            code, log = run_build(site.dir, out)
+            self.assertEqual(code, 1)
+            self.assertIn('https address', log)
+            self.assertNotIn('key=abc', log)
+            self.assertTrue(os.path.exists(os.path.join(out, 'marker')))
+            site.edit_json('site.config.json', lambda c: c.update(chat={'enabled': True, 'endpoint': 'http://example.com/chat'}))
+            code, log = run_build(site.dir, out)
+            self.assertEqual(code, 1)
+            self.assertIn('https address', log)
+            self.assertTrue(os.path.exists(os.path.join(out, 'marker')))
+            site.edit_json('site.config.json', lambda c: c.update(chat={'enabled': True, 'endpoint': 'https://user:secret@example.com/chat'}))
+            code, log = run_build(site.dir, out)
+            self.assertEqual(code, 1)
+            self.assertNotIn('secret', log)
+            self.assertTrue(os.path.exists(os.path.join(out, 'marker')))
+        finally:
+            shutil.rmtree(tmp)
+
+    def test_chat_on_writes_an_index_and_a_button(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            site, out = SampleCopy(tmp), os.path.join(tmp, '_site')
+            site.edit_json('site.config.json', lambda c: c.update(chat={
+                'enabled': True, 'name': 'Guide', 'endpoint': 'http://127.0.0.1:9/chat',
+                'greeting': 'Hello from the sample.'}))
+            home_src = read(site.path('index.html')).replace(
+                '</main>', '<p>Daniel Hartley was born in Leeds in 2015 and lives at 9 Test Lane.</p>\n</main>', 1)
+            with open(site.path('index.html'), 'w', encoding='utf-8') as f:
+                f.write(home_src)
+            os.makedirs(site.path('content', 'stories'))
+            with open(site.path('content', 'stories', 'wool.md'), 'w', encoding='utf-8') as f:
+                f.write('---\ntitle: The wool trade\n---\nThomas Hartley sold wool in Leeds for many years.\n\n'
+                        'Susan Hartley was born in 1938 and lived at 4 Mill Street.\n')
+            code, log = run_build(site.dir, out)
+            self.assertEqual(code, 0, log)
+            self.assertIn('chat: ', log)
+            idx = jload(os.path.join(out, 'chat', 'index.json'))
+            self.assertEqual(idx['name'], 'Guide')
+            self.assertEqual(idx['greeting'], 'Hello from the sample.')
+            self.assertEqual(idx['endpoint'], 'http://127.0.0.1:9/chat')
+            ids = {p['id'] for p in idx['passages']}
+            self.assertIn('person:thomas-hartley', ids)
+            self.assertIn('person:pierre-moreau', ids, 'a suspected relative stays, as on the tree')
+            self.assertIn('person:daniel-hartley', ids, 'a living person stays, by name and relationship')
+            self.assertNotIn('person:auguste-de-moreau', ids, 'a hidden region is left out of the data')
+            self.assertNotIn('person:edwin-pratt', ids, 'an associate in a hidden region is left out of the data')
+            blob = json.dumps(idx)
+            self.assertIn('Park Row', blob)
+            self.assertNotIn('Edwin Pratt', blob)
+            self.assertNotIn('Count Auguste', blob, 'a hidden name is left out of the pages as well as the data')
+            self.assertNotIn('2015', blob)
+            self.assertNotIn('Test Lane', blob)
+            self.assertNotIn('4 Mill Street', blob)
+            self.assertTrue(any('wool in Leeds' in p['text'] for p in idx['passages']), 'a published story is read')
+            self.assertTrue(any(p['url'] == 'index.html#h-arthur' for p in idx['passages']))
+            self.assertTrue(any(p['url'] == 'moreau.html#m-lyon' for p in idx['passages']))
+            susan = next(p for p in idx['passages'] if p['id'] == 'person:susan-hartley')
+            self.assertIn('Is living.', susan['text'])
+            self.assertIn('Arthur Hartley', susan['text'])
+            self.assertIn('Kate Hartley', susan['text'])
+            self.assertNotIn('1938', susan['text'])
+            self.assertNotIn('Leeds', susan['text'])
+            self.assertNotIn('Margot', susan['text'])
+            daniel = next(p for p in idx['passages'] if p['id'] == 'person:daniel-hartley')
+            self.assertIn('Is living.', daniel['text'])
+            self.assertIn('Peter Hartley', daniel['text'])
+            self.assertNotIn('2015', daniel['text'])
+            self.assertFalse(DASHES.search(blob))
+            info = jload(os.path.join(out, 'engine-build.json'))
+            self.assertEqual(info['chat']['passages'], len(idx['passages']))
+            cfg_js = read(os.path.join(out, 'site-config.js'))
+            self.assertNotIn('"chat"', cfg_js)
+            self.assertTrue(os.path.exists(os.path.join(out, BASE, 'chat.js')))
+            for name in os.listdir(out):
+                if not name.endswith('.html'): continue
+                html = read(os.path.join(out, name))
+                self.assertEqual(html.count('chat.js'), 1, name)
+                self.assertIn('data-chat="chat/index.json?v=', html)
+                head = html[:html.lower().index('</head>')]
+                self.assertLess(head.index(BASE + 'chat.css'), head.index(BASE + 'nav.css'), name)
+            ask = read(os.path.join(out, 'ask.html'))
+            self.assertIn("connect-src 'self' http://127.0.0.1:9", ask)
+            home = read(os.path.join(out, 'index.html'))
+            self.assertNotIn('Content-Security-Policy', home)
+        finally:
+            shutil.rmtree(tmp)
+
+    def test_a_german_site_uses_german_words_for_a_living_person(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            site, out = SampleCopy(tmp), os.path.join(tmp, '_site')
+            site.edit_json('site.config.json', lambda c: c.update(
+                language={'default': 'de', 'available': ['de']},
+                chat={'enabled': True, 'endpoint': 'http://127.0.0.1:9/chat'}))
+            code, log = run_build(site.dir, out)
+            self.assertEqual(code, 0, log)
+            idx = jload(os.path.join(out, 'chat', 'index.json'))
+            susan = next(p for p in idx['passages'] if p['id'] == 'person:susan-hartley')
+            self.assertIn('Lebt.', susan['text'])
+            self.assertIn('Eltern:', susan['text'])
+            self.assertNotIn('Is living.', susan['text'])
+            self.assertNotIn('1938', susan['text'])
+            self.assertNotIn('greeting', idx, 'the engine greeting is chosen in the browser, in the visitor\'s language')
+        finally:
+            shutil.rmtree(tmp)
+
+    def test_a_relationship_label_is_not_an_ordinary_kinship_word(self):
+        self.assertTrue(chat_index.names_label('Mother was born in 1920.', 'Mother'))
+        self.assertFalse(chat_index.names_label('His mother was born in 1842.', 'Mother'))
+        self.assertFalse(chat_index.names_label('Seine Mutter wurde 1842 geboren.', 'Mutter'))
+        self.assertTrue(chat_index.names_label('Mutter wurde 1938 geboren.', 'Mutter'))
+        kept = chat_index.scrub(
+            'His mother was born in 1842. Mother was born in 1920 and lived at 4 Mill Street.',
+            [], ['Mother'], True)
+        self.assertIn('1842', kept)
+        self.assertNotIn('Mill Street', kept)
+        self.assertNotIn('1920', kept)
+
+    def test_hide_living_keeps_names_and_dates_out_of_the_chat(self):
+        # the index is built from the anonymous copy, so it can only say what the rest of the site shows
+        tmp = tempfile.mkdtemp()
+        try:
+            site, out = SampleCopy(tmp), os.path.join(tmp, '_site')
+            site.edit_json('site.config.json', lambda c: c.update(
+                privacy={'hideLiving': True},
+                chat={'enabled': True, 'endpoint': 'http://127.0.0.1:9/chat'}))
+            home = read(site.path('index.html')).replace(
+                '</main>',
+                '<p>Daniel Hartley was born in Leeds in 2015 and lives at 9 Test Lane.</p>\n'
+                '<p>His mother was born in Leeds in 1842 and kept the blue ledger.</p>\n</main>', 1)
+            with open(site.path('index.html'), 'w', encoding='utf-8') as f:
+                f.write(home)
+            os.makedirs(site.path('content', 'stories'))
+            with open(site.path('content', 'stories', 'wool.md'), 'w', encoding='utf-8') as f:
+                f.write('---\ntitle: The wool trade\n---\nThomas Hartley sold wool in Leeds for many years.\n\n'
+                        'Susan Hartley was born in 1938 and lived at 4 Mill Street.\n')
+            def add_story(d):
+                p = site.person(d, 'arthur-hartley')
+                # the year sits at the front, so a later clip cannot be what removes it
+                p['story'] = ('Susan Hartley was born in 1938 and lived at 4 Mill Street. '
+                              'Arthur mended the red loom in Leeds. ' + (p.get('story') or ''))
+            site.edit_json('data/people.json', add_story)
+            code, log = run_build(site.dir, out)
+            self.assertEqual(code, 0, log)
+            hidden = ('Susan Hartley', 'Janet Hartley', 'Daniel Hartley', 'Kate Hartley',
+                      'susan-hartley', 'janet-hartley', 'daniel-hartley', 'kate-hartley')
+            for secret in hidden:
+                self.assertNotIn(secret, log, secret)
+            self.assertIn('Susan Hartley', read(site.path('data', 'people.json')), 'the site folder itself is not changed')
+            idx = jload(os.path.join(out, 'chat', 'index.json'))
+            blob = json.dumps(idx)
+            for secret in hidden + ('2015', 'Test Lane', '4 Mill Street', '1938'):
+                self.assertNotIn(secret, blob, secret)
+            for first in ('Susan', 'Janet', 'Daniel', 'Kate'):
+                self.assertIsNone(re.search(r'(?<![\w-])' + first + r'(?![\w-])', blob), first)
+            self.assertIn('kept the blue ledger', blob, 'an ordinary "his mother" sentence stays')
+            self.assertIn('red loom', blob, 'the rest of a biography stays')
+            self.assertIn('wool in Leeds', blob)
+            self.assertIn('Park Row', blob)
+            self.assertIn('Thomas Hartley', blob)
+            self.assertNotIn('Edwin Pratt', blob)
+            self.assertNotIn('Count Auguste', blob)
+            ids = {p['id'] for p in idx['passages']}
+            self.assertIn('person:pierre-moreau', ids, 'a suspected relative stays')
+            self.assertIn('person:thomas-hartley', ids)
+            self.assertNotIn('person:auguste-de-moreau', ids)
+            living = [p for p in idx['passages'] if p['id'].startswith('person:living-')]
+            self.assertEqual(sorted(p['title'] for p in living), ['Aunt', 'Cousin', 'Living relative', 'Mother'])
+            by_title = {p['title']: p['text'] for p in living}
+            for text in by_title.values():
+                self.assertIn('Is living.', text)
+                self.assertIsNone(re.search(r'\b(?:1[5-9]\d{2}|20\d{2})\b', text), text)
+                self.assertNotIn('Leeds', text)
+            self.assertIn('Arthur Hartley', by_title['Aunt'])
+            self.assertIn('Marguerite Hartley', by_title['Aunt'])
+            self.assertIn('Cousin', by_title['Aunt'])
+            self.assertNotIn('Kate', by_title['Aunt'])
+            self.assertIn('Peter Hartley', by_title['Mother'])
+            self.assertIn('Living relative', by_title['Mother'])
+            self.assertIn('Mother', by_title['Living relative'])
+            self.assertIn('Peter Hartley', by_title['Living relative'])
+            self.assertIn('Aunt', by_title['Cousin'])
+            info = jload(os.path.join(out, 'engine-build.json'))
+            self.assertEqual(info['privacy'], {'hideLiving': True, 'people': 4})
+            self.assertEqual(info['chat']['passages'], len(idx['passages']))
+            self.assertFalse(DASHES.search(blob))
+        finally:
+            shutil.rmtree(tmp)
+
+    def test_hide_living_on_a_german_site_uses_the_german_relationship(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            site, out = SampleCopy(tmp), os.path.join(tmp, '_site')
+            site.edit_json('site.config.json', lambda c: c.update(
+                language={'default': 'de', 'available': ['de']},
+                privacy={'hideLiving': True},
+                chat={'enabled': True, 'endpoint': 'http://127.0.0.1:9/chat'}))
+            home = read(site.path('index.html')).replace(
+                '</main>',
+                '<p>Janet Hartley wurde 1938 geboren und wohnte in der Muehlengasse.</p>\n'
+                '<p>Seine Mutter wurde 1842 geboren und fuehrte das blaue Buch der Familie.</p>\n</main>', 1)
+            with open(site.path('index.html'), 'w', encoding='utf-8') as f:
+                f.write(home)
+            code, log = run_build(site.dir, out)
+            self.assertEqual(code, 0, log)
+            for secret in ('Susan Hartley', 'Janet Hartley', 'Daniel Hartley', 'Kate Hartley', 'susan-hartley', 'janet-hartley'):
+                self.assertNotIn(secret, log, secret)
+            idx = jload(os.path.join(out, 'chat', 'index.json'))
+            blob = json.dumps(idx)
+            self.assertNotIn('Janet Hartley', blob)
+            self.assertNotIn('Susan Hartley', blob)
+            self.assertNotIn('Muehlengasse', blob, 'a year attached to the relationship is left out')
+            self.assertNotIn('1938', blob)
+            self.assertIn('blaue Buch', blob, 'seine Mutter is the ordinary word, and the sentence stays')
+            living = [p for p in idx['passages'] if p['id'].startswith('person:living-')]
+            self.assertEqual(sorted(p['title'] for p in living), ['Cousine', 'Lebende Verwandte', 'Mutter', 'Tante'])
+            self.assertTrue(all('Lebt.' in p['text'] for p in living))
+            self.assertNotIn('Is living.', blob)
+        finally:
+            shutil.rmtree(tmp)
 
 
 class TestHousekeeping(unittest.TestCase):

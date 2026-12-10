@@ -26,7 +26,7 @@ flowchart LR
   research --> build --> publish
 ```
 
-The built site is plain files. Nothing in it loads code from anywhere else at run time, so a copy keeps working on its own.
+The built site is plain files. Nothing in it loads code from anywhere else at run time, so a copy keeps working on its own. The optional site chat is the one part that calls out: it sends a question and the passages it found to an address the site sets, and it does not load code from there. A site that leaves the chat off does not call out at all.
 
 ## Live examples
 
@@ -143,6 +143,8 @@ Stuart the researcher is a Grok Bot, started from a template. The template link 
 When that link is real, use it in place of the placeholder above. The bot should have access to the site repository, and it should open pull requests rather than push to the live branch.
 
 On the published site, Ask Stuart is a separate thing: a page that answers from the records in the visitor's browser. Nothing a visitor types leaves the page. Turn it on with `pages.ask` (usually `ask.html`) and a `stuart` block. FitzMaurice has this page. The other three sites leave it off. Details are in [Stuart](docs/stuart.md).
+
+A site can also turn on a second, optional chat button. It answers from that site's own pages, through an address the site runs, and it is off until the site asks for it. The default name on the button is Guide, so it is not a second Ask Stuart. Details are in [the site chat](docs/chat.md).
 
 ### Questions to ask
 
@@ -266,14 +268,14 @@ Never commit a key, a token or a password. The family password of a protected si
 ## Project structure
 
 ```
-engine/            tree, map, Stuart, navigation, record viewer, visitor identity, default colours
+engine/            tree, map, Stuart, the optional chat, navigation, record viewer, visitor identity, default colours
 templates/         tree.html, map.html, ask.html, timeline.html, gate-worker.js, gate.html, gate.js
 build/             build_site.py, validate.py, access.py, and the Discovery Timeline
 schema/            family-data.schema.json, site-config.schema.json
 sample/            a made-up family, used by the tests, as a starter site, and as the published demo
 tests/             build tests and browser checks
-tools/             map fonts, map styles, the automatic release, backfill-discoveries.py, story-candidates.py
-docs/              adding a site, the data format, settings, releases, Stuart, the map
+tools/             map fonts, map styles, the automatic release, backfill-discoveries.py, story-candidates.py, chat-proxy.py
+docs/              adding a site, the data format, settings, releases, Stuart, the site chat, the map
 channels.json      which engine version each channel builds with
 sites.json         which sites to tell when a channel moves
 ```
@@ -304,7 +306,7 @@ node tests/check-access.js
 node tests/check-i18n.js
 ```
 
-Further reading: [Adding a site](docs/adding-a-site.md), [the data format](docs/data-format.md), [site settings](docs/site-config.md), [the Discovery Timeline](docs/discovery-timeline.md), [private access](docs/access.md), [visitor identity](docs/visitor.md), [languages](docs/languages.md), [heritage styles](docs/themes.md), [releases](docs/releasing.md), [the map](docs/map.md), [map keys](docs/map-keys.md), [Stuart](docs/stuart.md).
+Further reading: [Adding a site](docs/adding-a-site.md), [the data format](docs/data-format.md), [site settings](docs/site-config.md), [the Discovery Timeline](docs/discovery-timeline.md), [private access](docs/access.md), [visitor identity](docs/visitor.md), [languages](docs/languages.md), [heritage styles](docs/themes.md), [releases](docs/releasing.md), [the map](docs/map.md), [map keys](docs/map-keys.md), [Stuart](docs/stuart.md), [the site chat](docs/chat.md).
 
 ## Licence
 
