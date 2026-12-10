@@ -23,14 +23,16 @@ Steps, in order (any failure stops the build and leaves the live site as it was)
 
 A site that turns on the Discovery Timeline (timeline.enabled) also gets, after step 4, the history of what has
 been found since it was published last (--previous says where that history is; see docs/discovery-timeline.md),
-and its page, made in step 7. A site that does not is built exactly as before.
+and its page, made in step 8. A site that does not is built exactly as before.
+
+When privacy.hideLiving is on, step 1 works on an anonymous copy of the site (build/privacy.py). The chat index is made from that same copy, and the check before engine-build.json reads the index with everything else.
 """
 import argparse, datetime, fnmatch, hashlib, json, os, shutil, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE_ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import access, admin_page, archive, chat_index, heritage, i18n, media, pages, records_page, settings_page, sitecfg, stories, timeline, validate  # noqa: E402
+import access, admin_page, archive, chat_index, heritage, i18n, media, pages, privacy, records_page, settings_page, sitecfg, stories, timeline, validate  # noqa: E402
 
 ALWAYS_SKIP = {'.git', '.github', 'node_modules', '.DS_Store', '_site', 'site.config.json', '__pycache__'}
 
@@ -119,6 +121,20 @@ def main(argv=None):
 
     # 1. settings
     cfg = sitecfg.load(site)
+    # 1b. living relatives shown only as a relationship (privacy.hideLiving): the whole build works on an anonymous copy
+    hide = None
+    if privacy.enabled(cfg):
+        site, hide, pwarn = privacy.prepare(site, cfg)
+        for w in pwarn: print('warning:', w)
+        print('privacy: %d living %s shown by relationship only' % (hide['count'], 'person' if hide['count'] == 1 else 'people'))
+        cfg = sitecfg.load(site)
+    try:
+        return _build(args, site, out, version, base, cfg, hide)
+    finally:
+        privacy.cleanup(hide)
+
+
+def _build(args, site, out, version, base, cfg, hide):
     problems = validate.check_config(cfg)
     # 2. data
     report = validate.validate_site(site, cfg)
@@ -150,6 +166,7 @@ def main(argv=None):
     exclude.append(sitecfg.STORIES_DIR.replace(os.sep, '/'))
     exclude.append('occupations.suggestions.json')     # a researcher's list written by tools/backfill-occupations.py; never published
     exclude.append('highlights.suggestions.json')      # likewise tools/suggest-highlights.py
+    exclude.append('story-candidates')                 # and the folder tools/story-candidates.py writes its suggestions in
     exclude += ['highlights.check.html', '*.regions.json']      # and the contact sheet (tools/check-highlights.py) and recovered regions (tools/regions-from-baked.py)
     if tl_on:      # the researcher's notes and the backfill script's suggestions are read here, never published as they are
         exclude += [os.path.relpath(timeline.curated_path(site, cfg), site), 'discoveries.suggestions.json']
@@ -234,6 +251,7 @@ def main(argv=None):
         ctx['theme'] = 'site-theme.css?v=%s' % short_hash(os.path.join(out, 'site-theme.css'))
 
     # 7. the chat index, only when the site turns the chat on. The address is already checked, above.
+    # When privacy.hideLiving is on, site is the anonymous copy, so the index sees the same people as every other page.
     chat_info = None
     if chat_on:
         chat_info = chat_index.build(site, cfg, out)
@@ -291,6 +309,14 @@ def main(argv=None):
     removed = pages.clean_sitemap(out, cfg.get('_off_files') or {}, bool(cfg.get('_admin')), cfg['pages'].get('stories') is None)
     for r in removed: print('note: sitemap.xml: removed the entry for %s' % r)
 
+    # 8c. living relatives: nothing written may still name one, including the chat index (only when privacy.hideLiving)
+    if hide:
+        leaks = privacy.check(out, hide)
+        if leaks:
+            for e in leaks: print('error:', e)
+            print('The build stopped: a living person is still named. Change the file so it uses the relationship, or leave them out.')
+            return 1
+
     # 10. what was built
     info = {'engine': version, 'built': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
             'site': (cfg.get('site') or {}).get('name'), 'channel': (cfg.get('engine') or {}).get('channel'),
@@ -302,6 +328,8 @@ def main(argv=None):
         info['visitor'] = True
     if chat_info:     # only a site with the chat on has this key, so other sites' files are unchanged
         info['chat'] = {'passages': chat_info['passages']}
+    if hide:          # only a site that hides living relatives has this key
+        info['privacy'] = {'hideLiving': True, 'people': hide['count']}
     if tl_info:       # only a site with the timeline on has this key, so other sites' files are unchanged
         info['timeline'] = {k: tl_info[k] for k in ('file', 'mode', 'new', 'entries', 'since')}
     with open(os.path.join(out, 'engine-build.json'), 'w', encoding='utf-8') as f: json.dump(info, f, indent=1)

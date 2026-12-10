@@ -781,6 +781,7 @@
   "map.beyond": "Beyond {home}: {places}",
   "map.trayChip": "Not yet on the map: {n}",
   "map.noPlacesYet": "no places yet",
+  "map.emptyNote": "No places are on the map yet.",
   "map.noOne": "No one by that name on the map.",
   "map.scope.self": "Just them",
   "map.scope.spouse": "With spouse",

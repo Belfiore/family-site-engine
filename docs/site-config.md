@@ -70,7 +70,7 @@ The pages block is described by `schema/pages.schema.json`, which the build and 
 
 ## admin
 
-Optional. The settings page at `/admin/`: a static page where people with write access to the site's repository switch pages on and off, and change the site's title, tagline and engine channel. Off unless turned on; a site that leaves it off builds exactly as before. See [the settings page](admin.md).
+Optional. The settings page at `/admin/`: a static page where people with write access to the site's repository switch pages on and off, hide living relatives, and change the site's title, tagline and engine channel. Off unless turned on; a site that leaves it off builds exactly as before. See [the settings page](admin.md).
 
 | Setting | Default | |
 | --- | --- | --- |
@@ -82,6 +82,27 @@ Optional. The settings page at `/admin/`: a static page where people with write 
 ```json
 "admin": { "enabled": true }
 ```
+
+## privacy
+
+Optional. Off unless set; a site that leaves it off builds exactly as before.
+
+| Setting | Default | |
+| --- | --- | --- |
+| `hideLiving` | `false` | Show every living person (`isLiving`) only as a relationship, on every page |
+
+```json
+"privacy": { "hideLiving": true }
+```
+
+When it is on, the build works on a copy of the site in which each living person is anonymous before anything reads the data, so the tree, the map, Stuart, the timeline, the media viewer, the stories, the site chat and the site's own pages all get the same person:
+
+- the name becomes their relationship to `tree.rootPersonId`: Son, Daughter, Brother, Sister, Mother, Father, Wife, Husband, Grandson, Great-granddaughter, Niece, Nephew, Aunt, Uncle, Cousin, Son-in-law, Sister-in-law, Mother-in-law (in German on a site whose default language is German). Anyone further off, and the tree's own person, is "Living relative";
+- the id becomes `living-1`, `living-2` and so on, in every file;
+- dates, places, photographs, media, stories, notes, facts and occupations are left out, a marriage keeps only the link, and they are taken off events at places;
+- their full name, and any other recorded name, is replaced by the relationship in every text file, and so is their first name on its own when no one else on the tree has it and it is not also an ordinary word (May, Rose, Will). Where a first name could not be replaced, the build warns, naming the file and the new id only.
+
+After the build, every text file written is read again. If any living person's full name or old id is still there, the build stops and nothing is published. The site's own files are never changed. The settings page has a switch for it.
 
 ## nav
 
@@ -248,6 +269,7 @@ The family tree. Any key here also overrides the same key in `people.json` meta,
 | `kinAnchors` | People the timeline relates others to ("Margot's father"): `[{ "id": "marguerite-moreau", "name": "Margot" }]` |
 | `families` | The Family filter's choices: `{ "id": "margot", "label": "Margot's family", "option": "Margot's family (Moreau)", "roots": ["marguerite-moreau"] }`. Without any, the filter is hidden |
 | `associates` | People who are not family but belong to the story, such as a business partner: `{ "label": "Business associate", "note": "Not family", "people": { "edwin-pratt": "arthur-hartley" } }`. Each associate is in a hidden region (`tree.hiddenRegions`), so the tree leaves them off; the map draws their places in slate green with a "Business associate. Not family" badge, never as "no proven link". The second id is the family member they are tied to, so a Family filter that includes that person keeps the associate's places |
+| `emptyNote` | What the map says while `places.json` has no places, in the site's own words (default: "No places are on the map yet."). Add `emptyNote_de` for German. Until there are places the map shows this over the home region, and leaves out the years, Timeline, "View as list" and the person search. A site that has places is unchanged |
 | `noscript` | Extra words for visitors without JavaScript; HTML allowed |
 
 ## stuart
@@ -304,6 +326,8 @@ Optional. A button that answers questions from the pages and records on this sit
   "endpoint": "https://answers.example.com/chat"
 }
 ```
+
+When `privacy.hideLiving` is also on, the index is made from that anonymous copy, so a living person appears only as the relationship the rest of the site shows. See [the site chat](chat.md).
 
 ## media
 

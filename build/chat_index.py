@@ -9,13 +9,19 @@ relative the tree already shows. A living person is kept as a name and the
 names of their parents, spouse and children: no dates, places, work or story.
 A sentence on a page that names someone withheld, or that adds a year or a
 home to someone living, is left out of the index.
+
+When privacy.hideLiving is on, build_site.py has already switched the site for
+an anonymous copy, and this index is made from that copy. A living person is
+only the relationship the rest of the site shows. A sentence that adds a year
+or a home to that relationship is still left out. "His mother was born in
+1842" stays, because that is not the person the site now calls Mother.
 """
 import html, json, os, re
 from fnmatch import fnmatch
 from html.parser import HTMLParser
 from urllib.parse import urlparse
 
-import i18n
+import i18n, privacy
 
 SKIP_TAGS = {'nav', 'script', 'style', 'button', 'footer', 'noscript', 'svg', 'form', 'select', 'template', 'head', 'iframe'}
 SKIP_CLASSES = {'nav-links', 'nav-inner', 'nav-toggle', 'lightbox-overlay', 'lightbox-main'}
@@ -85,6 +91,25 @@ def mentions(text, name):
     return re.search(r'(?<!\w)' + re.escape(name) + r'(?!\w)', text, re.I) is not None
 
 
+# a kinship word after one of these is the ordinary word, not the name the build substituted
+KIN_INTRO = re.compile(
+    r'(?:his|her|their|the|a|an|my|our|your|its|'
+    r'sein|seine|seiner|seinem|seinen|ihr|ihre|ihrer|ihrem|ihren|'
+    r'der|die|das|dem|den|des|ein|eine|einer|einem|einen)\s+$',
+    re.I)
+
+
+def names_label(text, name):
+    """The relationship the site shows, used as a name: "Mother was born", not "his mother was born"."""
+    if not name or len(name) < 3:
+        return False
+    for found in re.finditer(r'(?<!\w)' + re.escape(name) + r'(?!\w)', text):
+        if KIN_INTRO.search(text[:found.start()]):
+            continue
+        return True
+    return False
+
+
 def person_names(p):
     names = []
     for key in ('displayName', 'knownAs'):
@@ -99,13 +124,18 @@ def person_names(p):
     return [n for n in names if len(n) >= 3]
 
 
-def scrub(text, hidden_names, living_names):
-    """Drop a sentence that names someone withheld, or that adds a year or a home to someone living."""
+def scrub(text, hidden_names, living_names, living_are_labels=False):
+    """Drop a sentence that names someone withheld, or that adds a year or a home to someone living.
+
+    When privacy.hideLiving is on, the living "names" are relationship labels. Those match as names
+    ("Mother was born in 1920"), not as the ordinary word ("his mother was born in 1842").
+    """
     kept = []
+    named = names_label if living_are_labels else mentions
     for part in re.split(r'(?<=[.!?])\s+', text or ''):
         if any(mentions(part, n) for n in hidden_names):
             continue
-        if any(mentions(part, n) for n in living_names) and (YEAR.search(part) or DETAIL.search(part)):
+        if any(named(part, n) for n in living_names) and (YEAR.search(part) or DETAIL.search(part)):
             continue
         if part.strip():
             kept.append(part.strip())
@@ -247,11 +277,11 @@ def read_html(path, skip_classes):
     return reader.title, reader.finish()
 
 
-def page_passages(site, name, skip_classes, hidden_names, living_names):
+def page_passages(site, name, skip_classes, hidden_names, living_names, living_are_labels=False):
     title, parts = read_html(os.path.join(site, name), skip_classes)
     out = []
     for part in parts:
-        text = scrub(part['text'], hidden_names, living_names)
+        text = scrub(part['text'], hidden_names, living_names, living_are_labels)
         if len(text) < 40:
             continue
         head = part['heading'] or title or name
@@ -262,7 +292,7 @@ def page_passages(site, name, skip_classes, hidden_names, living_names):
     return out
 
 
-def story_passages(site, cfg, skip_classes, hidden_names, living_names):
+def story_passages(site, cfg, skip_classes, hidden_names, living_names, living_are_labels=False):
     """Published Markdown stories, the same files the Family Stories page is made from. Drafts are already left out."""
     if not (cfg.get('pages') or {}).get('stories'):
         return []
@@ -282,7 +312,7 @@ def story_passages(site, cfg, skip_classes, hidden_names, living_names):
         reader.close()
         url = story.get('file') or ''
         for part in reader.finish():
-            text = scrub(part['text'], hidden_names, living_names)
+            text = scrub(part['text'], hidden_names, living_names, living_are_labels)
             if len(text) < 40:
                 continue
             head = part['heading'] or story.get('title') or url
@@ -341,7 +371,7 @@ def life_line(lang, kind, obj):
     return ''
 
 
-def person_text(p, by_id, keep, lang):
+def person_text(p, by_id, keep, lang, hidden_names=None, living_names=None, living_are_labels=False):
     name = shown_name(p)
     if not name:
         return ''
@@ -408,10 +438,14 @@ def person_text(p, by_id, keep, lang):
             if extra:
                 title = title + ', ' + ', '.join(extra)
             bits.append(i18n.t(lang, 'chat.occupation', title=title))
-    return clip(' '.join(b for b in bits if b))
+    text = clip(' '.join(b for b in bits if b))
+    # a deceased person's story can still carry a year that belonged to someone now shown only as a relationship
+    if living_are_labels:
+        text = scrub(text, hidden_names or [], living_names or [], True)
+    return text
 
 
-def person_passages(site, cfg, lang):
+def person_passages(site, cfg, lang, hidden_names=None, living_names=None, living_are_labels=False):
     hidden = set((cfg.get('tree') or {}).get('hiddenRegions') or [])
     suspected = (cfg.get('tree') or {}).get('suspectedRelatives') or {}
     people = load_json(site, cfg, 'people.json').get('people') or []
@@ -425,7 +459,7 @@ def person_passages(site, cfg, lang):
     for p in people:
         if not isinstance(p, dict) or not keep(p):
             continue
-        text = person_text(p, by_id, keep, lang)
+        text = person_text(p, by_id, keep, lang, hidden_names, living_names, living_are_labels)
         if len(text) < 8:
             continue
         out.append({'id': 'person:%s' % p.get('id'), 'title': shown_name(p) or p.get('id'), 'url': tree, 'text': text})
@@ -449,7 +483,7 @@ def privacy_names(site, cfg):
     return hidden_names, living_names
 
 
-def place_passages(site, cfg, hidden_names, living_names):
+def place_passages(site, cfg, hidden_names, living_names, living_are_labels=False):
     places = load_json(site, cfg, 'places.json').get('places') or []
     url = (cfg.get('_pages') or {}).get('map') or ''
     out = []
@@ -467,7 +501,7 @@ def place_passages(site, cfg, hidden_names, living_names):
             bits.append(sentence(address))
         if isinstance(pl.get('blurb'), str):
             bits.append(sentence(pl.get('blurb')))
-        text = scrub(clip(' '.join(b for b in bits if b)), hidden_names, living_names)
+        text = scrub(clip(' '.join(b for b in bits if b)), hidden_names, living_names, living_are_labels)
         if len(text) < 8:
             continue
         title = clean(pl.get('name') if isinstance(pl.get('name'), str) else '') or pl.get('id')
@@ -475,7 +509,7 @@ def place_passages(site, cfg, hidden_names, living_names):
     return out
 
 
-def source_passages(site, cfg, hidden_names, living_names):
+def source_passages(site, cfg, hidden_names, living_names, living_are_labels=False):
     out = []
     for s in load_json(site, cfg, 'sources.json').get('sources') or []:
         if not isinstance(s, dict) or not isinstance(s.get('title'), str) or not s.get('title'):
@@ -488,7 +522,7 @@ def source_passages(site, cfg, hidden_names, living_names):
         text = sentence(s['title'])
         if tail:
             text = text + ' ' + sentence(tail)
-        text = scrub(text, hidden_names, living_names)
+        text = scrub(text, hidden_names, living_names, living_are_labels)
         if len(text) < 8:
             continue
         out.append({'id': 'source:%s' % s.get('id'), 'title': s['title'], 'url': '', 'text': text})
@@ -501,14 +535,15 @@ def passages_for(site, cfg):
     skip = set(SKIP_CLASSES)
     skip.update(chat.get('skipClasses') or [])
     hidden_names, living_names = privacy_names(site, cfg)
+    labels = privacy.enabled(cfg)
     out = []
     for name in html_pages(site, cfg):
-        out.extend(page_passages(site, name, skip, hidden_names, living_names))
+        out.extend(page_passages(site, name, skip, hidden_names, living_names, labels))
     if chat.get('pages') is None:
-        out.extend(story_passages(site, cfg, skip, hidden_names, living_names))
-    out.extend(person_passages(site, cfg, lang))
-    out.extend(place_passages(site, cfg, hidden_names, living_names))
-    out.extend(source_passages(site, cfg, hidden_names, living_names))
+        out.extend(story_passages(site, cfg, skip, hidden_names, living_names, labels))
+    out.extend(person_passages(site, cfg, lang, hidden_names, living_names, labels))
+    out.extend(place_passages(site, cfg, hidden_names, living_names, labels))
+    out.extend(source_passages(site, cfg, hidden_names, living_names, labels))
     return out
 
 

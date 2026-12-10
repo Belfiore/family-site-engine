@@ -19,6 +19,7 @@ If no passage shares a word with the question, the browser does not call the ser
 
 - People in `tree.hiddenRegions` are left out of the data, except a suspected relative the tree already shows (`tree.suspectedRelatives`). A sentence on a page, in a story, a place note or a source title that names someone withheld is left out too.
 - A living person is a name, the fact that they are living, and the names of their parents, spouse and children. No dates, places, work, homes or free text. A sentence that names them and also gives a year, a birth, a death, a home or an occupation is left out.
+- When `privacy.hideLiving` is on, the index is made from the same anonymous copy as the rest of the site. A living person is only the relationship the site shows (Aunt, Mother, Living relative), with the same family links and without a name, dates, places, work or story. A sentence that still gives a year or a home to that relationship is left out, including one that a biography of someone else still carries. An ordinary sentence stays: "his mother was born in 1842" is not the living person the site now calls Mother. The same holds in German ("seine Mutter", not the person called Mutter). The build then reads `chat/index.json` with every other file and stops if a living person's name or old id is in it.
 - The index is a file on the site. On a public site it is public, so it must not hold more than the site is willing to show.
 
 ## Turning it on

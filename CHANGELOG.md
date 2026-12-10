@@ -2,6 +2,20 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 2.12.0
+
+- Story candidates: what the dates add up to, a life that joins threads, timelines with ages (#61) by @Belfiore
+
+## 2.11.0
+
+- Add tools/story-candidates.py: story candidates with evidence packs (#59) by @Belfiore
+- Keep short forms of withheld names out of story candidates (#60) by @Belfiore
+
+## 2.10.1
+
+- Check early that the release token can push to main (#15) by @Belfiore
+- Drop the checkout Authorization header before the release token dry run (#55) by @Belfiore
+
 ## 2.10.0
 
 - Show side: one side of the family on the tree, the map and the timeline (#51) by @Belfiore

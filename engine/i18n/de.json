@@ -781,6 +781,7 @@
   "map.beyond": "Außerhalb von {home}: {places}",
   "map.trayChip": "Noch nicht auf der Karte: {n}",
   "map.noPlacesYet": "noch keine Orte",
+  "map.emptyNote": "Auf der Karte sind noch keine Orte.",
   "map.noOne": "Niemand mit diesem Namen auf der Karte.",
   "map.scope.self": "Nur diese Person",
   "map.scope.spouse": "Mit Ehepartner",

@@ -766,6 +766,10 @@
     "noscript": {
      "type": "string"
     },
+    "emptyNote": {
+     "type": "string",
+     "description": "What the map says while places.json has no places, in the site's own words. Default: \"No places are on the map yet.\" Add emptyNote_de for German. Plain text."
+    },
     "associates": {
      "type": "object",
      "properties": {
@@ -1226,6 +1230,17 @@
    },
    "additionalProperties": false,
    "description": "Optional. Languages for the engine's own words (menus, buttons, labels, dates). The site's own words stay as written; add \"story_de\", \"label_de\" and so on beside a field to give a German version. A site without this block is English only and builds as it always did. See docs/languages.md."
+  },
+  "privacy": {
+    "type": "object",
+    "description": "Living relatives. Off unless set.",
+    "properties": {
+      "hideLiving": {
+        "type": "boolean",
+        "description": "Show every living person only as a relationship to tree.rootPersonId (Son, Sister, Cousin, or Living relative), on every page: no name, dates, places, photographs or stories. Default false."
+      }
+    },
+    "additionalProperties": false
   },
   "admin": {
    "type": "object",
