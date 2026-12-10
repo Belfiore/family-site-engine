@@ -2,6 +2,12 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 2.13.1
+
+- Add an optional site chat that answers from each site's own pages (#57) by @Belfiore
+- Keep story text at least half the column beside a picture (#62) by @Belfiore
+- Run the checks on Ubuntu 24.04 (#63) by @Belfiore
+
 ## 2.13.0
 
 - A map with no places yet says so (#56) by @Belfiore
