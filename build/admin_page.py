@@ -61,7 +61,8 @@ def data_for(cfg, version, site_dir=None):
             'home': cfg['_pages']['home'], 'channels': list(CHANNELS),
             'site': {'name': site.get('name') or '', 'description': site.get('description') or ''},
             'engineSettings': {'channel': (cfg.get('engine') or {}).get('channel') or 'stable', 'version': (cfg.get('engine') or {}).get('version') or None},
-            'pages': pages, 'language': language_data(cfg), 'style': style_data(cfg, site_dir)}
+            'pages': pages, 'language': language_data(cfg), 'style': style_data(cfg, site_dir),
+            'hideLiving': isinstance((cfg.get('_raw') or cfg).get('privacy'), dict) and (cfg.get('_raw') or cfg)['privacy'].get('hideLiving') is True}
 
 
 def render(template, cfg, ctx, version, site=None):

@@ -28,7 +28,7 @@ import argparse, datetime, fnmatch, hashlib, json, os, shutil, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE_ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import access, admin_page, archive, heritage, i18n, media, pages, records_page, settings_page, sitecfg, stories, timeline, validate  # noqa: E402
+import access, admin_page, archive, heritage, i18n, media, pages, privacy, records_page, settings_page, sitecfg, stories, timeline, validate  # noqa: E402
 
 ALWAYS_SKIP = {'.git', '.github', 'node_modules', '.DS_Store', '_site', 'site.config.json', '__pycache__'}
 
@@ -117,6 +117,20 @@ def main(argv=None):
 
     # 1. settings
     cfg = sitecfg.load(site)
+    # 1b. living relatives shown only as a relationship (privacy.hideLiving): the whole build works on an anonymous copy
+    hide = None
+    if privacy.enabled(cfg):
+        site, hide, pwarn = privacy.prepare(site, cfg)
+        for w in pwarn: print('warning:', w)
+        print('privacy: %d living %s shown by relationship only' % (hide['count'], 'person' if hide['count'] == 1 else 'people'))
+        cfg = sitecfg.load(site)
+    try:
+        return _build(args, site, out, version, base, cfg, hide)
+    finally:
+        privacy.cleanup(hide)
+
+
+def _build(args, site, out, version, base, cfg, hide):
     problems = validate.check_config(cfg)
     # 2. data
     report = validate.validate_site(site, cfg)
@@ -277,6 +291,14 @@ def main(argv=None):
     removed = pages.clean_sitemap(out, cfg.get('_off_files') or {}, bool(cfg.get('_admin')), cfg['pages'].get('stories') is None)
     for r in removed: print('note: sitemap.xml: removed the entry for %s' % r)
 
+    # 8c. living relatives: nothing written may still name one (only when privacy.hideLiving)
+    if hide:
+        leaks = privacy.check(out, hide)
+        if leaks:
+            for e in leaks: print('error:', e)
+            print('The build stopped: a living person is still named. Change the file so it uses the relationship, or leave them out.')
+            return 1
+
     # 9. what was built
     info = {'engine': version, 'built': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
             'site': (cfg.get('site') or {}).get('name'), 'channel': (cfg.get('engine') or {}).get('channel'),
@@ -286,6 +308,8 @@ def main(argv=None):
         info['access'] = gate
     if cfg.get('_visitor'):
         info['visitor'] = True
+    if hide:          # only a site that hides living relatives has this key
+        info['privacy'] = {'hideLiving': True, 'people': hide['count']}
     if tl_info:       # only a site with the timeline on has this key, so other sites' files are unchanged
         info['timeline'] = {k: tl_info[k] for k in ('file', 'mode', 'new', 'entries', 'since')}
     with open(os.path.join(out, 'engine-build.json'), 'w', encoding='utf-8') as f: json.dump(info, f, indent=1)

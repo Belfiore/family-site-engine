@@ -70,7 +70,7 @@ The pages block is described by `schema/pages.schema.json`, which the build and 
 
 ## admin
 
-Optional. The settings page at `/admin/`: a static page where people with write access to the site's repository switch pages on and off, and change the site's title, tagline and engine channel. Off unless turned on; a site that leaves it off builds exactly as before. See [the settings page](admin.md).
+Optional. The settings page at `/admin/`: a static page where people with write access to the site's repository switch pages on and off, hide living relatives, and change the site's title, tagline and engine channel. Off unless turned on; a site that leaves it off builds exactly as before. See [the settings page](admin.md).
 
 | Setting | Default | |
 | --- | --- | --- |
@@ -82,6 +82,27 @@ Optional. The settings page at `/admin/`: a static page where people with write 
 ```json
 "admin": { "enabled": true }
 ```
+
+## privacy
+
+Optional. Off unless set; a site that leaves it off builds exactly as before.
+
+| Setting | Default | |
+| --- | --- | --- |
+| `hideLiving` | `false` | Show every living person (`isLiving`) only as a relationship, on every page |
+
+```json
+"privacy": { "hideLiving": true }
+```
+
+When it is on, the build works on a copy of the site in which each living person is anonymous before anything reads the data, so the tree, the map, Stuart, the timeline, the media viewer, the stories and the site's own pages all get the same person:
+
+- the name becomes their relationship to `tree.rootPersonId`: Son, Daughter, Brother, Sister, Mother, Father, Wife, Husband, Grandson, Great-granddaughter, Niece, Nephew, Aunt, Uncle, Cousin, Son-in-law, Sister-in-law, Mother-in-law (in German on a site whose default language is German). Anyone further off, and the tree's own person, is "Living relative";
+- the id becomes `living-1`, `living-2` and so on, in every file;
+- dates, places, photographs, media, stories, notes, facts and occupations are left out, a marriage keeps only the link, and they are taken off events at places;
+- their full name, and any other recorded name, is replaced by the relationship in every text file, and so is their first name on its own when no one else on the tree has it and it is not also an ordinary word (May, Rose, Will). Where a first name could not be replaced, the build warns, naming the file and the new id only.
+
+After the build, every text file written is read again. If any living person's full name or old id is still there, the build stops and nothing is published. The site's own files are never changed. The settings page has a switch for it.
 
 ## nav
 

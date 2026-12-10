@@ -137,8 +137,11 @@ class FakeGitHub {
         gh.reset(SITE.config);
         const page = await open();
         check((await page.locator('.ad-ro').innerText()).includes('Read only'), 'it says "Read only"');
-        const boxes = await page.locator('.ad-row input[role=switch]').count();
+        const boxes = await page.locator('.ad-row input[role=switch][id^="ad-page-"]').count();
         check(boxes === 7, 'all seven page switches are shown', String(boxes));
+        const hide = page.locator('#ad-hide-living');
+        check(await hide.count() === 1 && !(await hide.isChecked()) && await hide.isDisabled()
+            && (await page.locator('.ad-privacy').innerText()).includes('shown only by their relationship'), 'the Hide living relatives switch is shown, off, locked and explained');
         check(await page.locator('.ad-row input:not([disabled])').count() === 0, 'every switch is locked');
         check(await page.locator('#ad-name').isDisabled() && await page.locator('#ad-tagline').isDisabled() && await page.locator('#ad-channel').isDisabled(), 'the title, tagline and channel are locked');
         check(await page.locator('text=Review changes').count() === 0, 'there is no save button');
