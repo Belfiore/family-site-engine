@@ -270,7 +270,7 @@ build/             build_site.py, validate.py, access.py, and the Discovery Time
 schema/            family-data.schema.json, site-config.schema.json
 sample/            a made-up family, used by the tests, as a starter site, and as the published demo
 tests/             build tests and browser checks
-tools/             map fonts, map styles, the automatic release, backfill-discoveries.py
+tools/             map fonts, map styles, the automatic release, backfill-discoveries.py, story-candidates.py
 docs/              adding a site, the data format, settings, releases, Stuart, the map
 channels.json      which engine version each channel builds with
 sites.json         which sites to tell when a channel moves
