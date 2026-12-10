@@ -174,6 +174,8 @@
 
     // the style the settings name: an id, or 'classic' when none (the Classic Archive is the same as having no style)
     function styleId(cfg) { return isObject(cfg.style) && typeof cfg.style.heritage === 'string' && cfg.style.heritage ? cfg.style.heritage : 'classic'; }
+    // living relatives shown only as a relationship (privacy.hideLiving): off unless the settings say true
+    function hideLiving(cfg) { return isObject(cfg.privacy) && cfg.privacy.hideLiving === true; }
     function styleTexture(cfg) { return !(isObject(cfg.style) && isObject(cfg.style.options) && cfg.style.options.texture === false); }
 
     // wanted: { pages: {key: bool}, name, description, channel, language: {default, available}, style: {id, texture, names, hasTexture} }.
@@ -204,6 +206,10 @@
                 ops.push({ path: ['style', 'options', 'texture'], text: X.texture ? 'true' : 'false' });
                 changes.push({ label: 'Paper texture', from: styleTexture(cfg) ? 'on' : 'off', to: X.texture ? 'on' : 'off' });
             }
+        }
+        if (typeof wanted.hideLiving === 'boolean' && wanted.hideLiving !== hideLiving(cfg)) {
+            ops.push({ path: ['privacy', 'hideLiving'], text: wanted.hideLiving ? 'true' : 'false' });
+            changes.push({ label: 'Hide living relatives', from: hideLiving(cfg) ? 'on' : 'off', to: wanted.hideLiving ? 'on' : 'off' });
         }
         PAGE_KEYS.forEach(function (key) {
             if (key === 'home' || !wanted.pages || typeof wanted.pages[key] !== 'boolean') return;
@@ -239,7 +245,7 @@
         var b, a;
         try { b = JSON.parse(before); a = JSON.parse(after); } catch (e) { throw new Error('The edited settings could not be read back, so nothing was saved.'); }
         Object.keys(b).concat(Object.keys(a)).forEach(function (k) {
-            if (k === 'pages' || k === 'site' || k === 'engine' || k === 'language' || k === 'style') return;
+            if (k === 'pages' || k === 'site' || k === 'engine' || k === 'language' || k === 'style' || k === 'privacy') return;
             if (!same(b[k], a[k])) throw new Error('Editing would have changed "' + k + '", so nothing was saved.');
         });
         function rest(o, drop) {
@@ -250,6 +256,8 @@
         if (!same(rest(b.language, ['default', 'available']), rest(a.language, ['default', 'available']))) throw new Error('Editing would have changed other language settings, so nothing was saved.');
         if (!same(rest(b.style, ['heritage', 'options']), rest(a.style, ['heritage', 'options']))) throw new Error('Editing would have changed other style settings, so nothing was saved.');
         if (!same(rest(isObject(b.style) ? b.style.options : null, ['texture']), rest(isObject(a.style) ? a.style.options : null, ['texture']))) throw new Error('Editing would have changed other style options, so nothing was saved.');
+        if (!same(rest(b.privacy, ['hideLiving']), rest(a.privacy, ['hideLiving']))) throw new Error('Editing would have changed other privacy settings, so nothing was saved.');
+        if (typeof wanted.hideLiving === 'boolean' && hideLiving(a) !== wanted.hideLiving) throw new Error('The Hide living relatives switch did not come out as asked, so nothing was saved.');
         if (!same(rest(b.pages, PAGE_KEYS), rest(a.pages, PAGE_KEYS))) throw new Error('Editing would have changed other page settings, so nothing was saved.');
         if (!same(isObject(b.pages) ? b.pages.home : undefined, isObject(a.pages) ? a.pages.home : undefined)) throw new Error('The home page setting must not change.');
         PAGE_KEYS.forEach(function (key) {
@@ -383,6 +391,7 @@
             var pages = {};
             (ui.switches || []).forEach(function (s) { pages[s.key] = s.input.checked; });
             var w = { pages: pages, name: ui.name ? ui.name.value : '', description: ui.tagline ? ui.tagline.value : '', channel: ui.channel ? ui.channel.value : '' };
+            if (ui.hideLiving) w.hideLiving = ui.hideLiving.checked;
             if (ui.langDefault) {
                 var names = {};
                 data.language.have.forEach(function (c) { names[c.code] = c.name; });
@@ -461,6 +470,15 @@
                 fs.appendChild(row);
             });
             f.appendChild(fs);
+            // living relatives
+            var on2 = S.cfg ? hideLiving(cfg) : !!data.hideLiving;
+            ui.hideLiving = h('input', { type: 'checkbox', id: 'ad-hide-living', role: 'switch', checked: on2, disabled: ro });
+            ui.hideLiving.checked = on2;
+            ui.hideLiving.addEventListener('change', onInput);
+            f.appendChild(h('fieldset', { class: 'ad-set ad-privacy' }, [h('legend', { text: 'Living relatives' }),
+                h('div', { class: 'ad-row' }, [ui.hideLiving, h('label', { for: 'ad-hide-living' }, [
+                    h('span', { class: 'ad-name', text: 'Hide living relatives' }),
+                    h('span', { class: 'ad-note', text: 'When on, every living person on the family tree is shown only by their relationship, such as Son, Brother, Sister or Cousin, never by name. Their dates, places, photographs and stories are left out on every page, including the map and Ask Stuart.' })])])]));
             // words
             var site = (cfg && isObject(cfg.site)) ? cfg.site : data.site, eng = (cfg && isObject(cfg.engine)) ? cfg.engine : { channel: data.engineSettings.channel, version: data.engineSettings.version };
             ui.name = h('input', { type: 'text', id: 'ad-name', value: site.name || '', disabled: ro, maxlength: '120' });
@@ -725,5 +743,5 @@
     }
 
     return { pageState: pageState, pageOn: pageOn, setValue: setValue, plan: plan, apply: apply, verify: verify, edit: edit,
-             checkWords: checkWords, guessRepo: guessRepo, start: start, PAGE_KEYS: PAGE_KEYS, langSettings: langSettings, styleId: styleId, styleTexture: styleTexture };
+             checkWords: checkWords, guessRepo: guessRepo, start: start, PAGE_KEYS: PAGE_KEYS, langSettings: langSettings, styleId: styleId, styleTexture: styleTexture, hideLiving: hideLiving };
 });

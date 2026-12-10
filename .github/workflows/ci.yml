@@ -45,6 +45,9 @@ jobs:
       - name: Private access and visitor identity
         run: python3 tests/test_access.py
 
+      - name: Hiding living relatives
+        run: python3 tests/test_privacy.py
+
       - name: Languages
         run: python3 tests/test_i18n.py
       - name: Page switches, Stories, Records and Research, the settings page and the pages schema

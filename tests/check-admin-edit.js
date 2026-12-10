@@ -211,4 +211,29 @@ test('ask is written as ask.html when on and false when off', () => {
     assert.strictEqual(a.title, 'Ask Stuart | Family');
 });
 
+// living relatives (privacy.hideLiving)
+test('hide living relatives: switching it on adds the setting and changes nothing else', () => {
+    const cfg = JSON.parse(sample);
+    assert.strictEqual(A.hideLiving(cfg), false);
+    const w = wantAll(cfg, {}); w.hideLiving = true;
+    const r = A.edit(sample, w);
+    assert.deepStrictEqual(r.changes, [{ label: 'Hide living relatives', from: 'off', to: 'on' }]);
+    const after = JSON.parse(r.text);
+    assert.deepStrictEqual(after.privacy, { hideLiving: true });
+    const rest = Object.assign({}, after); delete rest.privacy;
+    assert.deepStrictEqual(rest, cfg);
+    const w2 = wantAll(after, {}); w2.hideLiving = false;
+    const back = A.edit(r.text, w2);
+    assert.deepStrictEqual(back.changes, [{ label: 'Hide living relatives', from: 'on', to: 'off' }]);
+    assert.strictEqual(JSON.parse(back.text).privacy.hideLiving, false);
+});
+test('hide living relatives: leaving it as it is changes nothing', () => {
+    const w = wantAll(JSON.parse(sample), {}); w.hideLiving = false;
+    assert.deepStrictEqual(A.edit(sample, w).changes, []);
+});
+test('hide living relatives: an edit that would change another privacy setting is refused', () => {
+    const before = '{\n  "privacy": {"hideLiving": false, "note": "x"}\n}\n';
+    assert.throws(() => A.verify(before, '{"privacy": {"hideLiving": true}}', { hideLiving: true }), /other privacy settings/);
+});
+
 console.log('admin edit checks passed (' + n + ')');

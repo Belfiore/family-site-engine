@@ -6,7 +6,7 @@ The shared engine behind three public family history sites. Each site keeps its 
 
 1. **Never push to main and never tag or publish a release by hand.** Work on a branch, open a PR, stop. The maintainer merges, and the automatic release (`auto-release.yml`) does the rest. Do not edit `VERSION`, `CHANGELOG.md` or `channels.json` in a PR.
 2. **Every change must be backward compatible.** A release reaches all three sites at once. A site that does not use a new feature must build and look exactly as it does today. New settings must be optional, with a default that reproduces current behavior. Do not rename or remove settings, data fields, CSS custom properties, file names or page structure in a minor or patch release. If a site has to change something, that is a major version and needs the maintainer's decision.
-3. **Never put living people's details on any public page or map.** The engine does not redact living people by itself (since 1.0.0 they are shown like anyone else, marked as living on the tree). So never add output, example data, tests, fixtures or docs that contain a real living person's name, dates, places or photos. Use the made-up `sample/` family for anything new.
+3. **Never put living people's details on any public page or map.** The engine does not redact living people by itself (since 1.0.0 they are shown like anyone else, marked as living on the tree), unless a site turns on `privacy.hideLiving` (`build/privacy.py`), which shows them only by relationship. So never add output, example data, tests, fixtures or docs that contain a real living person's name, dates, places or photos. Use the made-up `sample/` family for anything new.
 4. **Never commit secrets or API keys.** That includes MapTiler and Google keys, `SITES_DISPATCH_TOKEN`, and tokens in test output. Keys belong in a site's own settings and in GitHub secrets, never here.
 5. **No em dashes in any site text.** That covers templates, engine UI strings, Stuart's answers, docs and CHANGELOG entries. Use commas, colons, parentheses or full stops.
 6. **Private access and visitor identity stay optional and separate.** Both are off by default, and a site with them off must build byte for byte as before. The family password is never a setting, a build input or a file: only the `SITE_PASSWORD` secret. See [Private access and visitor identity](#private-access-and-visitor-identity).
@@ -70,6 +70,7 @@ python3 tests/test_build.py
 python3 tests/test_discoveries.py       # the backfill tests need git
 python3 tests/test_autorelease.py
 python3 tests/test_access.py            # private access and visitor identity
+python3 tests/test_privacy.py           # hiding living relatives (privacy.hideLiving)
 python3 tests/test_i18n.py              # languages: the dictionaries, the templates, a site without `language` unchanged
 python3 build/validate.py --site sample
 npm ci && npx playwright install chromium
