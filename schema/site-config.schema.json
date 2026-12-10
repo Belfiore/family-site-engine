@@ -766,6 +766,10 @@
     "noscript": {
      "type": "string"
     },
+    "followBar": {
+     "type": "boolean",
+     "description": "Make following someone through their life the front door of the map: a bar at the bottom of the map to search the family or find someone in a simple family tree, a pill and a sheet with a family walk on a phone, and a chip in the timeline's dock. Default false: the search stays in the key, as before. See docs/map.md."
+    },
     "emptyNote": {
      "type": "string",
      "description": "What the map says while places.json has no places, in the site's own words. Default: \"No places are on the map yet.\" Add emptyNote_de for German. Plain text."

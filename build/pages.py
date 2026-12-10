@@ -518,6 +518,11 @@ def stuart_on(cfg):
     return bool(cfg['_pages'].get('ask'))
 
 
+def follow_bar_on(cfg):
+    """The map's follow bar (map.followBar): off unless a site turns it on."""
+    return bool((cfg.get('map') or {}).get('followBar'))
+
+
 def chat_on(cfg):
     return bool((cfg.get('chat') or {}).get('enabled'))
 
@@ -662,6 +667,10 @@ def render_engine_page(kind, template, cfg, ctx, extra=None):
         if kind == 'map' and cfg.get('_occupation_boxes') and 'media-viewer.js' not in js:
             at = js.index('occupations.js')
             js = js[:at] + ['media-viewer.js'] + js[at:]
+    if kind == 'map' and follow_bar_on(cfg):
+        # the follow bar (map.followBar): its own files, after the map's, so a site without it is sent the page as before
+        css = css + ['map-follow.css']
+        js = js + ['map-follow.js']
     if kind in ((cfg.get('_sides') or {}).get('pages') or []):
         css = css + ['sides.css']
         at = js.index(SIDES_BEFORE[kind])
@@ -676,7 +685,10 @@ def render_engine_page(kind, template, cfg, ctx, extra=None):
     if cfg.get('_media') and 'media-viewer.js' not in js:
         scripts += media_script(cfg, ctx)
     if stuart_on(cfg) and cfg['widget'].get('enabled', True) and assets.get('widget'):
-        scripts.append(widget_tag(ctx, assets['widget']))
+        widget = assets['widget']
+        if kind == 'map' and follow_bar_on(cfg):      # Stuart's button keeps clear of the follow bar too
+            widget = dict(widget, avoid=widget['avoid'] + ', .fb-card, .fb-dock')
+        scripts.append(widget_tag(ctx, widget))
     if ctx.get('chat'):
         scripts.append(chat_tag(ctx))
     tree = cfg.get('tree') or {}

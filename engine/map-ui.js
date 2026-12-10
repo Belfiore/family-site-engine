@@ -703,6 +703,7 @@
             if (!tlp.hidden) pad.bottom += tlp.offsetHeight;
         }
         if (!tl.hidden) pad.bottom += tl.offsetHeight;
+        if (FM.follow) pad.bottom += FM.follow.space();     // the follow bar floats over the bottom of the map
         return pad;
     }
     FM.cameraPadding = cameraPadding;
@@ -721,6 +722,7 @@
         panel.classList.remove('is-peek'); panel.classList.add('is-half');
         $('panelBody').scrollTop = 0;
         hidePeek();
+        if (FM.follow) FM.follow.onPanel(true);
         var h = $('panelTitle'); if (h) h.focus({ preventScroll: true });
     }
     function closePanel(opts) {
@@ -728,9 +730,12 @@
         $('panel').hidden = true;
         var had = S.place || S.person;
         S.place = null;
-        if (!opts.keepPerson) { S.person = null; clearPersonPath(); }
+        // with the follow bar (map-follow.js, map.followBar) the bar holds who is followed, so closing the panel keeps them
+        var keep = opts.keepPerson || (FM.follow && !opts.dropPerson);
+        if (!keep) { S.person = null; clearPersonPath(); }
         refreshOverlays();
         renderChips();
+        if (FM.follow) { renderPersonBox(); FM.follow.onPanel(false); }
         if (!opts.silent) writeURL(true);
         if (panelOpener && document.contains(panelOpener)) panelOpener.focus();
         panelOpener = null;
@@ -897,6 +902,35 @@
         announce(I.t('map.showingPerson', { name: p.displayName, events: I.n('map.eventsOnMap', placed.length) }));
     }
     FM.openPerson = openPerson;
+    // follow someone from anywhere (the follow bar, the tree overlay, the family walk): in Explore their panel and path,
+    // in Timeline their life from the start
+    function followPerson(id, opts) {
+        opts = opts || {};
+        if (!DATA.people[id] || !DATA.visible(id)) return false;
+        S.scope = opts.scope || 'self';
+        if (S.mode !== 'timeline') { openPerson(id, { push: opts.push }); return true; }
+        revealForPerson(id);
+        S.person = id;
+        renderPersonBox();
+        setMode('timeline', { force: true, silent: true, state: { fromPerson: true } });
+        writeURL(opts.push !== false);
+        announce(I.t('map.showingPerson', { name: DATA.people[id].displayName, events: I.n('map.eventsOnMap', (DATA.personEvents[id] || []).filter(function (e) { return e.placeId; }).length) }));
+        return true;
+    }
+    FM.followPerson = followPerson;
+    // stop following: every pin comes back, other filters stay as they are
+    function stopFollowing(opts) {
+        opts = opts || {};
+        if (!S.person) return;
+        S.person = null; S.scope = 'self';
+        clearPersonPath();
+        if (!$('panel').hidden) closePanel({ silent: true, dropPerson: true });
+        renderPersonBox(); refreshOverlays(); renderChips();
+        if (FM.onFiltersChanged) FM.onFiltersChanged();
+        writeURL(opts.push !== false);
+        announce(I.t('map.showingAll'));
+    }
+    FM.stopFollowing = stopFollowing;
     // after the scope widens or narrows, bring the pins that are now shown into view
     function frameShown() {
         var b = null;
@@ -1110,33 +1144,62 @@
         var set = {}; (DATA.personEvents[id] || []).forEach(function (e) { if (e.placeId) set[e.placeId] = true; });
         return Object.keys(set).length;
     }
+    // the words each person is found by, worked out once
+    var hayCache = {};
+    function hayOf(p) {
+        return hayCache[p.id] || (hayCache[p.id] = [p.displayName, p.givenNames + ' ' + p.surname, p.disambiguator].concat((p.nameVariants || []).map(function (v) { return v.name; })).join(' ').toLowerCase());
+    }
+    // the name with the letters typed marked (only with the follow bar; the plain search is unchanged)
+    function nameHTML(p, q) {
+        var n = p.displayName, i = q && FM.follow ? n.toLowerCase().indexOf(q) : -1;
+        return i < 0 ? esc(n) : esc(n.slice(0, i)) + '<mark>' + esc(n.slice(i, i + q.length)) + '</mark>' + esc(n.slice(i + q.length));
+    }
+    // with the follow bar, a name that starts with what was typed comes before one that only contains it
+    function matchRank(p, q) {
+        var n = p.displayName.toLowerCase();
+        return n.indexOf(q) === 0 ? 0 : (' ' + n).indexOf(' ' + q) >= 0 ? 1 : n.indexOf(q) >= 0 ? 2 : 3;
+    }
     function renderPersonList(q) {
         q = String(q || '').toLowerCase().trim();
         var groups = FM.data.BRANCHES.map(function (b) { return { b: b, people: [] }; });
+        var famSet = familySet();
         Object.keys(DATA.branchOf).forEach(function (id) {
             var p = DATA.people[id], g = DATA.branchOf[id];
-            var famSet = familySet(); if (famSet && !famSet[id]) return;
-            var hay = [p.displayName, p.givenNames + ' ' + p.surname, p.disambiguator].concat((p.nameVariants || []).map(function (v) { return v.name; })).join(' ').toLowerCase();
-            if (q && hay.indexOf(q) < 0) return;
+            if (famSet && !famSet[id]) return;
+            if (q && hayOf(p).indexOf(q) < 0) return;
             groups.filter(function (x) { return x.b.id === g; })[0].people.push(p);
         });
         comboItems = [];
         var side = sideSet();       // people the chosen side leaves out are still found here, with a line saying where they are
-        var html = groups.filter(function (g) { return g.people.length; }).map(function (g) {
-            g.people.sort(function (a, b) { return (a.generation - b.generation) || a.displayName.localeCompare(b.displayName); });
-            return '<li role="presentation" class="lb-group">' + esc(g.b.label) + '</li>' + g.people.map(function (p) {
-                var n = personPlaces(p.id), idx = comboItems.length, off = !!side && !onSide(p.id, side);
-                comboItems.push({ id: p.id, disabled: !n, off: off });
-                return '<li role="option" id="opt-' + esc(p.id) + '" data-idx="' + idx + '" aria-selected="false"' + (n ? '' : ' aria-disabled="true"') + ' class="lb-opt' + (n ? '' : ' is-off') + '">' +
-                    avatar(p, 'av--sm') + '<span class="lb-t"><span class="lb-n">' + esc(p.displayName) + '</span><span class="lb-d">' + esc(p.disambiguator || lifeYears(p)) + '</span>' +
-                    (off ? '<span class="fm-opt-side">' + esc(SD.whereText(DATA.associateOf[p.id] || p.id)) + '</span>' : '') + '</span>' +
-                    '<span class="lb-c">' + esc(n ? I.n('map.nPlaces', n) : I.t('map.noPlacesYet')) + '</span></li>';
-            }).join('');
+        function row(p, pre) {
+            var n = personPlaces(p.id), idx = comboItems.length, off = !!side && !onSide(p.id, side), el = 'opt-' + pre + p.id;
+            comboItems.push({ id: p.id, disabled: !n, off: off, el: el });
+            return '<li role="option" id="' + esc(el) + '" data-idx="' + idx + '" aria-selected="false"' + (n ? '' : ' aria-disabled="true"') + ' class="lb-opt' + (n ? '' : ' is-off') + '"' + (FM.follow && idx < 10 ? ' style="--i:' + idx + '"' : '') + '>' +
+                avatar(p, 'av--sm') + '<span class="lb-t"><span class="lb-n">' + nameHTML(p, q) + '</span><span class="lb-d">' + esc(p.disambiguator || lifeYears(p)) + '</span>' +
+                (off ? '<span class="fm-opt-side">' + esc(SD.whereText(DATA.associateOf[p.id] || p.id)) + '</span>' : '') + '</span>' +
+                '<span class="lb-c">' + esc(n ? I.n('map.nPlaces', n) : I.t('map.noPlacesYet')) + '</span></li>';
+        }
+        // with the follow bar, the people followed lately come first while nothing is typed
+        var recent = !q && FM.follow ? FM.follow.recentIds().filter(function (id) { return DATA.branchOf[id] && (!famSet || famSet[id]); }) : [];
+        groups = groups.filter(function (g) { return g.people.length; });
+        if (FM.follow && q) {       // and the family with the best match comes first, so Enter takes the name that was typed
+            var best = function (g) { return Math.min.apply(null, g.people.map(function (p) { return matchRank(p, q); })); };
+            groups = groups.map(function (g, i) { return { g: g, r: best(g), i: i }; }).sort(function (a, b) { return (a.r - b.r) || (a.i - b.i); }).map(function (x) { return x.g; });
+        }
+        var html = (recent.length ? '<li role="presentation" class="lb-group lb-group--recent">' + esc(I.t('map.fb.recent')) + '</li>' + recent.map(function (id) { return row(DATA.people[id], 'r-'); }).join('') : '') +
+            groups.map(function (g) {
+            g.people.sort(function (a, b) { return (FM.follow && q ? matchRank(a, q) - matchRank(b, q) : 0) || (a.generation - b.generation) || a.displayName.localeCompare(b.displayName); });
+            return '<li role="presentation" class="lb-group">' + esc(g.b.label) + '</li>' + g.people.map(function (p) { return row(p, ''); }).join('');
         }).join('');
         $('personList').innerHTML = html || '<li class="lb-empty" role="presentation">' + esc(I.t('map.noOne')) + '</li>';
         comboActive = -1;
     }
-    function openCombo() { renderPersonList($('personInput').value); $('personList').hidden = false; $('personInput').setAttribute('aria-expanded', 'true'); }
+    function openCombo() {
+        if (FM.follow && FM.follow.comboOpening($('personInput').value) === false) return;
+        var was = $('personList').hidden;
+        renderPersonList($('personInput').value); $('personList').hidden = false; $('personInput').setAttribute('aria-expanded', 'true');
+        if (FM.follow && was) FM.follow.comboOpened();
+    }
     function closeCombo() { $('personList').hidden = true; $('personInput').setAttribute('aria-expanded', 'false'); $('personInput').removeAttribute('aria-activedescendant'); }
     function moveCombo(d) {
         if (!comboItems.length) return;
@@ -1144,7 +1207,7 @@
         for (var k = 0; k < comboItems.length; k++) { i = (i + d + comboItems.length) % comboItems.length; if (!comboItems[i].disabled) break; }
         comboActive = i;
         Array.prototype.forEach.call($('personList').querySelectorAll('.lb-opt'), function (li) { li.setAttribute('aria-selected', li.dataset.idx == i ? 'true' : 'false'); });
-        var el = $('opt-' + comboItems[i].id);
+        var el = $(comboItems[i].el || 'opt-' + comboItems[i].id);
         if (el) { el.scrollIntoView({ block: 'nearest' }); $('personInput').setAttribute('aria-activedescendant', el.id); }
     }
     // someone the chosen side leaves out: say where they are and offer everyone, rather than changing the side unasked
@@ -1162,10 +1225,13 @@
         closeCombo();
         if (it.offer) SD.set(null);
         S.scope = 'self';
+        if (FM.follow) { FM.follow.chosen(it.id); return; }
         openPerson(it.id);
     }
     var SCOPES = ['self', 'spouse', 'family', 'ancestors', 'descendants'].map(function (k) { return [k, I.t('map.scope.' + k)]; });
+    FM.SCOPES = SCOPES;
     function renderPersonBox() {
+        if (FM.follow) { FM.follow.render(); return; }
         var p = S.person && DATA.people[S.person];
         $('personInput').value = p ? p.displayName : '';
         $('personClear').hidden = !p && !Object.keys(S.hidden).length && S.from == null && S.to == null;
@@ -1182,6 +1248,14 @@
         writeURL();
         announce(I.t('map.filtersCleared'));
     }
+    // the key's filters only (the follow bar's "Clear filters"): whoever is followed stays followed
+    FM.clearFilters = function () {
+        S.hidden = {}; S.from = null; S.to = null; S.fam = null; S.sib = false; S.gen = 3;
+        renderFamily(); initYears(); renderPersonBox(); renderKey(); refreshOverlays(); renderChips();
+        if (FM.onFiltersChanged) FM.onFiltersChanged();
+        writeURL();
+        announce(I.t('map.filtersCleared'));
+    };
 
     // ================================================================== Street View
     FM.sv = (function () {
@@ -1429,6 +1503,7 @@
         renderModes();
         if (modes[id].enter) modes[id].enter(opts.state || {});
         refreshOverlays();
+        if (FM.follow) FM.follow.onMode();
         if (!opts.silent) writeURL(true);
         announce(I.t('map.modeAnnounce', { label: modes[id].label }));
     }
@@ -1561,7 +1636,10 @@
                 if (f.length) { var first = f[0], last = f[f.length - 1]; if (e.shiftKey && document.activeElement === first) { last.focus(); e.preventDefault(); } else if (!e.shiftKey && document.activeElement === last) { first.focus(); e.preventDefault(); } }
             }
         });
-        window.addEventListener('popstate', function () { applyState(readURL()); });
+        window.addEventListener('popstate', function () {
+            if (FM.follow && FM.follow.onPop()) return;      // Back closed the follow sheet; the address did not change
+            applyState(readURL());
+        });
         // compare divider
         var div = $('divider'), dragging = false;
         div.addEventListener('pointerdown', function (e) { dragging = true; div.setPointerCapture(e.pointerId); });
@@ -1739,7 +1817,8 @@
     FM.start = start;
     FM.util = { yearOf: yearOf, avatar: avatar, dateLabel: dateLabel, confLabel: confLabel, confClass: confClass, placeLL: placeLL, announce: announce, note: note,
                 reduced: reduced, spanOf: spanOf, metresText: metresText, kindLabel: kindLabel, refreshOverlays: function () { refreshOverlays(); }, hidePeek: hidePeek,
-                closePanel: closePanel, openPanel: openPanel, clearPersonPath: clearPersonPath, renderPersonBox: renderPersonBox, setStyle: setStyle, lifeYears: lifeYears };
+                closePanel: closePanel, openPanel: openPanel, clearPersonPath: clearPersonPath, renderPersonBox: renderPersonBox, setStyle: setStyle, lifeYears: lifeYears,
+                sideSet: function () { return sideSet(); }, onSide: onSide, personPlaces: personPlaces, openCombo: openCombo, closeCombo: closeCombo, esc: esc };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(start, 0); });
     else setTimeout(start, 0);
 })();
