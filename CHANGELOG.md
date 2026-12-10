@@ -2,6 +2,11 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 2.11.0
+
+- Add tools/story-candidates.py: story candidates with evidence packs (#59) by @Belfiore
+- Keep short forms of withheld names out of story candidates (#60) by @Belfiore
+
 ## 2.10.1
 
 - Check early that the release token can push to main (#15) by @Belfiore
