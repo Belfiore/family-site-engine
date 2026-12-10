@@ -96,7 +96,7 @@ node tests/check-stories.js             # Family Stories at 1, 2, 6 and 20 stori
 python3 tests/test_findings.py          # findings grouped by source: which document, 1, 3, 10 and 25 findings, duplicates, later findings, profiles, site pages, privacy
 node tests/check-findings.js            # source cards in a browser: the fold, each finding's own passage, counts, links, a profile, a site's page; SHOTS=dir
 python3 tests/test_sides.py             # Show side: who is on a side, which sides are offered, the settings checks, off means unchanged
-python3 tests/test_story_candidates.py  # story candidates: each detector, living and hidden people, coverage, same bytes twice, the site untouched
+python3 tests/test_story_candidates.py  # story candidates: each detector, every sum against a known answer, living and hidden people, coverage, same bytes twice, the site untouched
 node tests/check-sides.js               # Show side on the tree, the map and the timeline, desktop and phone; SHOTS=dir for screenshots
 ```
 
@@ -298,6 +298,7 @@ Optional (`sides.enabled`, off by default). One choice on the family tree, the f
 - **It suggests, never edits.** It reads `data/`, `content/stories/` and `site.config.json` and writes only `story-candidates.json` and `story-candidates.md` (and a `.gitignore` of `*` in its default folder). It refuses an output folder inside the site other than `story-candidates/`, and `build/build_site.py` never copies that folder. A site that never runs it builds exactly as before.
 - **Privacy has the timeline's door.** `discoveries.build_snapshot`, `is_living` and `public_ok` decide who is withheld and which words name them. A living relative is a name and a relationship, with no id; people in a hidden region are left out entirely, `timeline.showRegions` or not. Add the case to `Privacy` in `tests/test_story_candidates.py` when changing it.
 - **One document is what `build/findings.py` says.** Facts are the engine's claims and the researcher's findings as the timeline reads them (`discoveries.overlay`); nothing is inferred from free text, and what is missing is a gap.
+- **A sum is not a fact.** "What the dates add up to" (ages, a widowhood, children lost, distances), the sentences in brief, the life that joins a person's threads and "across the family" are worked out from dated claims only, kept apart from the facts, marked as worked out, and each lists the claims it came from. Exact only from a full date the data does not call approximate, "about" otherwise, and a "before", "after" or "between" date is not used. Nobody living or hidden is counted, dated or named in one. Add the case to `Sums` in the tests, with a known answer, when adding or changing one.
 - **No dependencies, no network, no model.** Thresholds and weights are in one block at the top of the tool. The same data gives the same bytes. No long dashes in what it writes.
 - **Tests use made-up data only** (`tests/story_fixtures.py`, built from `sample/`). To try a real site, run it on a temporary copy; never write into a site repo.
 
