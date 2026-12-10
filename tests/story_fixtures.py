@@ -20,9 +20,16 @@ and the privacy cases it must hold to:
                                          her birth (the sample) and a made-up baptism record are part of the evidence
   living people ........................ susan-hartley is given a crossing, a service record and a name variant, and a
                                          deceased person's fact names her: none of it may appear. janet-hartley is
-                                         a living relative: name and relationship only
+                                         a living relative: name and relationship only. Short forms are withheld too:
+                                         Clara Jo (Shaw) Young as "Clara Young" and "Clara B.", Helen "Nell" Porter as
+                                         "Nell" (quoted, no knownAs) and as the variant "Helena Porter", Ruth Keene as
+                                         knownAs "Ruthie", and a first name that no one else uses ("Susan", "Janet",
+                                         "Pierre"). William (Porter) Keene shares "William" with William Hartley, so
+                                         "William" alone stays and "William Keene" does not. May Keene: "May 1891" stays
+                                         (a month) and "May Keene" does not
   hidden regions ....................... pierre-moreau (legend) is given a service record and a finding; daniel-hartley,
-                                         living, is put in the associates region: neither may appear at all
+                                         living, is put in the associates region: neither may appear at all. "Pierre"
+                                         alone is withheld too
   long dashes .......................... a source title with an em dash and a fact with an en dash
 
 --covered adds a Markdown story about jean-baptiste-moreau and marks moreau.html as a story page in the bar.
@@ -110,6 +117,28 @@ def make(dest, covered=False):
     s['facts'] = (s.get('facts') or []) + [{'label': 'Military service', 'value': 'Army nurse', 'sourceIds': ['pension-susan']}]
     s['nameVariants'] = (s.get('nameVariants') or []) + [{'name': 'Suzanne Hartley'}]
     by['peter-hartley'].setdefault('facts', []).append({'label': 'Household', 'value': NAMES_LIVING_TEXT, 'confidence': 'confirmed'})
+    # short forms of a withheld name. Clara is a living relative (the family line keeps her display name). The others
+    # are withheld and are not relatives of a candidate, so none of their names may appear at all.
+    by['peter-hartley']['spouses'].append({'id': 'clara-shaw-young', 'order': 2, 'confidence': 'probable'})
+    doc['people'] += [
+        {'id': 'clara-shaw-young', 'displayName': 'Clara Jo (Shaw) Young', 'givenNames': 'Clara Jo', 'surname': 'Young', 'sex': 'F',
+         'generation': 3, 'isLiving': True, 'parents': [], 'children': [], 'spouses': [{'id': 'peter-hartley', 'order': 1, 'confidence': 'probable'}]},
+        {'id': 'helen-porter', 'displayName': 'Helen "Nell" Porter', 'givenNames': 'Helen', 'surname': 'Porter', 'sex': 'F',
+         'generation': 3, 'isLiving': True, 'parents': [], 'children': [], 'spouses': [],
+         'nameVariants': [{'name': 'Helena Porter'}]},
+        {'id': 'ruth-keene', 'displayName': 'Ruth Keene', 'givenNames': 'Ruth', 'surname': 'Keene', 'sex': 'F',
+         'generation': 3, 'isLiving': True, 'parents': [], 'children': [], 'spouses': [], 'knownAs': 'Ruthie'},
+        {'id': 'william-keene', 'displayName': 'William (Porter) Keene', 'givenNames': 'William', 'surname': 'Keene', 'sex': 'M',
+         'generation': 3, 'isLiving': True, 'parents': [], 'children': [], 'spouses': []},
+        {'id': 'may-keene', 'displayName': 'May Keene', 'givenNames': 'May', 'surname': 'Keene', 'sex': 'F',
+         'generation': 3, 'isLiving': True, 'parents': [], 'children': [], 'spouses': []},
+    ]
+    # on William Hartley, who is deceased and a candidate: the claims the door must drop, and the one date it must keep
+    by['william-hartley'].setdefault('facts', []).extend([
+        {'label': 'Census line', 'value': 'Clara B. is named as a daughter', 'confidence': 'probable'},
+        {'label': 'Letter', 'value': 'Susan wrote from Leeds in 1961', 'confidence': 'probable'},
+        {'label': 'Note', 'value': 'Recorded in May 1891 at Leeds', 'confidence': 'probable'},
+    ])
     # hidden regions: a deceased person with military records and a finding, and a living relative of a candidate
     pm = by['pierre-moreau']
     pm['facts'] = (pm.get('facts') or []) + [{'label': 'Military service', 'value': 'A soldier of legend', 'sourceIds': ['legend-roll']}]
@@ -126,6 +155,23 @@ def make(dest, covered=False):
          'headline': 'Pierre Moreau was a soldier of legend', 'source': {'text': 'Muster roll of a legend'}},
         {'id': 'found-susan', 'personIds': ['susan-hartley'], 'findType': 'record', 'found': '2026-01-07', 'confidence': 'confirmed',
          'headline': 'Susan Hartley crossed to France', 'source': {'text': 'A living person\'s passport'}},
+        {'id': 'found-clara-young', 'personIds': ['william-hartley'], 'findType': 'record', 'found': '2026-02-01', 'confidence': 'probable',
+         'headline': 'Clara Young kept the house', 'source': {'text': 'A made-up census, not a real record'}},
+        {'id': 'found-nell', 'personIds': ['william-hartley'], 'findType': 'record', 'found': '2026-02-02', 'confidence': 'probable',
+         'headline': 'Nell came to Leeds in 1962, and Helen Porter of Leeds signed, also recorded as Helena Porter',
+         'source': {'text': 'A made-up card, not a real record'}},
+        {'id': 'found-ruthie', 'personIds': ['william-hartley'], 'findType': 'record', 'found': '2026-02-03', 'confidence': 'probable',
+         'headline': 'Ruthie signed the card in 1963', 'source': {'text': 'A made-up signature, not a real record'}},
+        {'id': 'found-william-keene', 'personIds': ['william-hartley'], 'findType': 'record', 'found': '2026-02-04', 'confidence': 'probable',
+         'headline': 'William Keene wrote from Leeds in 1964', 'source': {'text': 'A made-up note about a living man'}},
+        {'id': 'found-may-keene', 'personIds': ['william-hartley'], 'findType': 'record', 'found': '2026-02-05', 'confidence': 'probable',
+         'headline': 'May Keene of Leeds wrote in 1965', 'source': {'text': 'A made-up note about a living woman'}},
+        {'id': 'found-janet-short', 'personIds': ['william-hartley'], 'findType': 'record', 'found': '2026-02-06', 'confidence': 'probable',
+         'headline': 'Janet wrote from Leeds in 1960', 'source': {'text': 'A made-up note about a living wife'}},
+        {'id': 'found-pierre-short', 'personIds': ['william-hartley'], 'findType': 'record', 'found': '2026-02-07', 'confidence': 'probable',
+         'headline': 'Pierre wrote a private letter', 'source': {'text': 'A made-up letter, not a real record'}},
+        {'id': 'found-william-bare', 'personIds': ['william-hartley'], 'findType': 'record', 'found': '2026-02-08', 'confidence': 'probable',
+         'headline': 'William wrote from Leeds in 1962', 'source': {'text': 'Made-up note with no person named'}},
     ]}
     save(os.path.join(dest, 'data', 'discoveries.json'), notes)
 

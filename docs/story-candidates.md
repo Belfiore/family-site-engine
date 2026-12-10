@@ -134,15 +134,22 @@ The data's own long dashes are written as plain hyphens; the tool's own words us
 
 ## Privacy
 
-The tool uses the privacy rules the Discovery Timeline uses (`build/discoveries.py`), not new ones:
+Who is withheld is the Discovery Timeline's decision (`build/discoveries.py`: `is_living`, hidden regions, `public_ok`). The tool does not change `public_ok`, because that is what a published timeline matches, and a site that never runs this tool must keep the page it has. `public_ok` matches the full display name only. A finding that writes the same person a shorter way would still get into the suggestions, so the tool matches those forms as well, and leaves the fact out.
 
-- **Living people** (`discoveries.is_living`) are never the subject of a candidate and have no facts in any pack. A living parent, partner or child of someone in a candidate appears only in `family`, as a name and a relationship, with no id (an id can carry a year), dates, places, pictures, occupations or record details.
+- **Living people** (`discoveries.is_living`) are never the subject of a candidate and have no facts in any pack. A living parent, partner or child of someone in a candidate appears only in `family`, as a name and a relationship, with no id (an id can carry a year), dates, places, pictures, occupations or record details. That line keeps the display name, and it is the one place a withheld name is written out.
 - **People in a hidden region** (`tree.hiddenRegions`) are left out entirely, living or not, even when `timeline.showRegions` lets the timeline name them.
-- **Words that name a withheld person** (`discoveries.public_ok`): a fact, a finding, a source or a picture whose words name a living person or a person in a hidden region is left out, and counted in `leftOut`.
-- A record picture tied to a withheld person is left out.
+- **Words that name a withheld person.** A fact, a finding, a source or a picture whose words name a living person or a person in a hidden region is left out, and counted in `leftOut`. The full display name is matched by `public_ok`. The same person's shorter forms are matched by the tool, from the name fields only:
+  - the display name with a maiden name in brackets removed (`Clara (Shaw) Young` as `Clara Young`, and as `Clara Shaw`)
+  - a middle name or an initial left out (`Clara Jo Young` as `Clara Young`)
+  - `knownAs`, and a nickname in quotes in the display name (`Helen "Nell" Porter` as `Nell`, including `Nell Porter`)
+  - each `nameVariant`, the same way
+  - a first name on its own when no person who may be shown uses that word
+- A record picture tied to a withheld person, or whose title names one, is left out.
+
+A first name that someone on the page also uses is not matched on its own. A deceased William Hartley stays in the suggestions when a living William Keene is withheld; `William Keene` is still matched. The same goes for a phrase that is the other person's name too (`Mary Briggs` is both a living Mary, born Briggs, and Mary Ann Hartley). A month (`May`, and the German month names) is not matched on its own, because a date is not a person; `May Keene` is still matched. A surname on its own is not matched, and neither is a two-letter name (`Jo`).
 
 The tool can only check the names the data holds. A citation that names a living family member who is not in `people.json` cannot be recognised: read the output before sharing it.
 
 ## Tests
 
-`python3 tests/test_story_candidates.py`, with made-up data from `tests/story_fixtures.py` (the sample family plus one case for each shape, a living person, hidden regions, a story that covers a candidate, and long dashes). It checks each detector, the score, living and hidden people, coverage, missing and broken files, that two runs give the same bytes, that the site's files are unchanged, the output folder's refusals, and that a build never publishes the folder.
+`python3 tests/test_story_candidates.py`, with made-up data from `tests/story_fixtures.py` (the sample family plus one case for each shape, a living person, the short forms of a withheld name, hidden regions, a story that covers a candidate, and long dashes). It checks each detector, the score, living and hidden people, coverage, missing and broken files, that two runs give the same bytes, that the site's files are unchanged, the output folder's refusals, and that a build never publishes the folder.
