@@ -16,10 +16,12 @@ Writer, check, the maintainer approves). See docs/story-candidates.md.
 
 Rules it keeps:
   * the privacy rule of the Discovery Timeline: people who are living, or in a hidden region (tree.hiddenRegions), are
-    withheld (build/discoveries.py: build_snapshot, is_living, public_ok). A living relative of someone in a candidate is
-    named with their relationship and nothing else: no id, dates, places, pictures, occupations or records. People in a
-    hidden region are left out entirely, even when timeline.showRegions shows them on the timeline. A fact, source or
-    picture whose words name a withheld person is left out;
+    withheld (build/discoveries.py: build_snapshot, is_living, public_ok). public_ok matches a withheld person's full
+    display name. This tool also matches the shorter forms the research uses for that same person (the name without a
+    maiden name in brackets, a middle name left out, knownAs, a quoted nickname, and a first name no one else uses).
+    A living relative of someone in a candidate is named with their relationship and nothing else: no id, dates, places,
+    pictures, occupations or records. People in a hidden region are left out entirely, even when timeline.showRegions
+    shows them on the timeline. A fact, source or picture whose words name a withheld person is left out;
   * which facts come from one document is decided by build/findings.py, as everywhere in the engine;
   * nothing is made up: every fact is a claim the data makes or a note the researcher wrote, quoted as it is. What is
     missing is listed as a gap, never filled in;
@@ -208,6 +210,142 @@ def related_pages(p):
     return out
 
 
+# A nickname written in quotes in a display name. Straight single quotes are left alone: they are apostrophes (O'Brien).
+_QUOTED_NAME = re.compile(r'"([^"]+)"|“([^”]+)”|‘([^’]+)’|«([^»]+)»')
+_PAREN = re.compile(r'\([^)]*\)')
+_MAIDEN_LEAD = re.compile(r'^(?:born|nee|née|formerly)\s+', re.I)
+# A bare first name that is a month names a date as often as a person ("born May 1891"). The longer form ("May Keene")
+# is still matched. Abbreviations are not listed: "Jan" is kept when it is really someone's name.
+_BARE_MONTHS = frozenset({
+    'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december',
+    'januar', 'februar', 'marz', 'mai', 'juni', 'juli', 'oktober', 'dezember'})
+
+
+def _words(s):
+    return D.norm(s).split() if s else []
+
+
+def _quoted(s):
+    return [''.join(g for g in m if g) for m in _QUOTED_NAME.findall(s or '')]
+
+
+def _maiden_words(s):
+    """The name inside brackets, without a leading "born" or "nee": "(Shaw)", "(born Briggs)"."""
+    out = []
+    for raw in _PAREN.findall(s or ''):
+        inner = _MAIDEN_LEAD.sub('', raw[1:-1].strip())
+        ws = [w for w in _words(inner) if len(w) >= 2]
+        if ws: out.append(ws)
+    return out
+
+
+def _core_words(s):
+    """The display name with a maiden name in brackets, and a quoted nickname, taken out. Initials (one letter) go too."""
+    plain = _QUOTED_NAME.sub(' ', _PAREN.sub(' ', s or ''))
+    return [w for w in _words(plain) if len(w) >= 2]
+
+
+def _name_bits(p):
+    bits = [p.get('displayName'), p.get('givenNames'), p.get('surname'), p.get('knownAs')]
+    for v in p.get('nameVariants') or []:
+        if isinstance(v, dict): bits.append(v.get('name'))
+    return [b for b in bits if isinstance(b, str)]
+
+
+def name_forms(p):
+    """(phrases, bare words) that refer to this person, taken only from the name fields.
+
+    A phrase is at least two words: the display name, that name with a bracketed maiden name removed, the same with a
+    middle name or initial left out ("Clara Jo Young" and "Clara Young"), knownAs or a quoted nickname plus the
+    surname, and the same for each nameVariant. A bare word is one given name, knownAs or quoted nickname. A surname
+    on its own is not a bare word, and neither is a two-letter name ("Jo", an initial)."""
+    phrases, bare = set(), set()
+    display = p.get('displayName') or ''
+    given = [w for w in _words(p.get('givenNames') or '') if len(w) >= 2]
+    surname = _words(p.get('surname') or '')
+
+    def add_phrase(words):
+        words = [w for w in words if w]
+        if len(words) >= 2: phrases.add(' '.join(words))
+
+    shown = _words(display)
+    add_phrase(shown)
+    if len(shown) == 1 and len(shown[0]) >= 3: bare.add(shown[0])
+    core = _core_words(display)
+    add_phrase(core)
+    if len(core) >= 2: add_phrase([core[0], core[-1]])
+    if given and surname:
+        add_phrase(given + surname)
+        add_phrase([given[0]] + surname)
+    if len(given) >= 2: add_phrase(given)
+    bare.update(w for w in given if len(w) >= 3)
+    for maiden in _maiden_words(display):
+        if given:
+            add_phrase([given[0]] + maiden)
+            add_phrase(given + maiden)
+        elif core:
+            add_phrase([core[0]] + maiden)
+    nicks = []
+    if isinstance(p.get('knownAs'), str) and p['knownAs'].strip(): nicks.append(p['knownAs'])
+    nicks += _quoted(display)
+    for v in p.get('nameVariants') or []:
+        if not isinstance(v, dict) or not isinstance(v.get('name'), str) or not v['name'].strip(): continue
+        vw = _words(v['name'])
+        add_phrase(vw)
+        if len(vw) == 1 and len(vw[0]) >= 3 and vw[0] not in surname: bare.add(vw[0])
+        vcore = _core_words(v['name'])
+        add_phrase(vcore)
+        if len(vcore) >= 2: add_phrase([vcore[0], vcore[-1]])
+        nicks += _quoted(v['name'])
+        for maiden in _maiden_words(v['name']):
+            if vcore: add_phrase([vcore[0]] + maiden)
+    for nick in nicks:
+        nw = _words(nick)
+        if not nw: continue
+        if len(nw) == 1:
+            if len(nw[0]) >= 3: bare.add(nw[0])
+        else:
+            add_phrase(nw)
+        if surname: add_phrase(nw + surname)
+    return phrases, bare
+
+
+def name_tokens(p):
+    """Every word of three letters or more in this person's names, so a shared word is not matched on its own."""
+    out = set()
+    for b in _name_bits(p):
+        out.update(w for w in _words(b) if len(w) >= 3)
+    return out
+
+
+def private_name_phrases(people, withheld):
+    """The phrases that name a withheld person and do not equally name someone who may be shown.
+
+    Who is withheld is the timeline's decision (the ids in snap.withheld). How the name is written is decided here,
+    because public_ok matches only the full display name, and changing that would change the published timeline.
+
+    A single word is kept only when no person who may be shown uses it. "William" is not kept when a deceased William
+    Hartley is on the page and a living William Keene is withheld: matching it would drop William Hartley's records.
+    "William Keene" is still kept. A month is never a bare word, because a date is not a person. When the exact phrase
+    is also a name of someone who may be shown, it is not kept either: the two cannot be told apart, and dropping it
+    would drop the other person's evidence."""
+    withheld = set(withheld)
+    public_phrases, public_words = set(), set(_BARE_MONTHS)
+    for p in people:
+        if not isinstance(p, dict) or not p.get('id') or p['id'] in withheld: continue
+        phrases, bare = name_forms(p)
+        public_phrases |= phrases
+        public_words |= name_tokens(p)
+        public_words |= bare
+    out = set()
+    for p in people:
+        if not isinstance(p, dict) or p.get('id') not in withheld: continue
+        phrases, bare = name_forms(p)
+        out |= {x for x in phrases if x not in public_phrases}
+        out |= {w for w in bare if len(w) >= 3 and w not in public_words}
+    return tuple(sorted(out, key=lambda s: (-len(s), s)))
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # reading the site
 # ---------------------------------------------------------------------------------------------------------------------
@@ -236,6 +374,8 @@ class Site:
                                      {'sources': listed(sources_doc, 'sources')}, {'places': listed(places_doc, 'places')},
                                      {'discoveries': listed(curated_doc, 'discoveries')})
         s = self.snap
+        # shorter forms of a withheld name. public_ok, called from withheld_words, still matches the full display name.
+        self.private_names = private_name_phrases(self.people, s.withheld)
         self.living = {p['id'] for p in self.people if D.is_living(p)}
         self.public = set(s.persons)
         # in a hidden region: left out entirely, living or not (the region rule of build_snapshot, which withholds both)
@@ -277,9 +417,14 @@ class Site:
                               'sourceIds': sorted({self.canon(x) for x in a.get('sourceIds') or [] if self.canon(x)})}
         self.stories = self.read_stories()
 
-    # the one privacy door: a text that names a withheld person is not used
+    # the one privacy door: a text that names a withheld person is not used. public_ok matches the full display name.
+    # The phrases added here are the shorter forms of that same name. The family line does not come through this door:
+    # a living relative is still written out as the display name and the relationship.
     def withheld_words(self, *texts):
-        return not D.public_ok({'headline': ' '.join(str(t).replace('-', ' ') for t in texts if t)}, self.snap)
+        blob = ' '.join(str(t).replace('-', ' ') for t in texts if t)
+        if not D.public_ok({'headline': blob}, self.snap): return True
+        n = ' ' + D.norm(blob) + ' '
+        return any((' %s ' % p) in n for p in self.private_names)
 
     def canon(self, sid):
         return self.index.canon.get(sid) if isinstance(sid, str) else None
@@ -373,7 +518,11 @@ class Site:
                     continue
                 s.manual = [m]
                 for e in D.overlay([], s, FIXED_NOW):
-                    if not D.public_ok(e, s):
+                    # public_ok sees the full display name, in every language it stores. The headline and the citation
+                    # are what this tool writes out, so a short form there is checked too. A picture's alt text is not
+                    # written out, and is not a reason to drop the finding.
+                    src_text = (e.get('source') or {}).get('text')
+                    if not D.public_ok(e, s) or self.withheld_words(e.get('headline'), src_text):
                         self.left_out['facts naming a withheld person'] += 1
                         continue
                     d = m['d']

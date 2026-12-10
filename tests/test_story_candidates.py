@@ -256,6 +256,26 @@ class Privacy(unittest.TestCase):
         self.assertNotIn('crossing-' + FX.LIVING, [c['id'] for c in self.doc['candidates']])
         self.assertGreaterEqual(self.doc['leftOut']['facts naming a withheld person'], 1)
 
+    def test_short_forms_of_a_withheld_name_are_left_out(self):
+        """The research writes a withheld name in shorter forms than the display name. Those are left out. A first name
+        that a deceased person also uses, and a month, are not matched on their own."""
+        for words in ('Clara Young', 'Clara Jo Young', 'Clara B.', 'Nell came', 'Helen Porter', 'Helena Porter',
+                      'Ruthie', 'Ruth Keene', 'William Keene', 'May Keene', 'Susan wrote', 'Janet wrote', 'Pierre wrote',
+                      'William (Porter) Keene'):
+            self.assertNotIn(words, self.text, words)
+        # the family line keeps the display name, brackets and all
+        self.assertIn({'name': 'Clara Jo (Shaw) Young', 'relationship': 'wife of Peter Hartley', 'living': True},
+                      [f for c in self.doc['candidates'] for f in c['family']])
+        self.assertIn('(living: name and relationship only)', self.md)
+        # William Hartley is deceased. "William" alone is his name too, so it stays, and so does his service.
+        self.assertIn('William wrote from Leeds in 1962', self.text)
+        self.assertIn('war-service-william-hartley', [c['id'] for c in self.doc['candidates']])
+        self.assertIn('Served 1916', self.text)
+        self.assertIn('Peter Hartley', self.text)
+        self.assertIn('Jean-Baptiste Moreau', self.text)
+        # "May" is a month. The date stays; the person "May Keene" does not.
+        self.assertIn('Recorded in May 1891 at Leeds', self.text)
+
     def test_hidden_regions_are_left_out_entirely(self):
         for pid in FX.HIDDEN + [FX.HIDDEN_LIVING]:
             self.assertNotIn(pid, self.text)
@@ -273,6 +293,64 @@ class Privacy(unittest.TestCase):
         doc, md, _ = candidates_of(site)
         text = json.dumps(doc, ensure_ascii=False) + md
         for pid in FX.HIDDEN: self.assertNotIn(pid, text)
+
+
+class NameForms(unittest.TestCase):
+    """The phrases themselves, without building a site. Made-up names only."""
+
+    def phrases(self, people, withheld):
+        return set(SC.private_name_phrases(people, withheld))
+
+    def test_shared_first_name_month_and_surname(self):
+        people = [
+            {'id': 'william-hartley', 'displayName': 'William Hartley', 'givenNames': 'William', 'surname': 'Hartley'},
+            {'id': 'william-keene', 'displayName': 'William (Porter) Keene', 'givenNames': 'William', 'surname': 'Keene'},
+            {'id': 'may-keene', 'displayName': 'May Keene', 'givenNames': 'May', 'surname': 'Keene'},
+            {'id': 'clara', 'displayName': 'Clara Jo (Shaw) Young', 'givenNames': 'Clara Jo', 'surname': 'Young'},
+            {'id': 'helen', 'displayName': 'Helen "Nell" Porter', 'givenNames': 'Helen', 'surname': 'Porter',
+             'nameVariants': [{'name': 'Helena Porter'}]},
+            {'id': 'ruth', 'displayName': 'Ruth Keene', 'givenNames': 'Ruth', 'surname': 'Keene', 'knownAs': 'Ruthie'},
+            {'id': 'bob', 'displayName': 'Robert “Bob” Keene', 'givenNames': 'Robert', 'surname': 'Keene'},
+            {'id': 'mary', 'displayName': 'Mary (born Briggs) Young', 'givenNames': 'Mary', 'surname': 'Young'},
+            {'id': 'mary-ann', 'displayName': 'Mary Ann Hartley', 'givenNames': 'Mary Ann', 'surname': 'Briggs'},
+        ]
+        got = self.phrases(people, {'william-keene', 'may-keene', 'clara', 'helen', 'ruth', 'bob', 'mary'})
+        self.assertIn('william keene', got)
+        self.assertIn('william porter', got)
+        self.assertNotIn('william', got)                 # William Hartley is not withheld
+        self.assertNotIn('william hartley', got)
+        self.assertIn('may keene', got)
+        self.assertNotIn('may', got)                     # a month
+        self.assertIn('clara young', got)                # middle name and the bracketed maiden name left out
+        self.assertIn('clara jo young', got)
+        self.assertIn('clara shaw', got)
+        self.assertIn('clara', got)
+        self.assertNotIn('jo', got)                      # two letters
+        self.assertNotIn('young', got)                  # a surname on its own
+        self.assertNotIn('shaw', got)
+        self.assertNotIn('keene', got)
+        self.assertNotIn('porter', got)
+        self.assertIn('nell', got)                       # quoted, and there is no knownAs
+        self.assertIn('nell porter', got)
+        self.assertIn('helen porter', got)
+        self.assertIn('helena porter', got)              # a nameVariant
+        self.assertIn('ruthie', got)                     # knownAs
+        self.assertIn('ruthie keene', got)
+        self.assertIn('bob', got)                        # curly quotes
+        self.assertIn('mary young', got)
+        self.assertNotIn('mary briggs', got)             # Mary Ann Hartley's surname is Briggs, so "Mary Briggs" is hers too
+        self.assertNotIn('mary', got)                    # and so is the bare first name
+        self.assertNotIn('born', got)
+
+    def test_order_is_fixed(self):
+        people = [
+            {'id': 'a', 'displayName': 'Ada Lowe', 'givenNames': 'Ada', 'surname': 'Lowe'},
+            {'id': 'b', 'displayName': 'Bea Lowe', 'givenNames': 'Bea', 'surname': 'Lowe'},
+        ]
+        one = SC.private_name_phrases(people, {'a', 'b'})
+        two = SC.private_name_phrases(list(reversed(people)), {'b', 'a'})
+        self.assertEqual(one, two)
+        self.assertEqual(one, tuple(sorted(one, key=lambda s: (-len(s), s))))
 
 
 class Covered(unittest.TestCase):
