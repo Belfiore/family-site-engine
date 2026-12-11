@@ -16,7 +16,7 @@ The family map (`pages.map`, usually `map.html`) shows where the family was born
 | `engine/kinship.js` | `FamilyKinship`: how two people are related, in words. The only place that works it out; the family tree page and the map both ask it |
 | `engine/map-viewpoint.js` | `FM.rel`: the map's "Relationships to" choice and the words it adds next to names |
 | `engine/source-preview.js`, `source-preview.css` | The source title link, its preview card and its drawer (see [source preview](source-preview.md)) |
-| `engine/map-steps.js` | `FM.eventCard` and `FM.stepStage`, shared by Timeline now and a guided tour later |
+| `engine/map-steps.js` | `FM.eventCard` and `FM.stepStage`, shared by Timeline now and a guided tour later. A card's picture always says what it is: under it ("The record: The 1881 census", the source's own title when it names the record), in its alt, and in the viewer's "About this item" (what it shows, who, when, where, the source) |
 | `engine/map-timeline.js` | Timeline mode |
 | `engine/map-follow.js`, `map-follow.css` | The follow bar, its family tree overlay and its phone sheet. Sent only to a site with `map.followBar` on (see [the follow bar](#the-follow-bar)) |
 | `engine/map-styles/` | `atlas.json` (the engine's own style over OpenFreeMap tiles) and `fallback.json` with its GeoJSON (a plain map from the engine's own files, used when the tiles do not load) |
@@ -124,11 +124,20 @@ Following someone through their life is the heart of the map, and in the left pa
 - The list grows upward from the bar. A name that starts with what was typed comes first, with the letters marked, and with nothing typed the last three people followed come first ("Recently followed", kept in the visitor's browser for this site only).
 - Once someone is followed, the bar shows who, their years, the scope chips, "Play their life" and an x to stop following. Clicking the name searches again. Closing their panel keeps them followed: the bar holds that, and the x is the one way to stop.
 - The bar keeps clear of the key and the panel, and the map's camera leaves room for it, so a pin never sits under it. "Clear filters" in the key clears the filters and keeps the person.
-- In Timeline, the bar steps aside and a chip in the dock says who is followed; clicking it searches, and picking someone plays their life.
+- In Timeline, the same bar floats just above the player, without "Play their life" (the timeline is already playing).
+- "View as list" is not shown. It stays for the keyboard: the page's skip link and Tab still reach it, and it appears while it has focus.
 
 **Find in family tree** opens a large overlay with a simple tree of everyone: drag to move around (it glides on when let go), scroll or pinch to zoom at the pointer, the arrow keys to walk to relatives, and a search that flies to a person and pulses their card. One click follows that person and closes it. Someone with no places yet is shown faded and says so instead of opening an empty map. Esc closes it, Tab stays inside it, and it is laid out while the page is idle, so it opens at once. It does not load the family tree page's own script.
 
-**On a phone** the bar is a pill, "Follow someone's life", between the key's icon and Stuart. It opens a sheet with the search, "Recently followed" and "Start with" (the tree's own person, their parents and grandparents). There is no tree on a phone: the family icon beside a name opens a family walk instead, with their parents, partner and children, each of which opens their family in turn, a back arrow, and "Follow" at the top. Back, a drag down, the x or a tap outside closes the sheet, and only one sheet is open at a time. In Timeline, who is followed is the dock's first row.
+**On a phone** the bar is a pill, "Follow someone's life", between the key's icon and Stuart. It opens a sheet with the search, "Recently followed" and "Start with" (the tree's own person, their parents and grandparents). There is no tree on a phone: the family icon beside a name opens a family walk instead, with their parents, partner and children, each of which opens their family in turn, a back arrow, and "Follow" at the top. Back, a drag down, the x or a tap outside closes the sheet, and only one sheet is open at a time. In Timeline the bar floats above the card under the map and says "Following".
+
+**Timeline, simpler.** With the follow bar on, Timeline is a plain player. Everything it used to offer as an option is set instead:
+
+- No "Options": real pace is off, trails are on, only what has happened so far is shown, and the camera follows. A link that asked for another camera or for the real pace plays the same way.
+- The camera stands a little further back than before (0.8 of a zoom level), and when it arrives at a place, that place's card opens on the map by itself. On a phone the card under the map says what is happening instead, and the map stays clear.
+- Where the site has old maps (`map.historicMaps` and `map.maptilerKey`), Timeline switches to "Then" and the old map follows the year; the style chosen before comes back on leaving Timeline. Elsewhere the map stays as it is.
+- The key steps aside. The player is one short row: Restart, Previous, Play, Next, the year with "Event 3 of 24" under it, the track and the speed. On a phone it is two rows (Previous, Play, Next and the year; then the track), without Restart, the speed or the map styles.
+- A tick's hover is dark words on paper, and opens at once. The current event's tick sits above the playhead, so it can be hovered and picked too.
 
 **One state.** The bar reads and writes the same person and scope as the rest of the map, and the URL still keeps `person` and `scope`, so links, Back and Forward work as before. With `privacy.hideLiving`, living relatives are shown by relationship everywhere in the bar, the overlay and the sheet, as they are on the rest of the map. Every movement is a transform or an opacity, between 120 and 340 milliseconds, and can be interrupted; with reduced motion (the visitor's system setting or the site's own Settings) nothing slides, glides or pulses.
 

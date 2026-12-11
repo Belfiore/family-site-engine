@@ -5,8 +5,9 @@
  *
  * Covers: a site without the setting is sent nothing new; the desktop bar (search, "/", Esc, the scopes, Play, the x,
  * the URL), the tree overlay (one click follows, someone with no places is not followed, Esc, the focus trap), the
- * phone (the pill, the sheet, the family walk, Back and a drag close it, no tree, the timeline dock), privacy.hideLiving
- * and reduced motion. Needs Node 18 or later and Playwright with Chromium. Everything off the machine is blocked.
+ * simpler timeline (the bar above the player, no options, no key, each place's card as it plays, the camera further
+ * out, readable hovers, every picture captioned), the phone (the pill, the sheet, the family walk, Back and a drag close
+ * it, no tree, the two-row player), privacy.hideLiving and reduced motion. Needs Node 18 or later and Playwright with Chromium. Everything off the machine is blocked.
  * Only the made-up sample family (sample/) is used.
  */
 const fs = require('fs'), path = require('path'), cp = require('child_process');
@@ -61,7 +62,7 @@ const overlap = (a, b) => !!a && !!b && a.w > 0 && b.w > 0 && a.x < b.x + b.w &&
     section('Desktop: the bar');
     ({ ctx, page } = await open(srv.url, '/map.html'));
     const onHtml = fs.readFileSync(path.join(on, 'map.html'), 'utf8');
-    check(/map-follow\.css/.test(onHtml) && /map-follow\.js/.test(onHtml) && /\.fb-card, \.fb-dock/.test(onHtml), 'with the setting on, the files are sent and Stuart keeps clear of the bar');
+    check(/map-follow\.css/.test(onHtml) && /map-follow\.js/.test(onHtml) && /\.fb-card['"]/.test(onHtml) && !/fb-dock/.test(onHtml), 'with the setting on, the files are sent and Stuart keeps clear of the bar');
     let s = await st(page);
     check(s.bar === 'idle', 'the bar starts idle', s.bar);
     check(await page.evaluate(() => !!document.getElementById('personBox').closest('#fbRow') && !!document.getElementById('scopes').closest('#fbScopes') && !!document.getElementById('personClear').closest('#fbRow')), 'the page\'s own search, scopes and x moved into the bar');
@@ -143,9 +144,34 @@ const overlap = (a, b) => !!a && !!b && a.w > 0 && b.w > 0 && a.x < b.x + b.w &&
     await page.click('#fbPlay'); await page.waitForTimeout(1800);
     s = await st(page);
     check(s.mode === 'timeline' && /mode=timeline/.test(s.url), 'Play their life starts the timeline', JSON.stringify(s));
-    check(await page.evaluate(() => { const d = document.getElementById('fbDock'); return !d.hidden && d.offsetHeight > 0 && /Peter/.test(d.textContent) && !!d.closest('#timeline'); }), 'the timeline\'s dock says who is followed');
-    check(await page.evaluate(() => getComputedStyle(document.getElementById('follow')).display === 'none'), 'the floating bar steps aside for the dock');
-    await shot(page, 'timeline-dock');
+    let fb = await rect(page, '#fbCard'), tl = await rect(page, '#timeline');
+    check(fb && fb.h > 0 && /Peter/.test(await page.evaluate(() => document.getElementById('fbWho').textContent)) && fb.y + fb.h <= tl.y + 1, 'the follow bar floats just above the player and says who is followed', JSON.stringify({ fb, tl }));
+    check(await page.evaluate(() => !document.getElementById('fbDock') && getComputedStyle(document.getElementById('fbPlay')).display === 'none'), 'no second chip in the player, and no Play their life while it plays');
+    check(tl.h < 100, 'the player is one short row', JSON.stringify(tl));
+    check(await page.evaluate(() => ['tlOpts', 'tlMore', 'tlCamera', 'tlReal', 'tlTrails', 'tlAll', 'tlPeriod'].every(id => { const e = document.getElementById(id); return !e || !e.offsetParent; })), 'no options, camera or switches');
+    check(await page.evaluate(() => getComputedStyle(document.getElementById('key')).display === 'none'), 'the key steps aside');
+    check(await page.evaluate(() => { const b = document.getElementById('listOpen'); return b.getBoundingClientRect().width <= 1; }), '"View as list" is not shown');
+    await page.evaluate(() => document.getElementById('listOpen').focus());
+    check(await page.evaluate(() => document.getElementById('listOpen').getBoundingClientRect().width > 20), 'but the keyboard still reaches it');
+    await page.evaluate(() => document.activeElement.blur());
+    check(/^Event \d+ of \d+$/.test(await page.evaluate(() => document.getElementById('tlCount').textContent)), 'the player says where in the story it is', await page.evaluate(() => document.getElementById('tlCount').textContent));
+    await page.evaluate(() => FM.player.pause());
+    await page.evaluate(() => FM.player.goTo(1)); await page.waitForTimeout(4200);
+    s = await page.evaluate(() => ({ peek: !document.getElementById('peek').hidden && document.getElementById('peek').classList.contains('is-auto'), zoom: FM.map.getZoom(), cam: FM.timeline.camera, period: FM.timeline.period, old: FM.util.oldMaps() }));
+    check(s.peek, 'when the camera arrives, the place\'s card opens by itself', JSON.stringify(s));
+    check(s.zoom <= 14.25 && s.cam === 'follow' && s.period === s.old, 'the camera stands a little further back; the old map follows the year wherever there is one', JSON.stringify(s));
+    await (await page.$$('#rail .tk'))[1].hover(); await page.waitForTimeout(150);
+    s = await page.evaluate(() => { const t = document.getElementById('tlTip'), c = getComputedStyle(t); const lum = v => { const m = v.match(/\d+(\.\d+)?/g).map(Number); return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255; }; return { shown: !t.hidden, bg: lum(c.backgroundColor), fg: lum(c.color), size: parseFloat(c.fontSize) }; });
+    check(s.shown && s.bg > 0.85 && s.fg < 0.3 && s.size >= 15, 'a tick\'s hover is dark words on paper, big enough to read', JSON.stringify(s));
+    await page.mouse.move(700, 300);
+    s = await page.evaluate(() => { const box = document.createElement('div'); box.innerHTML = FM.eventCard(FM.DATA.byId['pe-soton-sailed-henri']); const img = box.querySelector('.ec-media img'), cap = box.querySelector('.ec-media figcaption'); return { cap: cap ? cap.textContent : '', item: img ? JSON.parse(img.getAttribute('data-mv-item') || '{}') : {}, alt: img ? img.alt : '' }; });
+    check(s.cap.length > 12 && s.item.title && s.item.description && s.alt.indexOf(s.item.title) === 0, 'a record\'s picture says what it is, under it and in the viewer', JSON.stringify(s));
+    await page.goto(srv.url + '/map.html?mode=timeline&person=peter-hartley&camera=overview&pace=real'); await page.waitForFunction(() => window.FM && FM.ready); await page.waitForTimeout(1200);
+    s = await page.evaluate(() => ({ cam: FM.timeline.camera, real: FM.timeline.real, url: location.search }));
+    check(s.cam === 'follow' && !s.real && !/camera=|pace=/.test(s.url), 'an old link that asked for a camera or the real pace plays as everyone else\'s', JSON.stringify(s));
+    await page.click('[data-mode="explore"]'); await page.waitForTimeout(900);
+    check(await page.evaluate(() => getComputedStyle(document.getElementById('key')).display !== 'none' && document.getElementById('peek').hidden), 'back in Explore, the key returns and the card closes');
+    await shot(page, 'timeline');
     await ctx.close();
 
     section('Desktop: the URL');
@@ -206,8 +232,11 @@ const overlap = (a, b) => !!a && !!b && a.w > 0 && b.w > 0 && a.x < b.x + b.w &&
     check(s.person === 'claire-moreau' && !s.dbg.sheet, 'and Enter follows the first', JSON.stringify(s));
     await page.click('#panelClose'); await page.waitForTimeout(600);
     await page.click('[data-mode="timeline"]'); await page.waitForTimeout(1500);
-    const dock = await rect(page, '#fbDock'), ctrl = await page.evaluate(() => Math.min.apply(null, [...document.querySelectorAll('#timeline .fm-tl-controls > *')].filter(e => e.id !== 'fbDock' && e.offsetHeight).map(e => e.getBoundingClientRect().top)));
-    check(dock && dock.h > 0 && dock.y <= ctrl + 1, 'in the timeline, who is followed is the dock\'s first row', JSON.stringify({ dock, ctrl }));
+    const pcard = await rect(page, '#fbCard'), ptl = await rect(page, '#timeline'), ppan = await rect(page, '#tlPanel');
+    check(pcard && pcard.h > 0 && pcard.y + pcard.h <= ppan.y + 1 && /Following/i.test(await page.evaluate(() => getComputedStyle(document.querySelector('.fb-who-k')).display !== 'none' ? document.querySelector('.fb-who-k').textContent : '')), 'in the timeline the bar floats above the card under the map and says "Following"', JSON.stringify({ pcard, ppan }));
+    check(ptl.h < 135 && await page.evaluate(() => !document.getElementById('tlRestart').offsetParent && !document.getElementById('tlSpeed').offsetParent && !document.querySelector('.fm-tools').offsetParent), 'the player is two short rows, and the map styles step aside', JSON.stringify(ptl));
+    await page.evaluate(() => FM.player.next()); await page.waitForTimeout(3500);
+    check(await page.evaluate(() => document.getElementById('peek').hidden && /\S/.test(document.getElementById('tlNow').textContent)), 'on a phone the card under the map says what is happening; no card covers the map');
     await shot(page, 'phone-timeline');
     await ctx.close();
 

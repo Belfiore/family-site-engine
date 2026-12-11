@@ -1,6 +1,6 @@
 /* =====================================================================
    THE FAMILY MAP: THE FOLLOW BAR (map.followBar)
-   A bar floating at the bottom of the map, its sheet on a phone, its chip in the timeline's dock,
+   A bar floating at the bottom of the map (in Timeline, just above the player), its sheet on a phone,
    and the family tree it opens on a wide screen. Colours and type are the map's own (map.css, tokens.css),
    so every heritage style dresses it. Sent only to a site that turns map.followBar on.
    ===================================================================== */
@@ -65,7 +65,7 @@
     transition: background .18s, color .18s, transform .14s var(--fb-ease), box-shadow .18s;
 }
 .fb-btn:hover { background: rgba(var(--h-accent-rgb, 139, 0, 0), .13); }
-.fb-btn:active, .fb-who:active, .fb-stop:active, .fb-pill:active, .fb-dock-b:active, .fw-row:active, .fb-cta:active, .ft-zoom button:active { transform: scale(.97); }
+.fb-btn:active, .fb-who:active, .fb-stop:active, .fb-pill:active, .fw-row:active, .fb-cta:active, .ft-zoom button:active { transform: scale(.97); }
 .fb-play { background: var(--fm-accent); color: var(--h-on-dark, #fff); box-shadow: 0 8px 18px -8px rgba(var(--h-accent-rgb, 139, 0, 0), .7); }
 .fb-play:hover { background: var(--h-accent-light, #a01313); }
 .fb-play.is-invite { animation: fb-invite 1.25s var(--fb-ease) 2; }
@@ -98,15 +98,15 @@
 .fb[data-state="following"] .fb-tree { width: var(--fb-h); padding: 0; }
 .fb[data-state="following"] .fb-tree .fb-btn-t { display: none; }
 .fb.is-searching .fb-who, .fb.is-searching .fb-play, .fb.is-searching .fb-scopes { display: none; }
-.fb.is-tl-open .fb-who, .fb.is-tl-open .fb-play, .fb.is-tl-open .fb-stop, .fb.is-tl-open .fb-scopes { display: none !important; }
-.fm[data-mode="timeline"] .fb:not(.is-tl-open):not(.is-sheet) { display: none; }
-.fm[data-mode="timeline"] .fb.is-tl-open { z-index: 14; }
+/* in Timeline the timeline is already playing: no Play their life */
+.fm[data-mode="timeline"] .fb-play { display: none !important; }
 
 /* what sits at the bottom of the map rises above the bar */
 @media (min-width: 821px) {
     .fm.fb-on[data-mode="explore"] .fm-note { bottom: calc(var(--fb-space, 0px) + 8px); }
     .fm.fb-on[data-mode="explore"] .fm-edition { bottom: calc(var(--fb-space, 0px) + 8px); }
     .fm.fb-on[data-mode="explore"] .fm-compare-tools { bottom: calc(var(--fb-space, 0px) + 6px); }
+    .fm.fb-on[data-mode="timeline"] .fm-edition { bottom: calc(var(--fb-space, 0px) + 8px); }
     .fm-key-pill .fb-i { display: none; }
 }
 @media (min-width: 821px) and (max-width: 1180px) {
@@ -117,19 +117,6 @@
 .fb-keyclear { display: inline-block; margin: .1rem 0 .3rem; padding: .2rem .65rem; border: 1px solid var(--fm-gold-line); border-radius: 999px; background: var(--fm-paper); color: var(--fm-accent-deep); font-family: var(--font-accent); font-size: .88rem; cursor: pointer; }
 .fb-keyclear:hover { border-color: var(--fm-accent); }
 .fm .fb-keyclear[hidden] { display: none !important; }
-
-/* ------------------------------------------------------------------ the chip in the timeline's dock */
-.fb-dock { order: 3; margin-left: auto; display: flex; align-items: center; gap: 2px; min-width: 0; }
-.fb-dock[hidden] { display: none; }
-.fb-dock-b { display: inline-flex; align-items: center; gap: 8px; height: 38px; max-width: 320px; min-width: 0; padding: 0 14px 0 5px; border: 1px solid var(--fm-gold-soft); border-radius: 999px; background: var(--fm-paper); color: var(--fm-accent-deep); font-family: var(--font-accent); font-size: .95rem; cursor: pointer; transition: border-color .15s, background .15s, transform .14s var(--fb-ease); }
-.fb-dock-b:hover { border-color: var(--fm-accent); background: var(--h-paper, #fff7ea); }
-.fb-dock-b--idle { padding-left: 11px; }
-.fb-dock-b .fb-i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
-.fb-dock-b .av { width: 28px; height: 28px; }
-.fb-dock-k { font-family: var(--font-display); font-size: .56rem; letter-spacing: .16em; text-transform: uppercase; color: var(--fm-accent); }
-.fb-dock-n { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fb-dock-x { flex: none; width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--fm-muted); font-size: 1.4rem; line-height: 1; cursor: pointer; }
-.fb-dock-x:hover { color: var(--fm-accent); background: rgba(var(--h-accent-rgb, 139, 0, 0), .08); }
 
 /* ------------------------------------------------------------------ phones: one pill, then a sheet */
 @media (max-width: 820px) {
@@ -184,10 +171,6 @@
     .fb.is-sheet .fb-body { display: block; order: 3; position: relative; flex: 1; min-height: 0; overflow: auto; padding: 6px 14px calc(18px + env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; }
     .fb.is-sheet.fb-q .fb-body { display: none; }
     html.fb-sheet-open .st-launch, html.fb-sheet-open .st-tip, html.fb-sheet-open .sc-launch { opacity: 0 !important; pointer-events: none !important; }
-
-    /* in Timeline, the dock's own first row */
-    .fb-dock { order: -1; flex: 1 0 100%; margin: 0 0 4px; }
-    .fb-dock-b { flex: 1; max-width: none; height: 40px; }
 }
 
 /* ------------------------------------------------------------------ the sheet's lists and the family walk */
@@ -297,3 +280,63 @@ html.ft-open .st-launch, html.ft-open .st-tip, html.ft-open .sc-launch { opacity
     .fb, .fb *, .ft, .ft * { transition: none !important; animation: none !important; }
 }
 html.fse-reduce-motion .fb, html.fse-reduce-motion .fb *, html.fse-reduce-motion .ft, html.fse-reduce-motion .ft * { transition: none !important; animation: none !important; }
+
+/* ------------------------------------------------------------------ the map with the follow bar: fewer things on screen */
+/* "View as list" is not shown; it stays for the keyboard (the page's skip link and Tab reach it) and appears while focused */
+.fm.fb-on #listOpen:not(:focus) { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* in Timeline the key steps aside: the follow bar and the player say what is on the map */
+.fm.fb-on[data-mode="timeline"] .fm-key { display: none; }
+
+/* ------------------------------------------------------------------ the simpler player (Timeline with the follow bar) */
+.fm-tl.fm-tl--simple { display: flex; align-items: center; gap: 6px; padding: 8px 18px 8px 12px; }
+.fm-tl--simple .fm-tl-controls { display: contents; }
+.fm-tl--simple .fm-tl-opts, .fm-tl--simple .fm-tl-more { display: none !important; }
+.fm-tl--simple .fm-ctl { width: 34px; height: 34px; flex: none; transition: background .15s, border-color .15s, transform .14s var(--fb-ease, ease); }
+.fm-tl--simple .fm-ctl svg { width: 15px; height: 15px; }
+.fm-tl--simple .fm-ctl--play { width: 44px; height: 44px; }
+.fm-tl--simple .fm-ctl--play svg { width: 18px; height: 18px; }
+.fm-tl--simple .fm-ctl:active { transform: scale(.94); }
+.tl-where { flex: none; display: flex; flex-direction: column; align-items: center; min-width: 74px; margin: 0 6px 0 10px; line-height: 1; }
+.fm-tl--simple .fm-year { position: static; transform: none; font-size: 1.45rem; line-height: 1.05; }
+.tl-count { margin-top: 3px; font-family: var(--font-display); font-size: .58rem; letter-spacing: .12em; text-transform: uppercase; color: var(--fm-muted); white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
+.fm-tl--simple .fm-track { order: 6; flex: 1; min-width: 0; height: 52px; margin: 0 8px; }
+.fm-tl--simple .fm-speed { order: 7; flex: none; }
+.fm-tl--simple .fm-track-rail { top: 29px; height: 23px; }
+.fm-tl--simple .tk { top: -26px; z-index: 4; }   /* above the playhead, so the current event can be hovered and picked too */
+.fm-tl--simple .tk-dec i { height: 5px; }
+.fm-tl--simple .tk-dec.is-major i { height: 8px; }
+.fm-tl--simple .tk-dec b { top: 9px; font-size: .58rem; }
+.fm-tl--simple .fm-playhead { top: 6px; bottom: 12px; }
+.fm-tl--simple .fm-playhead::after { top: 17px; }
+.fm-tl--simple .fm-fan { bottom: 56px; }
+/* the hover over a tick: dark words on paper, big enough to read */
+.fm-tl--simple .fm-tip { bottom: 58px; width: 300px; background: var(--fm-paper); color: var(--fm-ink); border: 1px solid var(--fm-gold-line); border-radius: 10px; padding: .55rem .75rem; gap: .35rem; font-size: 1rem; line-height: 1.3; box-shadow: var(--fm-shadow-lift); animation: fb-tip .12s var(--fb-ease, ease) both; }
+.fm-tl--simple .fm-tip .gl { width: 15px; height: 15px; color: var(--fm-accent); vertical-align: -2px; }
+.fm-tl--simple .fm-tip b { font-family: var(--font-display); font-size: .7rem; font-weight: 600; letter-spacing: .05em; color: var(--fm-accent-deep); }
+.fm-tl--simple .fm-tip .chip-vp { color: var(--fm-accent); font-style: italic; }
+@keyframes fb-tip { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+/* a place's card opened by the player rises in gently */
+.fm.fb-on .fm-peek.is-auto { animation: fb-peek .26s var(--fb-ease, ease) both; }
+@keyframes fb-peek { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .fm-tl--simple .fm-tip, .fm.fb-on .fm-peek.is-auto { animation: none; } }
+html.fse-reduce-motion .fm-tl--simple .fm-tip, html.fse-reduce-motion .fm.fb-on .fm-peek.is-auto { animation: none; }
+
+@media (max-width: 820px) {
+    /* a phone: the map, what is happening (the card under it), the follow bar, and a two-row player */
+    .fm.fb-on[data-mode="timeline"] .fm-tools { display: none; }
+    .fm.fb-on[data-mode="timeline"] .fb:not(.is-sheet) { left: 12px; bottom: var(--fb-b, 10px); }
+    /* who is followed, said in words: "Following" over the name instead of the years */
+    .fm.fb-on[data-mode="timeline"] .fb-who-k { display: block; font-size: .52rem; }
+    .fm.fb-on[data-mode="timeline"] .fb-who-y { display: none; }
+    .fm-tl.fm-tl--simple { flex-wrap: wrap; row-gap: 0; padding: 6px 10px calc(4px + env(safe-area-inset-bottom, 0px)); }
+    .fm-tl--simple #tlRestart, .fm-tl--simple .fm-speed { display: none; }
+    .fm-tl--simple .fm-ctl { width: 42px; height: 42px; }
+    .fm-tl--simple .fm-ctl--play { width: 48px; height: 48px; }
+    .tl-where { flex: 1; align-items: flex-start; margin: 0 0 0 12px; }
+    .fm-tl--simple .fm-year { font-size: 1.4rem; }
+    .fm-tl--simple .fm-track { flex: 1 1 100%; height: 50px; margin: 2px 16px 0; }
+    /* the card under the map shows what is happening now; swipe it up (or tap its grip) for the picture and every event */
+    .fm.fb-on .fm-events:not(.is-open) { height: auto; max-height: 34%; }
+    .fm.fb-on .fm-events:not(.is-open) .fm-now { padding-top: .2rem; }
+    .fm.fb-on .fm-events:not(.is-open) .ec-media, .fm.fb-on .fm-events:not(.is-open) .ec-actions { display: none; }
+}

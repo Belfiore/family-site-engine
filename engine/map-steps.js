@@ -12,6 +12,16 @@
     var U = function () { return FM.util; };
 
     // ================================================================== shared event card
+    // what a record's picture is, in words: the source's own title when it names this record (most do), "The 1881 census"
+    // for a census kept as one collection, and plain "The original record" when nothing better is known
+    function recordWords(e) {
+        var D = FM.DATA, y = U().yearOf(e.dateStart);
+        var src = (e.sourceIds || []).map(function (id) { return D.sources[id]; }).filter(Boolean)[0] || null;
+        var L = function (v) { return v == null ? '' : String(I.localizeDisplay ? I.localizeDisplay(v) : v).trim(); };
+        var title = src ? L(src.title) : '', census = src && /census|1939 register/i.test(String(src.type || ''));
+        var what = title && !(census && y && title.indexOf(String(y)) < 0) ? title : census && y ? I.t('map.rec.census', { year: y }) : title || I.t('map.rec.generic');
+        return { what: what, src: src, srcTitle: title, srcRepo: src ? L(src.repository) : '' };
+    }
     function eventCard(e, opts) {
         opts = opts || {};
         var D = FM.DATA, pl = e.placeId ? D.places[e.placeId] : null;
@@ -22,8 +32,20 @@
         }).join('');
         var media = '';
         var img = pl && (pl.images || [])[0];
-        if (e.recordCrops && e.recordCrops.length) media = '<a class="record-link ec-media" href="images/records/' + esc(e.recordCrops[0]) + '"><img src="images/records/' + esc(e.recordCrops[0]) + '" alt="' + esc(e.summary) + '" loading="lazy"></a>';
-        else if (img) media = '<a class="record-link ec-media" href="' + esc(img.file) + '"><img src="' + esc(img.thumb || img.file) + '" alt="' + esc(img.caption) + '" loading="lazy"></a>';
+        // every picture says what it is: under it, in its alt, and in the viewer's "About this item"
+        if (e.recordCrops && e.recordCrops.length) {
+            var rw = recordWords(e), file = 'images/records/' + e.recordCrops[0];
+            var who = e.personIds.map(function (id) { return D.people[id] && D.people[id].displayName; }).filter(Boolean);
+            var item = { title: rw.what, description: who.length ? I.t('map.rec.showsWho', { who: who.slice(0, 3).join(' & '), text: e.summary }) : I.t('map.rec.shows', { text: e.summary }), date: U().dateLabel(e), place: pl ? pl.name : '',
+                         people: e.personIds.map(function (id) { var p = D.people[id]; return p ? { id: id, name: p.displayName } : null; }).filter(Boolean) };
+            if (rw.src) item.source = { title: rw.srcTitle, repository: rw.srcRepo };
+            media = '<figure class="ec-media"><a class="record-link" href="' + esc(file) + '"><img src="' + esc(file) + '" alt="' + esc(rw.what + '. ' + e.summary) + '" data-mv-item="' + esc(JSON.stringify(item)) + '" loading="lazy"></a>' +
+                    '<figcaption class="ec-cap"><span class="ec-cap-k">' + esc(I.t('map.rec.kicker')) + '</span>' + esc(rw.what) + '</figcaption></figure>';
+        } else if (img) {
+            var pitem = { title: img.caption || pl.name, description: [img.caption, img.credit && img.year ? img.credit + ', ' + img.year : img.credit].filter(Boolean).join('. '), place: pl.name };
+            media = '<figure class="ec-media"><a class="record-link" href="' + esc(img.file) + '"><img src="' + esc(img.thumb || img.file) + '" alt="' + esc(img.caption || pl.name) + '" data-mv-item="' + esc(JSON.stringify(pitem)) + '" loading="lazy"></a>' +
+                    '<figcaption class="ec-cap"><span class="ec-cap-k">' + esc(I.t('map.rec.place')) + '</span>' + esc(img.caption || pl.name) + '</figcaption></figure>';
+        }
         var conf = e.familyStatement ? 'family tradition' : e.confidence;
         var where = pl ? '<button type="button" class="ec-place" data-open-place="' + esc(pl.id) + '">' + esc(pl.name) + '</button>' + (pl.drawAs === 'area' ? ' <span class="ec-prec">' + esc(I.t('map.anArea')) + '</span>' : pl.drawAs === 'halo' ? ' <span class="ec-prec">' + esc(I.t('map.within', { distance: U().metresText(pl.uncertaintyMetres) })) + '</span>' : '')
                          : '<span class="ec-place ec-place--none">' + esc(I.t('map.placeUnknown')) + '</span>';

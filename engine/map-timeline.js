@@ -13,6 +13,10 @@
         period: false, scrubbing: false, scale: null, lastEdition: null, arcAnim: null
     };
     try { var saved = localStorage.getItem('fm-camera'); if (saved) T.camera = saved; } catch (e) { /* storage blocked */ }
+    // With the follow bar (map.followBar) the timeline is the simpler player: no options, the camera follows a little further out,
+    // the old map follows the year wherever there is one, and each place's card opens as the playhead reaches it.
+    function simple() { return !!FM.follow; }
+    function phone() { return !!(window.matchMedia && window.matchMedia('(max-width: 820px)').matches); }
 
     function yearOf(d) { return d ? +String(d).slice(0, 4) : null; }
     function dec(d) { // ISO date to decimal year
@@ -120,7 +124,7 @@
                 else groups.push({ px0: px, px1: px, items: [{ e: e, b: b }] });
                 if (e.dateEnd && e.dateEnd !== e.dateStart && (e.datePrecision === 'range' || e.datePrecision === 'quarter' || e.datePrecision === 'decade' || e.isVoyage)) {
                     var s0 = dec(e.dateStart), s1 = dec(e.dateEnd) + (e.isVoyage ? 0 : 1 / 365);
-                    var l = x(s0), r = x(s1);
+                    var l = x(s0), r = Math.min(100, x(s1));   // a range that runs past the last decade stops at the end of the track
                     html += '<span class="tk-bar' + (e.orkney ? ' is-orkney' : '') + '" data-bar="' + esc(e.id) + '" data-s="' + s0 + '" data-e="' + s1 + '" style="left:' + l + '%;width:' + Math.max(0.15, r - l) + '%"></span>';
                 }
             });
@@ -200,8 +204,10 @@
         $('playhead').setAttribute('aria-valuetext', String(Math.floor(t)));
         var yr = $('tlYear'), tw = $('track').offsetWidth || 800;
         yr.textContent = Math.floor(t);
-        var half = (yr.offsetWidth || 70) / 2;
-        yr.style.left = Math.max(half, Math.min(tw - half, pct / 100 * tw)) + 'px';
+        if (!simple()) {
+            var half = (yr.offsetWidth || 70) / 2;
+            yr.style.left = Math.max(half, Math.min(tw - half, pct / 100 * tw)) + 'px';
+        }
         Array.prototype.forEach.call($('rail').querySelectorAll('.tk-bar'), function (bar) { bar.classList.toggle('is-lit', t >= +bar.dataset.s - 1e-6 && t <= +bar.dataset.e + 1e-6); });
         if (T.period && FM.setThenEdition) {
             var b = T.beats[T.index], ll = b && b.places[0] && FM.DATA.places[b.places[0]] ? U().placeLL(FM.DATA.places[b.places[0]]) : null;
@@ -301,17 +307,42 @@
             if (FM.camera.following) FM.frameEngland(U().reduced() ? 0 : 1400);
             return;
         }
+        var out = simple() ? 0.8 : 0;
         if (b.voyage) {
-            FM.camera.frame({ points: pts, radius: radius }, { mode: T.camera === 'overview' ? 'overview' : 'follow', noJourney: true });
+            FM.camera.frame({ points: pts, radius: radius }, { mode: T.camera === 'overview' ? 'overview' : 'follow', noJourney: true, out: out });
             return;
         }
-        FM.camera.frame({ points: pts, radius: radius }, { mode: T.camera });
+        FM.camera.frame({ points: pts, radius: radius }, { mode: T.camera, out: out });
     }
     function pulse(b) {
         if (U().reduced()) return;
         setTimeout(function () {
             Array.prototype.forEach.call(document.querySelectorAll('.mk-wrap.is-current'), function (el) { el.classList.remove('is-pulse'); void el.offsetWidth; el.classList.add('is-pulse'); });
         }, 400);
+    }
+
+    // the place's card on the map, once the camera has stopped (a long journey stops twice). Not on a phone: there the
+    // card under the map says what is happening, and the map stays clear.
+    var peekGen = 0;
+    function autoPeek(b) {
+        if (!simple()) return;
+        var g = ++peekGen;
+        U().hidePeek();
+        if (phone() || !b || !b.places.length || !FM.map) return;
+        var pid = b.voyage ? (b.voyage.toPlaceId || b.places[0]) : b.places[0];
+        var map = FM.map, tries = 0;
+        var show = function () { if (g === peekGen && T.active && !T.scrubbing && T.beats[T.index] === b) U().peekPlace(pid); };
+        var still = function () {
+            if (g !== peekGen) return;
+            if (map.isMoving() && tries++ < 4) map.once('moveend', function () { setTimeout(still, 140); });
+            else show();
+        };
+        setTimeout(still, 160);
+    }
+    // where the story is: the year and "12 of 48", in the bar
+    function renderWhere() {
+        var c = $('tlCount'); if (!c) return;
+        c.textContent = T.beats.length ? I.t('map.tlStep', { i: Math.max(0, T.index) + 1, n: T.beats.length }) : '';
     }
 
     // ================================================================== player wiring
@@ -327,6 +358,8 @@
         animateArc(b, Math.max(1200, (player ? player.dwellFor(step) / player.speed : 4000) * 0.8));
         frameBeat(b, ctx && ctx.scrub);
         pulse(b);
+        renderWhere();
+        if (!(ctx && ctx.scrub)) autoPeek(b);
         var first = b.events[0];
         U().announce(U().dateLabel(first) + '. ' + b.events.map(function (e) { return e.summary; }).join(' '));
         FM.writeURL();
@@ -383,7 +416,7 @@
         $('tlAll').addEventListener('change', function () { T.showAll = this.checked; U().refreshOverlays(); });
         $('tlPeriod').addEventListener('change', function () {
             T.period = this.checked;
-            if (T.period) { if (!(window.FM_CONFIG || {}).MAPTILER_KEY) { U().note(I.t('map.periodNeedsKey')); this.checked = false; T.period = false; return; } U().setStyle('then'); }
+            if (T.period) { if (!U().hasMapKey()) { U().note(I.t('map.periodNeedsKey')); this.checked = false; T.period = false; return; } U().setStyle('then'); }
         });
         $('tlCamera').value = T.camera;
         $('tlCamera').addEventListener('change', function () { T.camera = this.value; try { localStorage.setItem('fm-camera', T.camera); } catch (e) { /* blocked */ } FM.camera.following = true; FM.camera.resetOverview(); $('followAgain').hidden = true; var s = player.current(); if (s) frameBeat(s.beat); FM.writeURL(); });
@@ -438,7 +471,7 @@
             T.scrubbing = true;
             setTime(t);
             var i = nearestBeat(t);
-            if (i !== T.index) { T.index = i; showBeat(T.beats[i]); highlightList(); drawTrails(); }
+            if (i !== T.index) { T.index = i; showBeat(T.beats[i]); highlightList(); drawTrails(); renderWhere(); U().hidePeek(); }
         }
         $('playhead').addEventListener('pointerdown', function (e) { drag = true; T.wasPlaying = player.playing; player.pause(); this.setPointerCapture(e.pointerId); e.preventDefault(); });
         $('rail').addEventListener('pointerdown', function (e) { if (e.target.closest('.tk')) return; drag = true; T.wasPlaying = player.playing; player.pause(); scrubTo(tAt(e.clientX)); $('playhead').setPointerCapture && $('playhead').setPointerCapture(e.pointerId); });
@@ -493,8 +526,8 @@
         var tip = $('tlTip');
         tip.innerHTML = g.items.slice(0, 8).map(function (it) { return '<span>' + glyph(it.e.type) + ' <b>' + esc(U().dateLabel(it.e)) + '</b> ' + it.e.personIds.map(function (id) { var q = FM.DATA.people[id]; return esc(String(q.knownAs || '').trim() || q.givenNames || q.displayName) + FM.rel.chip(id); }).join(', ') + '</span>'; }).join('') + (g.items.length > 8 ? '<span>and ' + (g.items.length - 8) + ' more</span>' : '');
         tip.hidden = false;
-        var r = tk.getBoundingClientRect(), tr = $('track').getBoundingClientRect();
-        tip.style.left = Math.max(4, Math.min(tr.width - 260, r.left - tr.left - 60)) + 'px';
+        var r = tk.getBoundingClientRect(), tr = $('track').getBoundingClientRect(), tw = tip.offsetWidth || 250;
+        tip.style.left = Math.max(4, Math.min(tr.width - tw - 10, r.left - tr.left - 60)) + 'px';
     }
 
     // ================================================================== the mode
@@ -509,8 +542,11 @@
         if (!$('panel').hidden) U().closePanel({ silent: true, keepPerson: true });
         U().clearPersonPath();
         if (st.speed) T.speed = +st.speed || 1;
-        if (st.camera) T.camera = st.camera;
-        if (st.pace === 'real') { T.real = true; $('tlReal').checked = true; }
+        if (simple()) setupSimple();
+        else {
+            if (st.camera) T.camera = st.camera;
+            if (st.pace === 'real') { T.real = true; $('tlReal').checked = true; }
+        }
         $('tlCamera').value = T.camera;
         renderSpeed();
         player.speed = T.speed;
@@ -521,8 +557,35 @@
         setTimeout(function () { measure(); renderTrack(); highlightList(); setTime(T.time || (T.beats[0] ? T.beats[0].t : 0), { noMarkers: true }); }, 60);
     }
     function measure() { var h = $('timeline').offsetHeight; if (h) $('fm').style.setProperty('--fm-tl-h', h + 'px'); }
+    // the simpler player (with the follow bar): the options are set, not offered. Old links that asked for a camera or the
+    // real pace play as everyone else's does.
+    var whereMade = false;
+    function setupSimple() {
+        T.camera = 'follow'; T.real = false; T.trails = true; T.showAll = false;
+        $('tlCamera').value = 'follow'; $('tlReal').checked = false; $('tlTrails').checked = true; $('tlAll').checked = false;
+        $('timeline').classList.add('fm-tl--simple');
+        if (!whereMade) {
+            whereMade = true;
+            var w = document.createElement('div'), yr = $('tlYear');
+            w.className = 'tl-where';
+            yr.removeAttribute('style');
+            w.appendChild(yr);
+            var c = document.createElement('span'); c.className = 'tl-count'; c.id = 'tlCount';
+            w.appendChild(c);
+            $('timeline').querySelector('.fm-tl-controls').insertBefore(w, $('tlSpeed'));
+        }
+        // the old map follows the year wherever the site has one; the style chosen before comes back afterwards
+        T.period = U().oldMaps();
+        $('tlPeriod').checked = T.period;
+        T.styleBefore = null;
+        if (T.period && FM.state.style !== 'then') { T.styleBefore = FM.state.style; try { U().setStyle('then', { silent: true }); } catch (e) { T.styleBefore = null; } }
+    }
     function leave() {
         T.active = false;
+        peekGen++;
+        U().hidePeek();
+        if (T.styleBefore && FM.state.style === 'then') { try { U().setStyle(T.styleBefore, { silent: true }); } catch (e) { /* the map is going */ } }
+        T.styleBefore = null;
         if (player) player.pause();
         if (T.arcAnim) cancelAnimationFrame(T.arcAnim);
         $('timeline').hidden = true; $('tlPanel').hidden = true; $('followAgain').hidden = true;
@@ -536,7 +599,7 @@
         enter: enter, leave: leave,
         urlState: function () {
             var b = T.beats[T.index];
-            return { event: b ? b.events[0].id : null, speed: T.speed !== 1 ? T.speed : null, camera: T.camera !== 'follow' ? T.camera : null, playing: player && player.playing ? 1 : null, pace: T.real ? 'real' : null };
+            return { event: b ? b.events[0].id : null, speed: T.speed !== 1 ? T.speed : null, camera: T.camera !== 'follow' && !simple() ? T.camera : null, playing: player && player.playing ? 1 : null, pace: T.real && !simple() ? 'real' : null };
         },
         applyState: function (st) { if (st.event) { var i = T.beats.findIndex(function (b) { return b.events.some(function (e) { return e.id === st.event; }); }); if (i >= 0) player.goTo(i); } }
     });
