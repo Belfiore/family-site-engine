@@ -5,8 +5,9 @@
  *     chosen by year (the same editions the map has always used).
  *   Ireland: Bartholomew's quarter-inch map of 1940, also from the National Library of Scotland
  *     through MapTiler (uk-baire250k1940). The box is that layer's own bounds.
- *   United States: USGS historical topographic maps, the sheet from about 1900 (1890 to 1910).
- *     The browser still has to ask the service whether a sheet exists: a place with none is not covered.
+ *   United States: USGS historical topographic maps. A sheet from 1890 to 1910 is preferred, the one
+ *     closest to 1900. When that window has none, the oldest historical sheet is used and its year
+ *     is named. The browser still asks the service: a place with no historical sheet at all is not covered.
  *
  * Italy and Canada have no free, stable vintage tile service that returns a real old map over the
  * towns the families come from, so a place there is not covered. A modern map is never used as Then.
@@ -37,10 +38,11 @@
     // the sheet when it also falls on Great Britain itself.
     var OS_BOX = [-9.257287, 49.849456, 2.127704, 60.89107];
     var IRELAND = { id: 'uk-baire250k1940', nameKey: 'map.ed.baire1940', kind: 'nls', credit: 'nls', needsCheck: false, from: 0, to: 3000 };
-    // The mosaic that prefers a sheet from about 1900. The same rule is the coverage query.
+    // The mosaic that prefers a sheet from about 1900. A later year uses its own mosaic, built in mosaicFor.
     var USGS_WHERE = 'Year>=1890 AND Year<=1910';
     var USGS_MOSAIC = '{"mosaicMethod":"esriMosaicAttribute","sortField":"Year","sortValue":"1900","where":"' + USGS_WHERE + '"}';
     var USGS_BASE = 'https://historical1.arcgis.com/arcgis/rest/services/USGS_Historical_Topographic_Maps/ImageServer';
+    // needsCheck: the browser asks which sheet, if any, covers the point. The name and the year are filled in after that.
     var USGS = { id: 'usgs-1900', nameKey: 'map.ed.usgs1900', kind: 'usgs', credit: 'usgs', needsCheck: true, from: 1890, to: 1910 };
     var MERCATOR = 20037508.342789244;
 
@@ -75,7 +77,7 @@
         return lat >= 49.85 && lat <= 60.92 && lng >= -8.65 && lng <= 1.82;
     }
     // A wide box around the United States, including Alaska and Hawaii. Canada and Mexico overlap
-    // the edges. needsCheck is what keeps Then off where the 1900 sheet does not exist.
+    // the edges. needsCheck is what keeps Then off where the service has no historical sheet.
     function inUnitedStates(lat, lng) {
         if (lat >= 54 && lat <= 71.5 && lng >= -170 && lng <= -130) return true;
         if (lat >= 18.8 && lat <= 22.3 && lng >= -160.3 && lng <= -154.7) return true;
@@ -125,12 +127,50 @@
         return null;
     }
 
+    // Every sheet year at this point. Ordered by year, so the oldest is first. A point's sheets fit in
+    // one answer (the service returns a thousand at most, and a town has a few dozen).
     function usgsCoverageUrl(lat, lng) {
         return USGS_BASE + '/query?geometry=' + encodeURIComponent(lng + ',' + lat) +
-            '&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&where=' +
-            encodeURIComponent(USGS_WHERE) + '&returnCountOnly=true&f=json';
+            '&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects' +
+            '&outFields=Year&orderByFields=Year&returnGeometry=false&f=json';
     }
-    function usgsTileUrl(z, x, y) {
+    function yearNum(value) {
+        var n = +value;
+        if (value == null || value === '' || !isFinite(n)) return null;
+        n = Math.round(n);
+        return n >= 1000 && n <= 9999 ? n : null;
+    }
+    // The sheet to show, from the coverage answer. A year inside 1890 to 1910 wins, and the mosaic
+    // then picks the one closest to 1900. Otherwise the oldest year. Nothing when the service has no sheet.
+    function usgsPick(answer) {
+        var list = null;
+        if (Array.isArray(answer)) list = answer;
+        else if (answer && Array.isArray(answer.features)) {
+            list = answer.features.map(function (f) {
+                var a = f && f.attributes;
+                return a && (a.Year != null ? a.Year : a.year);
+            });
+        }
+        if (!list) return null;
+        var oldest = null, inWindow = false;
+        for (var i = 0; i < list.length; i++) {
+            var y = yearNum(list[i]);
+            if (y == null) continue;
+            if (y >= 1890 && y <= 1910) inWindow = true;
+            if (oldest == null || y < oldest) oldest = y;
+        }
+        if (inWindow) return { id: 'usgs-1900', year: 1900, about: true, mode: 'near1900' };
+        if (oldest == null) return null;
+        return { id: 'usgs-' + oldest, year: oldest, about: false, mode: String(oldest) };
+    }
+    // near1900 keeps the 1890 to 1910 mosaic. Any other mode must be a four-digit year, or it is refused.
+    function mosaicFor(mode) {
+        if (mode == null || mode === 'near1900') return USGS_MOSAIC;
+        var y = String(mode);
+        if (!/^[0-9]{4}$/.test(y)) return USGS_MOSAIC;
+        return '{"mosaicMethod":"esriMosaicAttribute","sortField":"Year","sortValue":"' + y + '","where":"Year=' + y + '"}';
+    }
+    function usgsTileUrl(z, x, y, mode) {
         var n = Math.pow(2, z);
         var span = (2 * MERCATOR) / n;
         var west = -MERCATOR + x * span;
@@ -140,11 +180,12 @@
         var bbox = [west, south, east, north].map(function (v) { return v.toFixed(3); }).join(',');
         return USGS_BASE + '/exportImage?bbox=' + bbox +
             '&bboxSR=3857&imageSR=3857&size=512,512&format=png&f=image&interpolation=RSP_BilinearInterpolation&mosaicRule=' +
-            encodeURIComponent(USGS_MOSAIC);
+            encodeURIComponent(mosaicFor(mode));
     }
 
     return {
         sheet: sheet,
+        usgsPick: usgsPick,
         usgsCoverageUrl: usgsCoverageUrl,
         usgsTileUrl: usgsTileUrl,
         USGS_WHERE: USGS_WHERE,

@@ -48,6 +48,30 @@ CASES = [
     [{'lat': 49.494, 'lng': 0.108, 'country': 'France'}, 1900, None],
 ]
 
+# A coverage answer and the sheet id it must produce. ~1900 means the 1890 to 1910 window, kept as "about 1900".
+def _years(*years):
+    return {'features': [{'attributes': {'Year': y}} for y in years]}
+
+
+PICKS = [
+    [_years(1893, 1906, 1884, 1924), 'usgs-1900~1900'],
+    [_years(1890), 'usgs-1900~1900'],
+    [_years(1910, 1952), 'usgs-1900~1900'],
+    [_years(1889, 1911), 'usgs-1889:1889'],
+    [_years(1884), 'usgs-1884:1884'],
+    [_years(1926, 1956, 1985), 'usgs-1926:1926'],
+    [_years(1952), 'usgs-1952:1952'],
+    [_years(1944, 1960), 'usgs-1944:1944'],
+    [_years(1919), 'usgs-1919:1919'],
+    [_years(1937), 'usgs-1937:1937'],
+    [_years(1945), 'usgs-1945:1945'],
+    [_years(1921), 'usgs-1921:1921'],
+    [{'features': [{'attributes': {'Year': '1919'}}]}, 'usgs-1919:1919'],
+    [{'features': []}, None],
+    [{'features': [{'attributes': {}}, {'attributes': {'Year': None}}]}, None],
+    [{'error': {'code': 400, 'message': 'no'}}, None],
+]
+
 
 def run_build(site, out):
     p = subprocess.run([sys.executable, os.path.join(ROOT, 'build', 'build_site.py'), '--site', site, '--out', out],
@@ -68,23 +92,46 @@ class TestSheet(unittest.TestCase):
         script = (
             "const H = require(process.argv[1]);\n"
             "const cases = JSON.parse(process.argv[2]);\n"
+            "const picks = JSON.parse(process.argv[3]);\n"
             "const out = cases.map(function (c) {\n"
             "  const s = H.sheet(c[0], c[1]);\n"
             "  return s ? s.id + (s.needsCheck ? '*' : '') : null;\n"
             "});\n"
-            "const url = H.usgsTileUrl(12, 1205, 1540);\n"
-            "process.stdout.write(JSON.stringify({ out: out, mosaic: url.indexOf(encodeURIComponent(H.USGS_MOSAIC)) >= 0,\n"
-            "  key: /[?&]key=/.test(url), where: H.usgsCoverageUrl(40.911, -73.782).indexOf('Year') >= 0 }));\n"
+            "const picked = picks.map(function (p) {\n"
+            "  const s = H.usgsPick(p[0]);\n"
+            "  return s ? s.id + (s.about ? '~1900' : ':' + s.year) : null;\n"
+            "});\n"
+            "const near = H.usgsTileUrl(12, 1205, 1540, 'near1900');\n"
+            "const later = H.usgsTileUrl(12, 1205, 1540, '1926');\n"
+            "const bad = H.usgsTileUrl(12, 1205, 1540, 'Year=1 OR 1=1');\n"
+            "const cover = H.usgsCoverageUrl(40.911, -73.782);\n"
+            "function decoded(url) { try { return decodeURIComponent(url); } catch (e) { return url; } }\n"
+            "process.stdout.write(JSON.stringify({\n"
+            "  out: out, picked: picked,\n"
+            "  nearMosaic: near.indexOf(encodeURIComponent(H.USGS_MOSAIC)) >= 0,\n"
+            "  laterYear: decoded(later).indexOf('Year=1926') >= 0,\n"
+            "  laterWindow: decoded(later).indexOf('1890') >= 0,\n"
+            "  badSafe: bad.indexOf(encodeURIComponent(H.USGS_MOSAIC)) >= 0,\n"
+            "  key: /[?&]key=/.test(near) || /[?&]key=/.test(later) || /[?&]key=/.test(cover),\n"
+            "  service: near.indexOf('USGS_Historical_Topographic_Maps') >= 0 && later.indexOf('USGS_Historical_Topographic_Maps') >= 0,\n"
+            "  where: cover.indexOf('Year') >= 0 && cover.indexOf('1890') < 0 && cover.indexOf('returnCountOnly') < 0\n"
+            "}));\n"
         )
-        r = subprocess.run([node, '-e', script, os.path.join(ROOT, 'engine', 'historic-maps.js'), json.dumps(CASES)],
+        r = subprocess.run([node, '-e', script, os.path.join(ROOT, 'engine', 'historic-maps.js'), json.dumps(CASES), json.dumps(PICKS)],
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         got = json.loads(r.stdout)
         for case, answer in zip(CASES, got['out']):
             self.assertEqual(answer, case[2], case)
-        self.assertTrue(got['mosaic'], 'the USGS tile asks for the 1900 mosaic')
+        for pick, answer in zip(PICKS, got['picked']):
+            self.assertEqual(answer, pick[1], pick[0])
+        self.assertTrue(got['nearMosaic'], 'a 1900 place still asks for the 1900 mosaic')
+        self.assertTrue(got['laterYear'], 'a later sheet asks for that year')
+        self.assertFalse(got['laterWindow'], 'a later sheet is not limited to 1890-1910')
+        self.assertTrue(got['badSafe'], 'a mode that is not a year stays on the 1900 mosaic')
         self.assertFalse(got['key'], 'the USGS tile must not carry a key')
-        self.assertTrue(got['where'])
+        self.assertTrue(got['service'], 'Then stays on the USGS historical service')
+        self.assertTrue(got['where'], 'the coverage query asks for every year, not only 1890 to 1910')
 
 
 class TestBuild(unittest.TestCase):

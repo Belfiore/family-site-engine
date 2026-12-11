@@ -4,6 +4,7 @@
  *   SHOTS=dir node tests/check-historic-maps.js    also saves screenshots to dir
  *
  * Needs Node 18 or later and Playwright with Chromium. The USGS query is answered here, not on the network.
+ * New Rochelle has a sheet from 1890 to 1910. Springfield has none until 1926. Prairie has none at all.
  * Only the made-up sample family (sample/) is used. The MapTiler value in the fixture is not a real key.
  */
 const fs = require('fs'), path = require('path'), http = require('http'), cp = require('child_process');
@@ -56,6 +57,8 @@ function place(id, name, lat, lng, country) {
     const places = JSON.parse(fs.readFileSync(placesPath, 'utf8'));
     places.places.push(
         place('new-rochelle', 'New Rochelle', 40.911, -73.782, 'United States'),
+        place('springfield', 'Springfield', 43.298, -72.482, 'United States'),
+        place('prairie', 'Prairie', 44.5, -100.1, 'United States'),
         place('dublin', 'Dublin', 53.349, -6.261, 'Ireland'),
         place('naples', 'Naples', 40.852, 14.268, 'Italy'),
         place('montreal', 'Montreal', 45.501, -73.567, 'Canada')
@@ -63,16 +66,21 @@ function place(id, name, lat, lng, country) {
     fs.writeFileSync(placesPath, JSON.stringify(places));
 
     const srv = await serve(out);
+    const mosaics = [];
     const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     await ctx.route(/https?:\/\//, route => {
         const url = route.request().url();
         if (url.startsWith(srv.url)) return route.continue();
         if (/USGS_Historical_Topographic_Maps/.test(url) && /\/query/.test(url)) {
-            const count = url.indexOf('40.911') >= 0 ? 4 : 0;
-            return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: count }) });
+            // New Rochelle has an 1890 to 1910 sheet (and older and later ones). Springfield's earliest is 1926.
+            let years = [];
+            if (url.indexOf('40.911') >= 0) years = [1888, 1897, 1906, 1924];
+            else if (url.indexOf('43.298') >= 0) years = [1926, 1956, 1985];
+            return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ features: years.map(y => ({ attributes: { Year: y } })) }) });
         }
         if (/historical1\.arcgis\.com/.test(url) && /exportImage/.test(url)) {
+            mosaics.push(decodeURIComponent(url));
             return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
         }
         return route.abort();
@@ -93,6 +101,16 @@ function place(id, name, lat, lng, country) {
             const ed = document.getElementById('edition');
             return { disabled: b.disabled, title: b.title || '', edition: ed && !ed.hidden ? ed.textContent : '' };
         });
+    }
+    async function waitMosaic(pred, label) {
+        const start = Date.now();
+        while (Date.now() - start < 10000) {
+            const hit = mosaics.filter(pred).pop();
+            if (hit) return hit;
+            await new Promise(r => setTimeout(r, 50));
+        }
+        check(false, label, mosaics.join(' | '));
+        return '';
     }
 
     section('Great Britain keeps the year edition');
@@ -124,7 +142,33 @@ function place(id, name, lat, lng, country) {
     await page.waitForFunction(() => { const e = document.getElementById('edition'); return e && !e.hidden && /1900/.test(e.textContent); }, null, { timeout: 10000 });
     t = await thenButton();
     check(/USGS/.test(t.edition) && /1900/.test(t.edition) && /Geological Survey/.test(t.edition), 'New Rochelle names the USGS sheet', t.edition);
+    check(!/1888/.test(t.edition), 'an older sheet does not replace the about 1900 label', t.edition);
+    const nr = await waitMosaic(u => /Year>=1890 AND Year<=1910/.test(u) && /"sortValue":"1900"/.test(u), 'New Rochelle requests the sheet closest to 1900');
+    check(/USGS_Historical_Topographic_Maps/.test(nr) && !/openfreemap|maptiler/i.test(nr), 'New Rochelle stays on the USGS historical service', nr);
     await shot('new-rochelle-then');
+
+    section('A place with no 1890 to 1910 sheet uses the oldest USGS sheet');
+    await openPlace('springfield');
+    await page.waitForFunction(() => { const b = document.querySelector('#panelBody .pn-tn [data-style-set="then"]'); return b && !b.disabled; }, null, { timeout: 10000 });
+    t = await thenButton();
+    check(!t.disabled, 'Springfield offers Then once a later sheet is known', t.title);
+    await page.click('#panelBody .pn-tn [data-style-set="then"]');
+    await page.waitForFunction(() => { const e = document.getElementById('edition'); return e && !e.hidden && /1926/.test(e.textContent); }, null, { timeout: 10000 });
+    t = await thenButton();
+    check(/USGS/.test(t.edition) && /1926/.test(t.edition) && !/about 1900/.test(t.edition), 'Springfield names 1926, not about 1900', t.edition);
+    const sp = await waitMosaic(u => /"where":"Year=1926"/.test(u), 'Springfield requests the 1926 sheet');
+    check(/USGS_Historical_Topographic_Maps/.test(sp) && !/Year>=1890/.test(sp) && !/openfreemap|maptiler/i.test(sp), 'Springfield does not fall back to a modern map', sp);
+    await shot('springfield-then');
+
+    section('A United States place with no historical sheet leaves Then off');
+    await openPlace('prairie');
+    await page.waitForFunction(() => {
+        const b = document.querySelector('#panelBody .pn-tn [data-style-set="then"]');
+        return b && b.disabled && /do not cover this place/.test(b.title || '');
+    }, null, { timeout: 10000 });
+    t = await thenButton();
+    check(t.disabled && /do not cover this place/.test(t.title), 'Prairie leaves Then off', t.title);
+    await shot('prairie-no-then');
 
     section('Italy, Canada and France do not offer Then');
     for (const [id, label] of [['naples', 'Naples'], ['montreal', 'Montreal'], ['le-havre', 'Le Havre']]) {
