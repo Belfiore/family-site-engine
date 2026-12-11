@@ -293,6 +293,11 @@ function serve(dir) {
         await page.waitForTimeout(400);
         const badge = await page.evaluate(() => [...document.querySelectorAll('.badge--assoc')].map(b => b.textContent.trim()));
         check(badge.some(b => /Business associate\. Not family/.test(b)), 'the place panel says "Business associate. Not family"', badge.join(' | '));
+        const sv = await page.evaluate(() => {
+            const btn = document.querySelector('#panel [data-sv], #panel [data-sv-link]');
+            return { has: !!btn, text: btn ? btn.textContent.trim() : '', saysNone: /No Street View/i.test(document.body.textContent) };
+        });
+        check(sv.has && sv.text === 'Street View' && !sv.saysNone, 'a pin with streetView data offers Street View and does not say there is none', JSON.stringify(sv));
         const susan = await page.$$eval('#listView .lv-people', xs => xs.some(x => /Susan Hartley/.test(x.textContent)));
         check(susan, 'living people are on the map like anyone else');
         const filled = await page.evaluate(() => {

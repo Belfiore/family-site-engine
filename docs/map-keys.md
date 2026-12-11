@@ -29,7 +29,7 @@ Create the accounts and keys yourself: they are agreements between you and the p
 
 ## The build-time Street View key
 
-`tools/streetview-viewpoints.mjs` asks Google where the nearest panorama to each place is. It needs a third key, used only on your own machine:
+`tools/streetview-viewpoints.mjs` writes a `streetView` object for every map pin that does not have one, then asks Google where the nearest panorama to that pin is. It needs a third key, used only on your own machine:
 
 1. In the same Google Cloud project, enable the **Street View Static API**.
 2. Create another API key, restricted to the **Street View Static API** only, with no website restriction (the command does not send one).

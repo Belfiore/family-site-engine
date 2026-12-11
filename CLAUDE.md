@@ -81,6 +81,7 @@ node tests/check-visitor.js             # SHOTS=dir saves screenshots
 node tests/check-access.js              # SHOTS=dir for screenshots, VIDEO=dir for recordings of the first visit
 node tests/check-i18n.js                # the switcher, German dates, translated fields; SHOTS=dir for screenshots
 node tests/check-map-relations.js       # the map's Relationships to, no Street View message, source card and drawer; SHOTS=dir
+node tests/check-streetview.js          # every map pin has a streetView object; the viewpoint tool fills a pin that has none
 node tests/check-kinship.js             # kinship.js and archive-kin.js give the same answers as before for every pair; SIZE=400 adds a bigger made-up family
 node tests/check-map-follow.js          # the map's Follow a person: only the followed people's pins, chips and counts; SHOTS=dir
 node tests/check-map-follow-bar.js      # the follow bar (map.followBar): the bar, the tree overlay, the phone sheet, privacy, reduced motion; SHOTS=dir
@@ -198,7 +199,9 @@ Optional (`language`, default English only). Full design in `docs/languages.md`.
 - **Kinship keeps its work, and the answers never change.** `FamilyKinship.create(D)` and `ArchiveKin.create(list)` keep each person's ancestors and the search out from each person, so a site's check over every pair takes seconds. When several chains are equally short, the one chosen is fixed (nearest first, then the order of the people, then parents, children, spouses). A change to how they work out an answer must keep `node tests/check-kinship.js` passing, which compares them with the frozen copies in `tests/kinship_reference/` for every pair; change those copies only when an answer is meant to change, and say so in the PR.
 - **One choice.** "Relationships to" is one person id in `localStorage` `tc_viewpoint`, read and written through `FamilyKinship.viewpoint`. A visitor's own answer (`visitor.enabled`) overrides it and is never written to it. Nothing chosen means the map adds nothing.
 - **Sources show only what they hold.** `source-preview.js` makes no link, thumbnail or summary the source does not have. A source with neither `file` nor `url` is plain text. See `docs/source-preview.md`.
-- **A place without Street View says nothing.** No message, no empty button.
+- **Every map pin has Street View data.** A place with coordinates (`lat` and `lng`) is drawn on the map, and it must have a `streetView` object. `build/validate.py` stops the build if that object is missing or null. A place with no coordinates may leave it null. `tools/streetview-viewpoints.mjs` writes the object for a pin that has none, from the pin's coordinates, and looks up a panorama when the key is in the environment. See `docs/map.md`.
+- **A place without Street View says nothing.** No message, no empty button. If Google has no imagery, the object stays and the page does not announce the gap.
+
 ## Page toggles, Stories and the settings page
 
 Docs: `docs/site-config.md#pages`, `docs/stories.md`, `docs/admin.md`. What to keep true when changing them:

@@ -1336,6 +1336,48 @@
    ],
    "description": "Something that happened at this place."
   },
+  "streetView": {
+   "type": "object",
+   "description": "Where Street View looks. A place with lat and lng must have one of these. panoLat, panoLng and heading stay null until a panorama is looked up. checked stays false until someone has looked at the view.",
+   "properties": {
+    "targetLat": {
+     "type": ["number", "null"]
+    },
+    "targetLng": {
+     "type": ["number", "null"]
+    },
+    "panoLat": {
+     "type": ["number", "null"]
+    },
+    "panoLng": {
+     "type": ["number", "null"]
+    },
+    "heading": {
+     "type": ["number", "null"]
+    },
+    "pitch": {
+     "type": ["number", "null"]
+    },
+    "fov": {
+     "type": ["number", "null"]
+    },
+    "captureDate": {
+     "type": ["string", "null"]
+    },
+    "subject": {
+     "type": ["string", "null"]
+    },
+    "caption": {
+     "type": ["string", "null"]
+    },
+    "checked": {
+     "type": ["boolean", "null"]
+    },
+    "method": {
+     "type": ["string", "null"]
+    }
+   }
+  },
   "place": {
    "type": "object",
    "properties": {
@@ -1504,9 +1546,10 @@
      "type": "array"
     },
     "streetView": {
+     "description": "The viewpoint. A place with lat and lng is a map pin and must have this object; the build stops if it is missing or null. A place with no coordinates may leave it null.",
      "anyOf": [
       {
-       "type": "object"
+       "$ref": "#/$defs/streetView"
       },
       {
        "type": "null"

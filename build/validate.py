@@ -45,6 +45,13 @@ def type_ok(v, t):
     return isinstance(v, TYPES[t])
 
 
+def is_map_pin(pl):
+    """A place the map draws: it has coordinates. tools/streetview-viewpoints.mjs (isMapPin) uses the same test.
+    A place with no lat or lng is not a pin, so it may leave streetView null."""
+    if not isinstance(pl, dict): return False
+    return type_ok(pl.get('lat'), 'number') and type_ok(pl.get('lng'), 'number')
+
+
 class Checker:
     """The parts of JSON Schema the engine's schemas use: type, enum, const, pattern, required, properties,
     additionalProperties, items, anyOf, maxItems and $ref to #/$defs."""
@@ -232,9 +239,14 @@ def validate_site(site, cfg):
                            'it' if one else 'them', 'it' if len(unplaced_places) == 1 else 'them'))
     if ldoc:
         for pl in ldoc.get('places') or []:
+            if not isinstance(pl, dict): continue
             for e in pl.get('events') or []:
                 for o in e.get('personIds') or []:
                     if o not in by: errors.append('places.json %s: event %s names %s, who is not in people.json' % (pl.get('id'), e.get('id'), o))
+            # every place the map draws needs a streetView object (docs/map.md). The page still says nothing
+            # when there is no imagery: this only requires the data, and it does not invent a panorama.
+            if has_map and is_map_pin(pl) and not isinstance(pl.get('streetView'), dict):
+                errors.append('places.json %s: a map pin with coordinates needs a streetView object' % pl.get('id'))
     import media                  # data/assets.json, only for a site that has one
     me, mw = media.check(site, cfg, by, sources, places if ldoc is not None else None)
     errors += me

@@ -310,6 +310,41 @@ class TestBuildChanges(unittest.TestCase):
         self.assertIn('Die Orte werden noch gesammelt.', js)
         self.assertIn('No places are on the map yet.', read(os.path.join(self.out, 'engine', VERSION, 'map-data.js')))
 
+    def test_a_map_pin_needs_a_street_view_object(self):
+        # a place with coordinates is a pin, whatever drawAs it uses. Missing or null streetView stops the build.
+        self.assertTrue(all(validate.is_map_pin(p) for p in jload(self.site.path('data', 'places.json'))['places']))
+        self.assertFalse(validate.is_map_pin({'lat': None, 'lng': 1}))
+        self.assertFalse(validate.is_map_pin({'lat': 1, 'lng': None}))
+        self.assertFalse(validate.is_map_pin({'lat': 1}))
+        self.assertFalse(validate.is_map_pin({'lat': True, 'lng': 1}))
+        self.assertFalse(validate.is_map_pin({'lat': '51.5', 'lng': 0}))
+        self.assertTrue(validate.is_map_pin({'lat': 0, 'lng': 0}))
+
+        def drop(d):
+            d['places'][0]['streetView'] = None
+            del d['places'][1]['streetView']
+            d['places'].append({'id': 'not-on-the-map', 'name': 'A place with no coordinates', 'lat': None, 'lng': None,
+                                'streetView': None, 'events': []})
+        self.site.edit_json('data/places.json', drop)
+        cfg = sitecfg.load(self.site.dir)
+        errs = validate.validate_site(self.site.dir, cfg)['errors']
+        self.assertIn('places.json leeds: a map pin with coordinates needs a streetView object', errs)
+        self.assertIn('places.json bradford: a map pin with coordinates needs a streetView object', errs)
+        self.assertFalse(any('not-on-the-map' in e for e in errs), errs)
+        self.assertFalse(any('\u2014' in e or '\u2013' in e for e in errs))
+        code, log = run_build(self.site.dir, self.out)
+        self.assertEqual(code, 1)
+        self.assertIn('places.json leeds: a map pin with coordinates needs a streetView object', log)
+
+        # the map is off, so nothing is drawn and a null streetView is not an error
+        def off(c):
+            c['pages']['map'] = None
+            c['nav'] = [i for i in c['nav'] if i.get('href') != 'map.html']
+        self.site.edit_json('site.config.json', off)
+        cfg = sitecfg.load(self.site.dir)
+        r = validate.validate_site(self.site.dir, cfg)
+        self.assertEqual(r['errors'], [], r['errors'])
+
     def test_a_missing_place_still_warns_on_its_own_when_the_map_has_places(self):
         # a site that has places keeps one warning per unknown place, as before
         self.site.edit_json('data/people.json', lambda d: self.site.person(d, 'arthur-hartley')['birth'].update(placeId='no-such-place'))

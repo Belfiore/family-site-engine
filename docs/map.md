@@ -91,11 +91,15 @@ A mode is registered with `FM.registerMode(name, { label, enter, leave, urlState
 
 ## Street View
 
-A place with no Street View says nothing about it: no message, no empty button. (The Then and Today buttons beside it switch the map style, not Street View, so they stay.) A site's `streetViewReason` is for the site's own notes and is not shown.
+Every place the map draws must have Street View data. The map draws a place that has coordinates (`lat` and `lng`), whether `drawAs` is `pin`, `halo` or `area`. That place's `streetView` must be an object. The build stops if a drawn place has coordinates but the object is missing or null (`build/validate.py`). A place with no coordinates is not drawn, and may leave `streetView` null.
+
+The object is the viewpoint. When it is added from the pin, before anyone has looked up a panorama, `targetLat` and `targetLng` are the pin's own coordinates, `panoLat`, `panoLng` and `heading` are null, `pitch` is 5, `fov` is 80, and `checked` is false. `checked` stays false until someone has looked at the view.
+
+A place with no Street View says nothing about it: no message, no empty button. (The Then and Today buttons beside it switch the map style, not Street View, so they stay.) A site's `streetViewReason` is for the site's own notes and is not shown. If Google has no imagery, the object stays and the panorama fields stay empty. The page does not announce the gap, and no picture is invented.
 
 Without a key, the Street View button opens Google Maps in a new tab at the place's viewpoint. With `map.googleEmbedKey`, it opens Street View inside the page beside the place's old photograph or record.
 
-No Google imagery is ever saved. `tools/streetview-viewpoints.mjs` fills in each place's viewpoint (`panoLat`, `panoLng`, `heading`, `captureDate`) from Google's metadata endpoint, with a key read from the environment and never written down:
+No Google imagery is ever saved. `tools/streetview-viewpoints.mjs` writes a `streetView` object for every pin that does not have one, then fills in `panoLat`, `panoLng`, `heading` and `captureDate` from Google's metadata endpoint when a panorama is within range. The key is read from the environment and never written down:
 
 ```sh
 GOOGLE_STREETVIEW_KEY=... node path/to/engine/tools/streetview-viewpoints.mjs --site . --dry   # shows what would change
