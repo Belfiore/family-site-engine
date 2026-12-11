@@ -310,8 +310,10 @@
         el.hidden = false;
         el.innerHTML = '<strong>' + esc(ed.name) + '</strong>' + (ed.note ? ' (' + esc(ed.note) + ')' : '') + '<br>' + I.t('map.mapCredit', { link: '<a href="https://maps.nls.uk/" target="_blank" rel="noopener">National Library of Scotland</a>' });
     }
+    // getSource throws while a new style is replacing the old one. isStyleLoaded is stricter than that and is often false while the map can still be drawn.
+    function styleUsable() { if (!map) return false; try { map.getSource('fm-areas'); return true; } catch (e) { return false; } }
     FM.setThenEdition = function (year, lngLat) {
-        if (S.style !== 'then' || !CFG.MAPTILER_KEY || !map) return;
+        if (S.style !== 'then' || !CFG.MAPTILER_KEY || !styleUsable()) return;
         var ed = editionFor(year, lngLat), cur = map.getSource('nls');
         if (cur && map._fmEdition === ed.id) return;
         map._fmEdition = ed.id;
@@ -323,8 +325,9 @@
             map.addLayer({ id: nid, type: 'raster', source: nid, paint: { 'raster-opacity': 0, 'raster-opacity-transition': { duration: reduced() ? 0 : 900 } } }, before);
             map.moveLayer(nid, before);
             // by the time these run a new map style may be loading (Timeline switching to the old map): leave it alone
-            requestAnimationFrame(function () { try { if (map.getLayer(nid)) map.setPaintProperty(nid, 'raster-opacity', 1); } catch (e) { /* style changed */ } });
+            requestAnimationFrame(function () { try { if (styleUsable() && map.getLayer(nid)) map.setPaintProperty(nid, 'raster-opacity', 1); } catch (e) { /* style changed */ } });
             setTimeout(function () {
+                if (!styleUsable()) return;
                 try {
                     map.getStyle().layers.forEach(function (l) { if (/^nls/.test(l.id) && l.id !== nid) { map.removeLayer(l.id); } });
                     Object.keys(map.getStyle().sources).forEach(function (s) { if (/^nls/.test(s) && s !== nid) try { map.removeSource(s); } catch (e) { /* still in use */ } });
@@ -404,7 +407,7 @@
     }
     var areaFocus = null; // the place whose area is shown while its peek is open
     var lastData = FM.lastData = {};
-    function setData(id, fc) { lastData[id] = fc; var s = map && map.getSource(id); if (s) s.setData(fc); }
+    function setData(id, fc) { lastData[id] = fc; if (!styleUsable()) return; var s = map.getSource(id); if (s) s.setData(fc); }
     FM.setData = setData;
 
     // ================================================================== markers
@@ -433,7 +436,7 @@
         return items;
     }
     function refreshOverlays() {
-        if (!map || !map.getSource('fm-areas')) return;
+        if (!styleUsable() || !map.getSource('fm-areas')) return;
         var items = currentItems();
         lastItems = items;
         refreshAreas();

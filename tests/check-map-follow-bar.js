@@ -69,6 +69,26 @@ const overlap = (a, b) => !!a && !!b && a.w > 0 && b.w > 0 && a.x < b.x + b.w &&
     const bar = await rect(page, '#fbCard'), key = await rect(page, '#key');
     check(bar && bar.y + bar.h <= 900 && bar.y > 600, 'the bar floats at the bottom of the map', JSON.stringify(bar));
     check(!overlap(bar, key), 'the bar does not cover the key', JSON.stringify({ bar, key }));
+    const listHidden = await page.evaluate(() => {
+        const b = document.getElementById('listOpen');
+        const r = b.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return { w: r.width, pe: getComputedStyle(b).pointerEvents, covered: hit !== b, tray: document.getElementById('trayBtn').getBoundingClientRect().top };
+    });
+    await page.locator('#listOpen').focus();
+    const listShown = await page.evaluate(() => {
+        const b = document.getElementById('listOpen');
+        const r = b.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return { w: r.width, hit: hit === b, tray: document.getElementById('trayBtn').getBoundingClientRect().top };
+    });
+    check(listHidden.w <= 1 && listHidden.pe === 'none' && listHidden.covered && listShown.w > 20 && listShown.hit && Math.abs(listHidden.tray - listShown.tray) < 1,
+        '"View as list" is not a pointer target until it has focus, and showing it does not move the map', JSON.stringify({ listHidden, listShown }));
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(200);
+    check(await page.evaluate(() => !document.getElementById('listView').hidden), 'Enter opens the list of places');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
     await shot(page, 'bar-idle');
 
     await page.click('#map', { position: { x: 700, y: 300 } }).catch(() => {});
