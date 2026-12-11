@@ -15,38 +15,73 @@
 (function (root) {
     'use strict';
 
+    // A binary heap of [distance, place in the visiting order] pairs: the smallest distance first, and among equal
+    // distances the person who comes first in the order (the same heap as kinship.js).
+    function heapPush(h, d, i) {
+        var e = [d, i], k = h.length; h.push(e);
+        while (k > 0) {
+            var up = (k - 1) >> 1, x = h[up];
+            if (x[0] < d || (x[0] === d && x[1] < i)) break;
+            h[k] = x; k = up;
+        }
+        h[k] = e;
+    }
+    function heapPop(h) {
+        var top = h[0], last = h.pop(), n = h.length;
+        if (!n) return top;
+        var k = 0;
+        for (;;) {
+            var l = 2 * k + 1, r = l + 1, m = k, md = last[0], mi = last[1];
+            if (l < n && (h[l][0] < md || (h[l][0] === md && h[l][1] < mi))) { m = l; md = h[l][0]; mi = h[l][1]; }
+            if (r < n && (h[r][0] < md || (h[r][0] === md && h[r][1] < mi))) m = r;
+            if (m === k) break;
+            h[k] = h[m]; k = m;
+        }
+        h[k] = last;
+        return top;
+    }
+
     function create(list) {
         var byId = {};
         list.forEach(function (p) { byId[p.id] = p; });
+        // Answers that do not change between questions are kept with this instance (the people are read once, when it
+        // is made): each person's children, their ancestors, and the search outwards from each person that path reads.
+        var kept = { kids: Object.create(null), anc: Object.create(null), pen: Object.create(null), order: null, search: Object.create(null), searches: 0 };
         var has = function (id) { return !!byId[id]; };
         var parentsOf = function (id) { return ((byId[id] || {}).parents || []).filter(has); };
-        var childrenOf = function (id) {
-            // children are read from both sides of the link, so a child listed only under one parent is still found
+        // children are read from both sides of the link, so a child listed only under one parent is still found
+        function kids(id) {
+            var hit = kept.kids[id];
+            if (hit) return hit;
             var out = ((byId[id] || {}).children || []).filter(has);
             list.forEach(function (p) { if ((p.parents || []).indexOf(id) >= 0 && out.indexOf(p.id) < 0) out.push(p.id); });
-            return out;
-        };
+            return (kept.kids[id] = out);
+        }
+        var childrenOf = function (id) { return kids(id).slice(); };
         var spousesOf = function (id) { return ((byId[id] || {}).spouses || []).filter(function (s) { return has(s.id); }); };
         var word = function (p, m, f, n) { return p && p.sex === 'M' ? m : p && p.sex === 'F' ? f : n; };
 
         function ancestorDepths(id) {
-            var map = {}; map[id] = 0; var q = [[id, 0]];
-            while (q.length) {
-                var c = q.shift();
+            var hit = kept.anc[id];
+            if (hit) return hit;
+            var map = {}; map[id] = 0; var q = [[id, 0]], at = 0;
+            while (at < q.length) {
+                var c = q[at++];
                 parentsOf(c[0]).forEach(function (p) { if (!(p in map)) { map[p] = c[1] + 1; q.push([p, c[1] + 1]); } });
             }
-            return map;
+            return (kept.anc[id] = { map: map, keys: Object.keys(map) });
         }
         // nearest shared ancestors of a and b: m = generations up from a, n = from b (same rule as the tree)
         function blood(a, b) {
-            var A = ancestorDepths(a), B = ancestorDepths(b), best = null;
-            Object.keys(A).forEach(function (k) {
-                if (!(k in B)) return;
+            var AA = ancestorDepths(a), A = AA.map, B = ancestorDepths(b).map, K = AA.keys, best = null, i, k;
+            for (i = 0; i < K.length; i++) {
+                k = K[i];
+                if (!(k in B)) continue;
                 var s = A[k] + B[k];
                 if (!best || s < best.s || (s === best.s && Math.abs(A[k] - B[k]) < Math.abs(best.m - best.n))) best = { m: A[k], n: B[k], s: s };
-            });
+            }
             if (!best) return null;
-            best.commons = Object.keys(A).filter(function (k) { return k in B && A[k] === best.m && B[k] === best.n; })
+            best.commons = K.filter(function (k) { return k in B && A[k] === best.m && B[k] === best.n; })
                 .sort(function (x, y) { return (byId[x].sex === 'M' ? 0 : 1) - (byId[y].sex === 'M' ? 0 : 1); });
             // half relations: one shared ancestor who had children by more than one partner
             best.half = best.m > 0 && best.n > 0 && best.commons.length === 1 && spousesOf(best.commons[0]).length > 1;
@@ -73,29 +108,64 @@
         function isPartner(a, b) { return spousesOf(a).some(function (s) { return s.id === b && s.relation === 'partner'; }); }
 
         // Shortest chain through parents, children and marriages; confirmed links are preferred (same weights as the tree).
+        // Dijkstra's search from a, the same way as relPath in kinship.js: nearest first, ties to the person who comes
+        // first in the list, neighbours as parents, children, spouses, and only a strictly shorter chain replaces one
+        // found already. The search from a is kept and carried on as far as the next question needs.
+        function pen(id) {
+            var v = kept.pen[id];
+            if (v === undefined) { var p = byId[id]; v = kept.pen[id] = (p.confidence === 'confirmed' ? 0 : 0.05) + (p.parentLink && p.parentLink !== 'confirmed' ? 0.05 : 0) + (p.directLine ? 0 : 0.001); }
+            return v;
+        }
+        function search(a) {
+            var s = kept.search[a];
+            if (s) return s;
+            if (!kept.order) {
+                var o = {}, at = Object.create(null);
+                list.forEach(function (p) { o[p.id] = Infinity; });
+                var ids = Object.keys(o);
+                ids.forEach(function (k, i) { at[k] = i; });
+                kept.order = { ids: ids, at: at };
+            }
+            var ord = kept.order, n = ord.ids.length, dist = new Array(n), i;
+            // a bound on what is kept (about four million entries); dropping a search only means doing it again
+            if ((kept.searches + 1) * n > 4e6) { kept.search = Object.create(null); kept.searches = 0; }
+            for (i = 0; i < n; i++) dist[i] = Infinity;
+            s = { ids: ord.ids, at: ord.at, dist: dist, prev: new Array(n), type: new Array(n), done: new Array(n), heap: [], open: -1 };
+            dist[ord.at[a]] = 0;
+            heapPush(s.heap, 0, ord.at[a]);
+            kept.search[a] = s; kept.searches++;
+            return s;
+        }
+        function relax(s, u, du, x, w, type) {
+            var j = s.at[x];
+            if (j === undefined) return;
+            var d = du + w + pen(x);
+            if (d < s.dist[j]) { s.dist[j] = d; s.prev[j] = u; s.type[j] = type; heapPush(s.heap, d, j); }
+        }
+        // settle people, nearest first, until person j is settled or nobody else can be reached
+        function carryOn(s, j) {
+            while (!s.done[j]) {
+                if (s.open >= 0) {
+                    var u = s.open, id = s.ids[u], du = s.dist[u], k, L;
+                    for (L = parentsOf(id), k = 0; k < L.length; k++) relax(s, u, du, L[k], 1, 'parent');
+                    for (L = kids(id), k = 0; k < L.length; k++) relax(s, u, du, L[k], 1, 'child');
+                    for (L = spousesOf(id), k = 0; k < L.length; k++) relax(s, u, du, L[k].id, 1.25, 'spouse');
+                    s.open = -1;
+                }
+                if (!s.heap.length) return;
+                var v = heapPop(s.heap)[1];
+                if (s.done[v]) continue;            // an older, longer entry for someone already settled
+                s.done[v] = true;
+                s.open = v;
+            }
+        }
         function path(a, b) {
             if (!has(a) || !has(b)) return null;
-            var dist = {}, prev = {}, done = {};
-            list.forEach(function (p) { dist[p.id] = Infinity; });
-            dist[a] = 0;
-            function pen(id) { var p = byId[id]; return (p.confidence === 'confirmed' ? 0 : 0.05) + (p.parentLink && p.parentLink !== 'confirmed' ? 0.05 : 0) + (p.directLine ? 0 : 0.001); }
-            for (;;) {
-                var u = null, best = Infinity;
-                Object.keys(dist).forEach(function (k) { if (!done[k] && dist[k] < best) { best = dist[k]; u = k; } });
-                if (u === null || u === b) break;
-                done[u] = true;
-                var nb = [];
-                parentsOf(u).forEach(function (x) { nb.push([x, 1, 'parent']); });
-                childrenOf(u).forEach(function (x) { nb.push([x, 1, 'child']); });
-                spousesOf(u).forEach(function (s) { nb.push([s.id, 1.25, 'spouse']); });
-                nb.forEach(function (e) {
-                    var d = dist[u] + e[1] + pen(e[0]);
-                    if (d < dist[e[0]]) { dist[e[0]] = d; prev[e[0]] = { from: u, type: e[2] }; }
-                });
-            }
-            if (dist[b] === Infinity) return null;
-            var out = [{ id: b, type: prev[b] ? prev[b].type : null }], c = b;
-            while (prev[c]) { c = prev[c].from; out.unshift({ id: c, type: prev[c] ? prev[c].type : null }); }
+            var s = search(a), j = s.at[b];
+            carryOn(s, j);
+            if (s.dist[j] === Infinity) return null;
+            var out = [{ id: b, type: s.prev[j] !== undefined ? s.type[j] : null }], c = j;
+            while (s.prev[c] !== undefined) { c = s.prev[c]; out.unshift({ id: s.ids[c], type: s.prev[c] !== undefined ? s.type[c] : null }); }
             out[0].type = null;
             return out;
         }
