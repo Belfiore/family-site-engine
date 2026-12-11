@@ -1,8 +1,8 @@
 {
  "$comment": "Which engine version each release channel builds with. A site picks its channel in site.config.json (engine.channel). Move a channel by changing its version here on main; notify-sites.yml then tells the sites. See docs/releasing.md.",
  "channels": {
-  "canary": "2.14.2",
-  "beta": "2.14.2",
-  "stable": "2.14.2"
+  "canary": "2.14.3",
+  "beta": "2.14.3",
+  "stable": "2.14.3"
  }
 }
