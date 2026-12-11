@@ -672,7 +672,7 @@
       "vintage",
       null
      ],
-     "description": "uk-os or vintage: Then, where a vintage sheet covers the place. Great Britain uses the National Library of Scotland Ordnance Survey (the edition follows the year; needs maptilerKey). Ireland uses Bartholomew's 1940 map, also through MapTiler. The United States uses USGS historical topographic maps from about 1900, which need no key. uk-os is the original name and means the same. null: no Then style."
+     "description": "uk-os or vintage: Then, where a vintage sheet covers the place. Great Britain uses the National Library of Scotland Ordnance Survey (the edition follows the year; needs maptilerKey). Ireland uses Bartholomew's 1940 map, also through MapTiler. The United States uses USGS historical topographic maps, which need no key: a sheet from 1890 to 1910 closest to 1900 when one exists, otherwise the oldest historical sheet, with that year named. Then stays off where that service has no historical sheet. uk-os is the original name and means the same. null: no Then style."
     },
     "branches": {
      "type": "array",

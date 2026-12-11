@@ -694,6 +694,7 @@
   "map.ed.osgb63k1955": "Ordnance Survey one-inch, 1955 to 1961",
   "map.ed.baire1940": "Bartholomew quarter-inch map of Ireland, 1940",
   "map.ed.usgs1900": "USGS historical topographic map, about 1900",
+  "map.ed.usgsYear": "USGS historical topographic map, {year}",
   "map.nlsAttrib": "{nls} historic maps via {maptiler}",
   "map.usgsAttrib": "Historical topographic maps from the {usgs}",
   "map.mapCreditUsgs": "Map: {link}",

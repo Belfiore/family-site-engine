@@ -19,7 +19,7 @@ Create the accounts and keys yourself: they are agreements between you and the p
 4. Do not add `localhost` to the key the live site uses: a localhost rule matches any machine.
 5. Save, and copy the key into `map.maptilerKey`.
 
-The United States sheet in Then is the USGS historical topographic map from about 1900. That service needs no key. Italy and Canada have no free vintage sheet in the engine, so Then stays off for those places.
+The United States sheet in Then is a USGS historical topographic map: one from about 1900 when a sheet of 1890 to 1910 exists, and otherwise the oldest historical sheet, with that year named. That service needs no key. Italy and Canada have no free vintage sheet in the engine, so Then stays off for those places.
 
 ## Google Maps Embed API
 

@@ -269,6 +269,12 @@ class TestOffMeansUnchanged(unittest.TestCase):
         self.assertEqual(rc, 0, text)
         a, b = files(self.plain), files(out)
         self.assertEqual(sorted(a), sorted(b))
+        # engine-build.json records the time of the build, so two builds a second apart differ only there
+        for name in ('engine-build.json',):
+            for side in (a, b):
+                d = json.loads(side[name])
+                d.pop('built', None)
+                side[name] = json.dumps(d, sort_keys=True).encode()
         self.assertEqual([k for k in a if a[k] != b[k]], [])
 
     def test_the_sample_does_not_turn_it_on_and_the_setting_is_optional(self):

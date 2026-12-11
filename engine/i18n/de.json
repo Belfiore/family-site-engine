@@ -694,6 +694,7 @@
   "map.ed.osgb63k1955": "Ordnance Survey, Ein-Zoll-Karte, 1955 bis 1961",
   "map.ed.baire1940": "Bartholomew-Karte von Irland im Viertelzoll, 1940",
   "map.ed.usgs1900": "Historische topografische Karte der USGS, um 1900",
+  "map.ed.usgsYear": "Historische topografische Karte der USGS, {year}",
   "map.nlsAttrib": "Historische Karten der {nls} über {maptiler}",
   "map.usgsAttrib": "Historische topografische Karten der {usgs}",
   "map.mapCreditUsgs": "Karte: {link}",

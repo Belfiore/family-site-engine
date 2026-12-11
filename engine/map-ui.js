@@ -23,8 +23,9 @@
     var HOME = MAPC.home || { name: 'England', bounds: [[-6.4, 49.85], [1.9, 55.9]] };
     var ENGLAND = HOME.bounds;
     // historic maps: "uk-os" (the original name) or "vintage". Then is offered where a sheet covers the
-    // place (historic-maps.js): Ordnance Survey for Great Britain, Bartholomew's Ireland, USGS about
-    // 1900 for the United States. null leaves Then off, as before.
+    // place (historic-maps.js): Ordnance Survey for Great Britain, Bartholomew's Ireland, and a USGS
+    // historical sheet for the United States (about 1900, or the oldest sheet when that window is empty).
+    // null leaves Then off, as before.
     var HISTORIC = (MAPC.historicMaps === 'uk-os' || MAPC.historicMaps === 'vintage') ? MAPC.historicMaps : null;
     function outsideHome(pl) { return pl && (pl.inHomeRegion === false || (pl.inHomeRegion === undefined && pl.inEngland === false)); }
     var TYPE_PRIORITY = ['married', 'buried', 'died', 'baptised', 'born', 'served', 'lived', 'worked', 'sailed', 'photographed', 'civil case', 'celebrated'];
@@ -241,7 +242,7 @@
             return JSON.parse(t);
         });
     }
-    // answers already received from the USGS coverage query: true, false, or null when the service did not answer
+    // answers already received from the USGS coverage query: a sheet choice, false when none exists, or null when the service did not answer
     var usDone = {}, usPending = {}, thenToken = 0, usgsReady = false;
     function homeCenter() {
         var b = HOME && HOME.bounds;
@@ -277,21 +278,22 @@
     function ensureUsgsProtocol() {
         if (usgsReady || !window.maplibregl || !maplibregl.addProtocol) return;
         usgsReady = true;
-        maplibregl.addProtocol('usgs1900', function (params, abortController) {
+        maplibregl.addProtocol('usgs', function (params, abortController) {
             var H = window.FamilyHistoricMaps;
-            var m = /usgs1900:\/\/(\d+)\/(\d+)\/(\d+)/.exec(params.url || '');
+            var m = /usgs:\/\/([^/]+)\/(\d+)\/(\d+)\/(\d+)/.exec(params.url || '');
             if (!H || !m) return Promise.reject(new Error('usgs'));
             var signal = abortController && abortController.signal;
-            return fetch(H.usgsTileUrl(+m[1], +m[2], +m[3]), signal ? { signal: signal } : undefined).then(function (r) {
+            return fetch(H.usgsTileUrl(+m[2], +m[3], +m[4], m[1]), signal ? { signal: signal } : undefined).then(function (r) {
                 var ct = (r.headers && r.headers.get('content-type')) || '';
                 if (!r.ok || ct.indexOf('image/') !== 0) throw new Error('usgs');
                 return r.arrayBuffer();
             }).then(function (data) { return { data: data }; });
         });
     }
-    function usgsSource() {
+    function usgsSource(ed) {
         ensureUsgsProtocol();
-        return { type: 'raster', tiles: ['usgs1900://{z}/{x}/{y}'], tileSize: 512, minzoom: 6, maxzoom: 15,
+        var mode = (ed && ed.mode) || 'near1900';
+        return { type: 'raster', tiles: ['usgs://' + mode + '/{z}/{x}/{y}'], tileSize: 512, minzoom: 6, maxzoom: 15,
                  attribution: I.t('map.usgsAttrib', { usgs: '<a href="https://www.usgs.gov/programs/national-geospatial-program/historical-topographic-maps" target="_blank" rel="noopener">U.S. Geological Survey</a>' }) };
     }
     function styleFor(name, ctx) {
@@ -380,7 +382,7 @@
         if (!styleUsable()) return;
         if (map._fmEdition === ed.id && (map.getSource('nls') || map.getSource('nls-' + ed.id))) { showEdition(ed); return; }
         map._fmEdition = ed.id;
-        var src = ed.kind === 'usgs' ? usgsSource() : nlsSource(ed), nid = 'nls-' + ed.id;
+        var src = ed.kind === 'usgs' ? usgsSource(ed) : nlsSource(ed), nid = 'nls-' + ed.id;
         if (map.getSource(nid)) { showEdition(ed); return; }
         try {
             map.addSource(nid, src);
@@ -400,6 +402,18 @@
         } catch (e) { /* style not ready yet */ }
     }
     function usKey(lat, lng) { return (+lat).toFixed(3) + ',' + (+lng).toFixed(3); }
+    function usCovered(hit) { return !!(hit && typeof hit === 'object'); }
+    // The coverage answer names the year. A sheet from about 1900 keeps that label. Any other year is written out,
+    // so a 1926 or 1952 sheet is not called "about 1900".
+    function editionFromPick(ed, pick) {
+        var about = !!pick.about;
+        return {
+            id: pick.id, kind: 'usgs', needsCheck: false, credit: 'usgs',
+            name: about ? I.t('map.ed.usgs1900') : I.t('map.ed.usgsYear', { year: String(pick.year) }),
+            note: '', from: ed.from, to: ed.to, london: false,
+            lat: ed.lat, lng: ed.lng, mode: pick.mode, year: pick.year
+        };
+    }
     function confirmUs(lat, lng) {
         var H = window.FamilyHistoricMaps;
         if (!H || lat == null || lng == null) return Promise.resolve(false);
@@ -410,10 +424,11 @@
             if (!r.ok) throw new Error('usgs');
             return r.json();
         }).then(function (j) {
-            var ok = !!(j && typeof j.count === 'number' && j.count > 0);
-            usDone[k] = ok;
+            if (!j || j.error) throw new Error('usgs');
+            var pick = H.usgsPick(j);
+            usDone[k] = pick || false;
             delete usPending[k];
-            return ok;
+            return usDone[k];
         }).catch(function () {
             delete usPending[k];
             usDone[k] = null;
@@ -427,10 +442,11 @@
         var ed = sheetFor(year, lngLat, place);
         if (!ed || (ed.kind === 'nls' && !CFG.MAPTILER_KEY)) { clearHistoric(); return; }
         if (ed.needsCheck) {
-            if (map._fmEdition && map._fmEdition !== ed.id) clearHistoric();
-            confirmUs(ed.lat, ed.lng).then(function (ok) {
+            // leave a USGS sheet up while the next place is checked; a different country's sheet comes off at once
+            if (map._fmEdition && String(map._fmEdition).indexOf('usgs-') !== 0) clearHistoric();
+            confirmUs(ed.lat, ed.lng).then(function (hit) {
                 if (token !== thenToken || S.style !== 'then') return;
-                if (ok === true) applyHistoric(ed);
+                if (usCovered(hit)) applyHistoric(editionFromPick(ed, hit));
                 else clearHistoric();
             });
             return;
@@ -456,7 +472,7 @@
         if (ed.kind === 'nls' && !CFG.MAPTILER_KEY) return 'nokey';
         if (ed.needsCheck) {
             var hit = usDone[usKey(pl.lat, pl.lng)];
-            if (hit === true) return 'yes';
+            if (usCovered(hit)) return 'yes';
             if (hit === false) return 'no';
             if (hit === null) return 'down';
             return 'wait';
@@ -1549,7 +1565,7 @@
         var ed = sheetForContext();
         if (!ed) return 'no';
         if (ed.kind === 'nls' && !CFG.MAPTILER_KEY) return 'nokey';
-        if (ed.needsCheck) return usDone[usKey(ed.lat, ed.lng)] === true ? 'yes' : 'no';
+        if (ed.needsCheck) return usCovered(usDone[usKey(ed.lat, ed.lng)]) ? 'yes' : 'no';
         return 'yes';
     }
     function setCompare(on) {
