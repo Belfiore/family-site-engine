@@ -22,7 +22,7 @@ The family map (`pages.map`, usually `map.html`) shows where the family was born
 | `engine/map-styles/` | `atlas.json` (the engine's own style over OpenFreeMap tiles) and `fallback.json` with its GeoJSON (a plain map from the engine's own files, used when the tiles do not load) |
 | `engine/fonts/` | Cormorant Garamond glyphs for map labels |
 
-Scripts load in this order, and each one only uses what loaded before it: the site settings, MapLibre, `records.js` (the lightbox), `map-glyphs.js`, `map-data.js`, `kinship.js`, `map-player.js`, `map-viewpoint.js`, `source-preview.js`, `map-ui.js`, `map-steps.js`, `map-timeline.js`, and last, only with `map.followBar`, `map-follow.js`.
+Scripts load in this order, and each one only uses what loaded before it: the site settings, MapLibre, `records.js` (the lightbox), `map-glyphs.js`, `map-data.js`, `kinship.js`, `map-player.js`, `map-viewpoint.js`, `source-preview.js`, then `historic-maps.js` only when historic maps are on, then `map-ui.js`, `map-steps.js`, `map-timeline.js`, and last, only with `map.followBar`, `map-follow.js`.
 
 ## The event index
 
@@ -58,7 +58,7 @@ Every marker is named by who and what ("Arthur Hartley's birth"). Markers cluste
 
 - **Today** (default): OpenFreeMap's Liberty style.
 - **Atlas**: `atlas.json` over OpenFreeMap vector tiles, with Cormorant labels.
-- **Then**: historic maps, when `map.historicMaps` is set. `uk-os` is the National Library of Scotland's Ordnance Survey maps of Great Britain through MapTiler, the edition chosen by year; it needs `map.maptilerKey`.
+- **Then**: historic maps, when `map.historicMaps` is `uk-os` or `vintage` (the same switch; `uk-os` is the original name). The sheet is chosen from the place, and only where one actually covers it. Great Britain uses the National Library of Scotland's Ordnance Survey maps through MapTiler, the edition chosen by year. Ireland uses Bartholomew's quarter-inch map of 1940, also through MapTiler. The United States uses USGS historical topographic maps from about 1900, which need no key. Italy, Canada and anywhere else with no vintage sheet keep Then off: a modern map is never shown as an old one. Great Britain and Ireland need `map.maptilerKey`.
 - **Satellite**: MapTiler's aerial photographs under Today or Atlas, with `map.maptilerKey`.
 - If the tiles fail or take more than eight seconds, the page switches to the fallback map and says so.
 
@@ -139,7 +139,7 @@ Following someone through their life is the heart of the map, and in the left pa
 
 - No "Options": real pace is off, trails are on, only what has happened so far is shown, and the camera follows. A link that asked for another camera or for the real pace plays the same way.
 - The camera stands a little further back than before (0.8 of a zoom level), and when it arrives at a place, that place's card opens on the map by itself. On a phone the card under the map says what is happening instead, and the map stays clear.
-- Where the site has old maps (`map.historicMaps` and `map.maptilerKey`), Timeline switches to "Then" and the old map follows the year; the style chosen before comes back on leaving Timeline. Elsewhere the map stays as it is.
+- Where the site has old maps (`map.historicMaps`), Timeline switches to "Then" and the old map follows the year where a sheet covers that place. A place with no vintage sheet keeps the ordinary map for that beat. The style chosen before comes back on leaving Timeline. A site with historic maps off stays as it is.
 - The key steps aside. The player is one short row: Restart, Previous, Play, Next, the year with "Event 3 of 24" under it, the track and the speed. On a phone it is two rows (Previous, Play, Next and the year; then the track), without Restart, the speed or the map styles.
 - A tick's hover is dark words on paper, and opens at once. The current event's tick sits above the playhead, so it can be hovered and picked too.
 

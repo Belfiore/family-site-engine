@@ -669,9 +669,10 @@
      ],
      "enum": [
       "uk-os",
+      "vintage",
       null
      ],
-     "description": "uk-os: Ordnance Survey maps from the National Library of Scotland (Great Britain). null: no Then style."
+     "description": "uk-os or vintage: Then, where a vintage sheet covers the place. Great Britain uses the National Library of Scotland Ordnance Survey (the edition follows the year; needs maptilerKey). Ireland uses Bartholomew's 1940 map, also through MapTiler. The United States uses USGS historical topographic maps from about 1900, which need no key. uk-os is the original name and means the same. null: no Then style."
     },
     "branches": {
      "type": "array",

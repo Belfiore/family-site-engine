@@ -187,6 +187,8 @@ def _build(args, site, out, version, base, cfg, hide):
     if not cfg.get('_sides'): not_sent += ['sides.js', 'sides.css']
     # (the follow bar's files go only to a site that turns map.followBar on)
     if not (cfg.get('map') or {}).get('followBar'): not_sent += ['map-follow.js', 'map-follow.css']
+    # (the vintage-map choice goes only to a site that turns historic maps on)
+    if (cfg.get('map') or {}).get('historicMaps') not in ('uk-os', 'vintage'): not_sent.append('historic-maps.js')
     # (the chat's files go only to a site that turns chat.enabled on)
     chat_on = bool((cfg.get('chat') or {}).get('enabled'))
     if not chat_on: not_sent += ['chat.js', 'chat.css']

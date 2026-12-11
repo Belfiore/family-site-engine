@@ -263,7 +263,7 @@ The family tree. Any key here also overrides the same key in `people.json` meta,
 | Setting | What it does |
 | --- | --- |
 | `home` | The region the map frames first: `{ "name": "England", "bounds": [[-6.4, 49.85], [1.9, 55.9]] }` (west, south, east, north). Places outside it are listed as "Beyond England" |
-| `historicMaps` | `uk-os` for the National Library of Scotland's Ordnance Survey maps of Great Britain (needs `maptilerKey`), or `null` for no "Then" style |
+| `historicMaps` | `uk-os` or `vintage` (the same switch; `uk-os` is the original name) for Then where a vintage sheet covers the place, or `null` for no Then style. Great Britain: National Library of Scotland Ordnance Survey, the edition follows the year, needs `maptilerKey`. Ireland: Bartholomew's 1940 map, also through MapTiler. United States: USGS historical topographic maps from about 1900, no key. A place in Italy, Canada or anywhere else with no vintage sheet does not offer Then |
 | `maptilerKey`, `googleEmbedKey` | Browser keys for the satellite and historic maps and for Street View inside the page. Both are optional. Restrict each to the site's address; see [map keys](map-keys.md) |
 | `branches` | Groups of places for the map's branch filter: `{ "id": "moreau", "label": "The Moreaus", "pages": ["moreau.html"], "people": [...], "regions": [...] }`. One has `"default": true` |
 | `kinAnchors` | People the timeline relates others to ("Margot's father"): `[{ "id": "marguerite-moreau", "name": "Margot" }]` |

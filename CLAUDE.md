@@ -82,6 +82,8 @@ node tests/check-access.js              # SHOTS=dir for screenshots, VIDEO=dir f
 node tests/check-i18n.js                # the switcher, German dates, translated fields; SHOTS=dir for screenshots
 node tests/check-map-relations.js       # the map's Relationships to, no Street View message, source card and drawer; SHOTS=dir
 node tests/check-streetview.js          # every map pin has a streetView object; the viewpoint tool fills a pin that has none
+python3 tests/test_historic_maps.py     # which vintage sheet covers a place; off means the file is not sent
+node tests/check-historic-maps.js       # Then for Britain, Ireland and a covered US place; off for Italy, Canada and France; SHOTS=dir
 node tests/check-kinship.js             # kinship.js and archive-kin.js give the same answers as before for every pair; SIZE=400 adds a bigger made-up family
 node tests/check-map-follow.js          # the map's Follow a person: only the followed people's pins, chips and counts; SHOTS=dir
 node tests/check-map-follow-bar.js      # the follow bar (map.followBar): the bar, the tree overlay, the phone sheet, privacy, reduced motion; SHOTS=dir
