@@ -9,6 +9,8 @@
  * errors included: relInfo, relPath, relationship, relNotes and blood in English and German, and relate, path, blood
  * and generationGap for Stuart, with his lists for every person. The new code is asked in three orders, each on a
  * fresh instance, so nothing it keeps can change an answer. It also prints how long each takes for every pair.
+ * relNotes must also answer every pair without an error, and a chain through a parent link that is not confirmed
+ * gets the note's own words (the sample's Ellen Hartley, in English and German).
  *
  * Needs Node only. Only made-up people are used: the sample family (sample/) and families made up here.
  */
@@ -181,6 +183,7 @@ function tree(name, people) {
     check(!bad0.length, 'en, as a site\'s check asks (relInfo, then relPath, for every pair): the same', bad0.length + ' differ, first ' + bad0.slice(0, 3).join('; '));
 
     // everything, in three orders, each on a fresh instance
+    const threw = [];
     ['en', 'de'].forEach(l => {
         setLang(l);
         ORDERS.forEach((order, oi) => {
@@ -194,6 +197,7 @@ function tree(name, people) {
                 got.blood = ask(() => K.blood(a, b));
                 got.words = ask(() => K.relationship(a, b));
                 got.notes = ask(() => K.relNotes(got.path.value, got.info.value));
+                if (got.notes.error) threw.push(l + ' ' + a + ' -> ' + b + ': ' + got.notes.error);
                 ['path', 'blood'].forEach(k => { if (!same(got[k], w[k])) bad.push(a + ' -> ' + b + ' ' + k); });
                 ['info', 'words', 'notes'].forEach(k => { if (!same(got[k], w[l][k])) bad.push(a + ' -> ' + b + ' ' + k); });
             });
@@ -201,6 +205,14 @@ function tree(name, people) {
             check(!bad.length, `${l}, ${order}: relInfo, relPath, relationship, relNotes and blood are the same for every pair`, bad.length + ' differ, first ' + bad.slice(0, 3).join('; '));
         });
     });
+    // a chain through a parent link that is not confirmed gets a note saying so, not an error (it threw before)
+    const weakLink = p => (p || []).some((s, i) => {
+        const c = s.type === 'parent' ? D.byId[p[i - 1].id] : s.type === 'child' ? D.byId[s.id] : null;
+        return !!(c && c.parentLinkConfidence && c.parentLinkConfidence !== 'confirmed');
+    });
+    let weak = 0;
+    known.forEach(a => known.forEach(b => { if (weakLink(want[a + '|' + b].path.value)) weak++; }));
+    check(!threw.length, 'relNotes answers every pair in English and German, never an error (' + weak + ' pairs go through a parent link that is not confirmed)', threw.length + ' threw, first ' + threw.slice(0, 2).join('; '));
     setLang('en');
     const kinds = {};
     known.forEach(a => known.forEach(b => { const v = want[a + '|' + b].en.info.value; if (v) kinds[v.kind] = (kinds[v.kind] || 0) + 1; }));
@@ -273,6 +285,36 @@ if (process.env.SIZE) {
     const big = family(+process.env.SIZE, 3, false);
     tree('A made-up family of ' + process.env.SIZE, big);
     archive('A made-up family of ' + process.env.SIZE, big);
+}
+
+// ------------------------------------------------------------------ a parent link that is not confirmed, in words
+section('A parent link that is not confirmed: the note says so, in English and German');
+{
+    // in the sample, Ellen Hartley's link to her parents is "probable"
+    const D = { people: onTree, byId: {} };
+    onTree.forEach(p => { D.byId[p.id] = p; });
+    const K = NEW.create(D);
+    const notes = (a, b) => ask(() => K.relNotes(K.relPath(a, b), K.relInfo(a, b)));
+    const EN = ["Ellen Hartley's link to Thomas Hartley is probable."], DE = ['Die Verbindung von Ellen Hartley zu Thomas Hartley ist wahrscheinlich.'];
+    [['ellen-hartley', 'thomas-hartley', 'her father'], ['thomas-hartley', 'ellen-hartley', 'his daughter'], ['ellen-hartley', 'arthur-hartley', 'her nephew, three steps away']].forEach(([a, b, who]) => {
+        setLang('en'); const en = notes(a, b);
+        setLang('de'); const de = notes(a, b);
+        check(same(en, { value: EN }) && same(de, { value: DE }), D.byId[a].displayName + ' and ' + who + ': "' + EN[0] + '" / "' + DE[0] + '"', JSON.stringify([en, de]));
+    });
+    setLang('en');
+    const sure = notes('william-hartley', 'thomas-hartley');
+    check(same(sure, { value: [] }), 'a chain through confirmed links only has no such note (William Hartley and his father)', JSON.stringify(sure));
+    // a confidence with no word of its own shows as written, as the tree's badges do
+    const kids = [
+        { id: 'made-up-father', displayName: 'Made Up Father', sex: 'M', generation: 0, parents: [], children: ['made-up-son'], spouses: [] },
+        { id: 'made-up-son', displayName: 'Made Up Son', sex: 'M', generation: 1, parents: ['made-up-father'], children: [], spouses: [], parentLinkConfidence: 'family tradition' }
+    ];
+    const K2 = NEW.create({ people: kids, byId: Object.fromEntries(kids.map(p => [p.id, p])) });
+    const told = [];
+    ['en', 'de'].forEach(l => { setLang(l); told.push(ask(() => K2.relNotes(K2.relPath('made-up-son', 'made-up-father'), K2.relInfo('made-up-son', 'made-up-father')))); });
+    setLang('en');
+    check(same(told, [{ value: ["Made Up Son's link to Made Up Father is family tradition."] }, { value: ['Die Verbindung von Made Up Son zu Made Up Father ist family tradition.'] }]),
+        'a confidence the dictionary has no word for ("family tradition") is shown as written', JSON.stringify(told));
 }
 
 // ------------------------------------------------------------------ what is kept belongs to one instance and one D

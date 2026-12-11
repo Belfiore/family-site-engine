@@ -239,6 +239,24 @@ function serve(dir) {
         await ctx.close();
     }
 
+    section('Family tree: how two people are related, through a parent link that is not confirmed');
+    {
+        // Ellen Hartley's link to her parents is "probable": tap her link dot, then her father
+        const page = await open('family-tree.html');
+        await page.waitForFunction(() => document.documentElement.classList.contains('tc-ready'));
+        await page.evaluate(() => __tree.centerOn('ellen-hartley', null, false));
+        await page.click('.card[data-id="ellen-hartley"] .c-link');
+        await page.click('.card[data-id="thomas-hartley"]');
+        const shown = await page.waitForSelector('#relPop:not([hidden])', { timeout: 5000 }).then(() => true, () => false);
+        const pop = await page.evaluate(() => { const p = document.getElementById('relPop'); return { text: p.textContent, notes: [...p.querySelectorAll('.rp-notes li')].map(li => li.textContent) }; });
+        check(shown && /Thomas Hartley is Ellen's father/.test(pop.text), 'the panel opens: Thomas Hartley is Ellen\'s father', pop.text.slice(0, 120));
+        check(pop.notes.indexOf("Ellen Hartley's link to Thomas Hartley is probable.") >= 0, 'it notes that the link is probable', JSON.stringify(pop.notes));
+        check(!page.errors.length, 'no page errors', page.errors.join(' | '));
+        if (process.env.SHOTS) await page.waitForTimeout(400);   // the panel slides in
+        await shot(page, 'tree-relation-probable-1440');
+        await page.context().close();
+    }
+
     section('Family map');
     {
         const page = await open('map.html');

@@ -1,6 +1,8 @@
 /* A frozen copy of engine/kinship.js as it was before the kinship code kept its work between questions (v2.13.1,
  * commit 58fa865). It is never shipped. tests/check-kinship.js asks it and the engine the same questions and
- * expects the same answers. Do not change it: it is the reference. */
+ * expects the same answers. Do not change it: it is the reference.
+ * Changed once on purpose, as the engine was: relNotes called confWord, which only tree-canvas.js had, so it threw
+ * a ReferenceError for any chain through a parent link that is not confirmed. Now it words that link instead. */
 /* @i18n kin tree */
 /* =====================================================================
    FAMILY SITE ENGINE: KINSHIP
@@ -23,6 +25,7 @@
 (function () {
     'use strict';
     var I = window.FamilyI18n;
+    function confWord(c) { var k = 'tree.conf.' + String(c || 'unverified'); return I.has(k) ? I.t(k) : String(c || 'unverified'); }
 
         // People in a hidden region (tree.hiddenRegions) stay in data/people.json untouched but are not drawn.
         // A person listed in tree.suspectedRelatives ({ personId: besideId }) is kept from a hidden region and
