@@ -2,6 +2,10 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 2.15.5
+
+- Use the oldest USGS sheet when 1890 to 1910 has none (#77) by @Belfiore
+
 ## 2.15.4
 
 - Offer Then where a vintage sheet covers the place (#76) by @Belfiore
