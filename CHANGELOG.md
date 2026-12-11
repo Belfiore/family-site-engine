@@ -2,6 +2,10 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 2.15.0
+
+- Follow bar: a simpler Timeline, and every map picture says what it is (#71) by @Belfiore
+
 ## 2.14.3
 
 - Kinship: the tree's relationship panel opens for a parent link that is not confirmed (#70) by @Belfiore
