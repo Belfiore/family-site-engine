@@ -2,6 +2,10 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 2.15.1
+
+- Timeline fixes found by the sites' own checks after v2.15.0 (#73) by @Belfiore
+
 ## 2.15.0
 
 - Follow bar: a simpler Timeline, and every map picture says what it is (#71) by @Belfiore
