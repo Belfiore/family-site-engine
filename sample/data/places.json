@@ -31,7 +31,16 @@
    "boundary": null,
    "historicMap": null,
    "images": [],
-   "streetView": null,
+   "streetView": {
+    "targetLat": 53.7997,
+    "targetLng": -1.5492,
+    "panoLat": null,
+    "panoLng": null,
+    "heading": null,
+    "pitch": 5,
+    "fov": 80,
+    "checked": false
+   },
    "streetViewReason": null,
    "events": [
     {
@@ -148,7 +157,16 @@
    "boundary": null,
    "historicMap": null,
    "images": [],
-   "streetView": null,
+   "streetView": {
+    "targetLat": 53.796,
+    "targetLng": -1.7594,
+    "panoLat": null,
+    "panoLng": null,
+    "heading": null,
+    "pitch": 5,
+    "fov": 80,
+    "checked": false
+   },
    "streetViewReason": null,
    "events": [
     {
@@ -203,7 +221,16 @@
    "boundary": null,
    "historicMap": null,
    "images": [],
-   "streetView": null,
+   "streetView": {
+    "targetLat": 51.5136,
+    "targetLng": -0.1316,
+    "panoLat": null,
+    "panoLng": null,
+    "heading": null,
+    "pitch": 5,
+    "fov": 80,
+    "checked": false
+   },
    "streetViewReason": null,
    "events": [
     {
@@ -299,7 +326,16 @@
    "boundary": null,
    "historicMap": null,
    "images": [],
-   "streetView": null,
+   "streetView": {
+    "targetLat": 50.9097,
+    "targetLng": -1.4044,
+    "panoLat": null,
+    "panoLng": null,
+    "heading": null,
+    "pitch": 5,
+    "fov": 80,
+    "checked": false
+   },
    "streetViewReason": null,
    "events": [
     {
@@ -357,7 +393,16 @@
    "boundary": null,
    "historicMap": null,
    "images": [],
-   "streetView": null,
+   "streetView": {
+    "targetLat": 49.4944,
+    "targetLng": 0.1079,
+    "panoLat": null,
+    "panoLng": null,
+    "heading": null,
+    "pitch": 5,
+    "fov": 80,
+    "checked": false
+   },
    "streetViewReason": null,
    "events": [
     {
@@ -413,7 +458,16 @@
    "boundary": null,
    "historicMap": null,
    "images": [],
-   "streetView": null,
+   "streetView": {
+    "targetLat": 45.764,
+    "targetLng": 4.8357,
+    "panoLat": null,
+    "panoLng": null,
+    "heading": null,
+    "pitch": 5,
+    "fov": 80,
+    "checked": false
+   },
    "streetViewReason": null,
    "events": [
     {
@@ -467,7 +521,16 @@
    "boundary": null,
    "historicMap": null,
    "images": [],
-   "streetView": null,
+   "streetView": {
+    "targetLat": 48.8566,
+    "targetLng": 2.3522,
+    "panoLat": null,
+    "panoLng": null,
+    "heading": null,
+    "pitch": 5,
+    "fov": 80,
+    "checked": false
+   },
    "streetViewReason": null,
    "events": [
     {
@@ -521,7 +584,16 @@
    "boundary": null,
    "historicMap": null,
    "images": [],
-   "streetView": null,
+   "streetView": {
+    "targetLat": 53.7932,
+    "targetLng": -1.7521,
+    "panoLat": null,
+    "panoLng": null,
+    "heading": null,
+    "pitch": 5,
+    "fov": 80,
+    "checked": false
+   },
    "streetViewReason": null,
    "events": [],
    "country": "England"

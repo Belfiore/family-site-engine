@@ -106,6 +106,8 @@ The tree lays itself out from the family links. A few optional fields steer it:
 - `halo`: a place known only roughly, drawn as a dashed pin with a circle of uncertainty;
 - `area`: a district, parish, county or country.
 
+A place with `lat` and `lng` is a pin on the map, whichever of those three ways it is drawn, and it must have a `streetView` object. The build stops if that object is missing or null. A place with no coordinates is not drawn, and may leave `streetView` null. The object records the viewpoint: `targetLat` and `targetLng` (the pin, until a panorama is chosen), `panoLat`, `panoLng` and `heading` (null until a panorama is looked up), `pitch` (5), `fov` (80) and `checked` (false until someone has looked at the view). If Google has no imagery, the object stays with those panorama fields empty. The page says nothing about the gap, and no picture is invented. See [Street View](map.md#street-view).
+
 `inHomeRegion` says whether the place is inside the site's home region (`map.home` in the settings); the map frames the home region first and lists the rest as "Beyond". `country` lets Stuart answer "who went to France?".
 
 ### Place events
@@ -226,8 +228,8 @@ Generated from the schema. A field the schema does not list is kept and passed t
 | `boundary` | any |  |  |
 | `historicMap` | any |  |  |
 | `images` | array |  |  |
-| `streetView` | object or null |  |  |
-| `streetViewReason` | string or null |  |  |
+| `streetView` | object or null | for a pin | A place with `lat` and `lng` must have an object. The build stops if it is missing or null. A place with no coordinates may leave it null. See [Street View](map.md#street-view). |
+| `streetViewReason` | string or null |  | The site's own note. It is not shown on the map. |
 | `events` | list of place event | yes |  |
 
 ### placeEvent
@@ -329,6 +331,7 @@ Errors:
 - an id is used twice;
 - a family link, `layoutJoin` or `uncertainBeside` names someone who is not in `people.json`;
 - a place event names someone who is not in `people.json`;
+- a map pin (a place with `lat` and `lng`) has no `streetView` object;
 - the settings name someone who is not in `people.json` (`tree.sides`, `stuart.anchors`, `map.families` and so on), or the navigation bar links to a page the site does not have.
 
 Warnings:
