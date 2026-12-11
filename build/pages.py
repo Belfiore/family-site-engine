@@ -687,7 +687,7 @@ def render_engine_page(kind, template, cfg, ctx, extra=None):
     if stuart_on(cfg) and cfg['widget'].get('enabled', True) and assets.get('widget'):
         widget = assets['widget']
         if kind == 'map' and follow_bar_on(cfg):      # Stuart's button keeps clear of the follow bar too
-            widget = dict(widget, avoid=widget['avoid'] + ', .fb-card, .fb-dock')
+            widget = dict(widget, avoid=widget['avoid'] + ', .fb-card')
         scripts.append(widget_tag(ctx, widget))
     if ctx.get('chat'):
         scripts.append(chat_tag(ctx))

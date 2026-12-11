@@ -584,7 +584,7 @@
             if (e.pointerType === 'touch') return;
             clearTimeout(peekHideTimer);
             clearTimeout(peekTimer);
-            peekTimer = setTimeout(function () { showPeek(mk); }, 120);
+            peekTimer = setTimeout(function () { showPeek(mk); }, $('fm').classList.contains('fb-on') ? 40 : 120);
         });
         el.addEventListener('pointerleave', function (e) { if (e.pointerType === 'touch') return; clearTimeout(peekTimer); schedulePeekHide(); }); // a finger lifting is not leaving
         el.addEventListener('focus', function () { showPeek(mk); });
@@ -628,11 +628,25 @@
             hidePeek();
         }, 220);
     }
-    function hidePeek() { var pk = $('peek'); pk.hidden = true; peekFor = null; setAreaFocus(null); }
+    function hidePeek() { var pk = $('peek'); pk.hidden = true; pk.classList.remove('is-auto'); peekFor = null; setAreaFocus(null); }
+    // the card of one place, opened without a hover (the timeline opens each place's card as it plays). Only when its pin is in view.
+    function peekPlace(pid) {
+        var mk = null;
+        Object.keys(markers).forEach(function (k) { if (!mk && markers[k].members.some(function (m) { return m.place.id === pid; })) mk = markers[k]; });
+        if (!mk) return false;
+        var r = mk.el.getBoundingClientRect(), st = $('stage').getBoundingClientRect();
+        if (!r.width || r.right < st.left || r.left > st.right || r.bottom < st.top || r.top > st.bottom) return false;
+        var one = mk.members.length > 1 ? { key: mk.key, el: mk.el, members: mk.members.filter(function (m) { return m.place.id === pid; }) } : mk;
+        clearTimeout(peekHideTimer);
+        showPeek(one);
+        $('peek').classList.add('is-auto');
+        return true;
+    }
     function setAreaFocus(pid) { if (areaFocus === pid) return; areaFocus = pid; refreshAreas(); }
     function showPeek(mk, opts) {
         opts = opts || {};
         var pk = $('peek');
+        pk.classList.remove('is-auto');
         peekFor = mk.key;
         if (mk.members.length > 1) {
             pk.innerHTML = '<p class="pk-kicker">' + esc(I.t('map.placesHere', { n: mk.members.length })) + '</p><ul class="pk-choose">' + mk.members.map(function (m) {
@@ -1816,7 +1830,8 @@
     }
     FM.start = start;
     FM.util = { yearOf: yearOf, avatar: avatar, dateLabel: dateLabel, confLabel: confLabel, confClass: confClass, placeLL: placeLL, announce: announce, note: note,
-                reduced: reduced, spanOf: spanOf, metresText: metresText, kindLabel: kindLabel, refreshOverlays: function () { refreshOverlays(); }, hidePeek: hidePeek,
+                reduced: reduced, spanOf: spanOf, metresText: metresText, kindLabel: kindLabel, refreshOverlays: function () { refreshOverlays(); }, hidePeek: hidePeek, peekPlace: peekPlace,
+                oldMaps: function () { return !!(CFG.MAPTILER_KEY && HISTORIC); }, hasMapKey: function () { return !!CFG.MAPTILER_KEY; },
                 closePanel: closePanel, openPanel: openPanel, clearPersonPath: clearPersonPath, renderPersonBox: renderPersonBox, setStyle: setStyle, lifeYears: lifeYears,
                 sideSet: function () { return sideSet(); }, onSide: onSide, personPlaces: personPlaces, openCombo: openCombo, closeCombo: closeCombo, esc: esc };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(start, 0); });

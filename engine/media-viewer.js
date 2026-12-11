@@ -651,6 +651,9 @@
         var full = href && isImageHref(href) && !/^https?:/i.test(href) ? href : (href && isImageHref(href) && new URL(href, location.href).origin === location.origin ? href : '');
         var item = { file: full || img.getAttribute('data-full') || img.currentSrc || img.getAttribute('src'), thumb: img.getAttribute('src'), alt: img.getAttribute('alt') || '' };
         if (cap) item.caption = cap;
+        // a page can say more about its picture than a caption holds: what it is, what it shows, who, when, where, the source
+        var said = img.getAttribute('data-mv-item');
+        if (said) { try { var x = JSON.parse(said); Object.keys(x).forEach(function (k) { if (x[k] != null && x[k] !== '' && k !== 'file' && k !== 'thumb') item[k] = x[k]; }); } catch (_) { /* not JSON: the caption stands */ } }
         if (href && /^https?:/i.test(href) && new URL(href).origin !== location.origin) item.external = href;
         if (/\.pdf(\?|#|$)/i.test(href || '')) { item.pdf = href; item.file = img.getAttribute('src'); }
         return item;

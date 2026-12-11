@@ -166,6 +166,7 @@
     Camera.prototype.stop = function () { this.gen++; try { this.map.stop(); } catch (e) { /* nothing moving */ } };
     Camera.prototype.resetOverview = function () { this.overview = null; };
     // target: { points: [[lng, lat]...], radius: metres (uncertainty or area), zoom: optional, center: optional }
+    // opts.out: how many zoom levels further out than usual to stand (the follow bar's timeline stands a little back)
     Camera.prototype.frame = function (target, opts) {
         opts = opts || {};
         if (!target || !target.points || !target.points.length) return;
@@ -195,6 +196,7 @@
         } else {
             targetCam = fitCamera(map, b, pad, target.zoom != null ? target.zoom : 14);
         }
+        if (opts.out && targetCam) targetCam.zoom = Math.max(2, targetCam.zoom - opts.out);
         if (mode === 'centre') {
             var inView = map.getBounds().contains(targetCam.center);
             this._go({ center: targetCam.center, zoom: inView ? map.getZoom() : Math.min(map.getZoom(), targetCam.zoom), padding: pad }, gen, reduced, 900);

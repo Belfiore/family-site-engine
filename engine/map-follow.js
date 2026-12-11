@@ -5,7 +5,7 @@
  *     tree to pan, zoom and pick from. Once someone is followed the bar shows them, the scopes, Play their life and an x.
  *   - phones: one pill at the bottom. It opens a sheet with the search, the people followed lately, where to start,
  *     and a family walk (parents, partner, children, one tap at a time) instead of the tree.
- *   - Timeline: the bar becomes a chip in the timeline's dock, so there is only ever one bar at the bottom.
+ *   - Timeline: the same bar floats just above the player (without Play their life: the timeline is already playing).
  *
  * The search itself, the scopes and who is followed stay in map-ui.js (FM.state, FM.followPerson, FM.stopFollowing):
  * this file moves the page's own #personBox, #scopes and #personClear into the bar and draws around them.
@@ -109,14 +109,8 @@
     var kp = $('keyPill');
     kp.innerHTML = ICON.filters + '<span class="fb-kp-t">' + esc(kp.textContent) + '</span>';
 
-    // ================================================================== the dock chip (Timeline)
-    var dock = document.createElement('div');
-    dock.className = 'fb-dock'; dock.id = 'fbDock';
-    var tlc = document.querySelector('#timeline .fm-tl-controls');
-    if (tlc) tlc.insertBefore(dock, $('tlOpts'));
-
     // ================================================================== rendering
-    var view = { state: 'idle', searching: false, sheet: false, tl: false, first: true, last: null, invited: false };
+    var view = { state: 'idle', searching: false, sheet: false, first: true, last: null, invited: false };
     function avatar(p, cls) { return U().avatar(p, cls); }
     function years(p) { return U().lifeYears(p) || ''; }
     function render() {
@@ -127,7 +121,6 @@
         if (S.person && S.person !== view.last) { addRecent(S.person); if (!view.first) invite(); }
         view.last = S.person || null;
         bar.hidden = state === 'empty';
-        dock.hidden = state === 'empty';
         bar.setAttribute('data-state', state);
         bar.classList.toggle('is-searching', view.searching && state === 'following');
         if (p) {
@@ -145,7 +138,6 @@
         if (document.activeElement !== $('personInput')) $('personInput').value = '';
         // the key's "Clear filters": shown while a kind of place is off or the years are narrowed
         keyClear.hidden = !Object.keys(S.hidden).length && S.from == null && S.to == null && !S.fam;
-        renderDock(p);
         if (view.sheet) renderBody();
         if (!view.first && view.state !== state) morph(before);
         view.state = state;
@@ -170,43 +162,50 @@
         var b = $('fbPlay');
         setTimeout(function () { b.classList.add('is-invite'); setTimeout(function () { b.classList.remove('is-invite'); }, 2600); }, 700);
     }
-    function renderDock(p) {
-        if (!tlc) return;
-        dock.innerHTML = p
-            ? '<button type="button" class="fb-dock-b" id="fbDockBtn" aria-label="' + esc(I.t('map.fb.change', { name: p.displayName })) + '">' + avatar(p, 'av--xs') + '<span class="fb-dock-k">' + esc(I.t('map.fb.following')) + '</span><span class="fb-dock-n">' + esc(p.displayName) + '</span></button>' +
-              '<button type="button" class="fb-dock-x" id="fbDockStop" aria-label="' + esc(I.t('map.fb.stop', { name: p.displayName })) + '" title="' + esc(I.t('map.fb.stop', { name: p.displayName })) + '">&times;</button>'
-            : '<button type="button" class="fb-dock-b fb-dock-b--idle" id="fbDockBtn">' + ICON.person + '<span class="fb-dock-n">' + esc(I.t('map.fb.pill')) + '</span></button>';
-    }
 
     // ================================================================== where the bar sits
-    // Between the key and any panel on the right, above the dock in Timeline. The chips, notes and the old-map label rise above it.
+    // Between the key and any panel on the right; in Timeline just above the player (on a phone, above the card under the map).
+    // The chips, notes and the old-map label rise above it.
     var placeRaf = null;
+    // many calls in one frame make one placing
     function place() {
         if (placeRaf) return;
-        placeRaf = requestAnimationFrame(function () {
-            placeRaf = null;
-            var st = stage.getBoundingClientRect(), L = 12, R = 12, B = 22;
-            if (!phone()) {
-                var key = $('key'), panel = $('panel'), tlp = $('tlPanel');
-                var kr = key && !key.classList.contains('is-collapsed') && key.offsetParent ? key.getBoundingClientRect() : null;
-                // the key only pushes the bar aside when it reaches down to where the bar is
-                if (kr && kr.bottom > st.bottom - 110) L = Math.round(kr.right - st.left + 12);
-                if (panel && !panel.hidden) R = Math.round(st.right - panel.getBoundingClientRect().left + 12);
-                if (S.mode === 'timeline') {
-                    if (tlp && !tlp.hidden && window.innerWidth > 980) R = Math.round(st.right - tlp.getBoundingClientRect().left + 12);
-                    var tl = $('timeline'); B = (tl && !tl.hidden ? tl.offsetHeight : 0) + 14;
-                }
+        placeRaf = requestAnimationFrame(function () { placeRaf = null; placeNow(); });
+    }
+    function placeNow() {
+        var st = stage.getBoundingClientRect(), L = 12, R = 12, B = 22;
+        var tlp = $('tlPanel'), tl = $('timeline'), tlH = S.mode === 'timeline' && tl && !tl.hidden ? tl.offsetHeight : 0;
+        if (phone()) {
+            if (tlH) B = tlH + (tlp && !tlp.hidden ? tlp.offsetHeight : 0) + 10;
+        } else {
+            var key = $('key'), panel = $('panel');
+            var kr = key && !key.classList.contains('is-collapsed') && key.offsetParent ? key.getBoundingClientRect() : null;
+            // the key only pushes the bar aside when it reaches down to where the bar is
+            if (kr && kr.bottom > st.bottom - 110) L = Math.round(kr.right - st.left + 12);
+            if (panel && !panel.hidden) R = Math.round(st.right - panel.getBoundingClientRect().left + 12);
+            if (S.mode === 'timeline') {
+                // beside the events on the right; on a narrower screen they lie under the map, and the bar sits above them
+                var under = tlp && !tlp.hidden && window.innerWidth <= 980;
+                if (tlp && !tlp.hidden && !under) R = Math.round(st.right - tlp.getBoundingClientRect().left + 12);
+                B = tlH + (under ? tlp.offsetHeight : 0) + 14;
             }
-            bar.style.setProperty('--fb-l', L + 'px');
-            bar.style.setProperty('--fb-r', R + 'px');
-            bar.style.setProperty('--fb-b', B + 'px');
-            var shown = !bar.hidden && S.mode !== 'timeline' && !phone();
-            var h = shown ? card.offsetHeight : 0;
-            fm.style.setProperty('--fb-space', (shown ? h + B + 10 : 0) + 'px');
-            // the list opens upwards into whatever room the map has above the bar
-            var cr = card.getBoundingClientRect();
-            bar.style.setProperty('--fb-room', Math.max(160, Math.round(cr.top - st.top - 18)) + 'px');
-        });
+        }
+        bar.style.setProperty('--fb-l', L + 'px');
+        bar.style.setProperty('--fb-r', R + 'px');
+        bar.style.setProperty('--fb-b', B + 'px');
+        var shown = !bar.hidden && !phone();
+        var h = shown ? card.offsetHeight : 0;
+        fm.style.setProperty('--fb-space', (shown ? h + B + 10 : 0) + 'px');
+        // the list opens upwards into whatever room the map has above the bar
+        var cr = card.getBoundingClientRect();
+        bar.style.setProperty('--fb-room', Math.max(160, Math.round(cr.top - st.top - 18)) + 'px');
+    }
+    // a new mode moves the bar at once (the player appears under it): no slide across the map
+    function jump() {
+        bar.classList.add('fb-jump');
+        placeNow();
+        void bar.offsetHeight;
+        setTimeout(function () { bar.classList.remove('fb-jump'); }, 60);
     }
 
     // ================================================================== desktop: changing who is followed, and the Timeline picker
@@ -214,7 +213,6 @@
         opts = opts || {};
         if (phone()) { openSheet(); return; }
         view.searching = true;
-        if (S.mode === 'timeline') { view.tl = true; bar.classList.add('is-tl-open'); }
         bar.classList.toggle('is-searching', !!S.person);
         place();
         var inp = $('personInput');
@@ -227,12 +225,10 @@
         view.searching = false;
         U().closeCombo();
         bar.classList.remove('is-searching');
-        var wasTl = view.tl;
-        view.tl = false; bar.classList.remove('is-tl-open');
         $('personInput').value = '';
         place();
         if (focusBack) {
-            var t = wasTl ? $('fbDockBtn') : S.person ? $('fbWho') : $('personInput');
+            var t = S.person ? $('fbWho') : $('personInput');
             if (t && t !== $('personInput')) t.focus();
         }
     }
@@ -286,7 +282,7 @@
         if (sheetPushed && !opts.fromPop && !opts.keepHistory) { ignorePop = true; history.back(); }
         sheetPushed = false;
         if (!opts.picked && sheetOpener && document.contains(sheetOpener) && sheetOpener.offsetParent) sheetOpener.focus();
-        else if (!opts.picked) { var t = S.person ? $('fbWho') : $('fbPill'); if (S.mode === 'timeline') t = $('fbDockBtn'); if (t) t.focus(); }
+        else if (!opts.picked) { var t = S.person ? $('fbWho') : $('fbPill'); if (t) t.focus(); }
     }
 
     function personRow(id, opts) {
@@ -875,10 +871,6 @@
         FM.clearFilters();
         var h = $('keyBody').querySelector('.fm-h'); if (h) { h.setAttribute('tabindex', '-1'); h.focus(); }
     });
-    dock.addEventListener('click', function (e) {
-        if (e.target.closest('#fbDockStop')) { FM.stopFollowing(); var b = $('fbDockBtn'); if (b) b.focus(); return; }
-        if (e.target.closest('#fbDockBtn')) { if (view.tl) endSearching(true); else startSearching(); }
-    });
     $('fbBody').addEventListener('click', function (e) {
         var t;
         if ((t = e.target.closest('[data-fb-follow]'))) { chosen(t.dataset.fbFollow); return; }
@@ -892,14 +884,14 @@
     });
     // leaving the bar while changing who is followed puts the bar back as it was
     card.addEventListener('focusout', function () {
-        setTimeout(function () { if (view.searching && !card.contains(document.activeElement) && !dock.contains(document.activeElement)) endSearching(); }, 160);
+        setTimeout(function () { if (view.searching && !card.contains(document.activeElement)) endSearching(); }, 160);
     });
     // Escape: the tree, then the sheet, then the search in the bar, before anything else on the page
     window.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') {
             if (TR.open) { e.preventDefault(); e.stopImmediatePropagation(); if (!$('ftResults').hidden) { $('ftResults').hidden = true; return; } closeTree(); return; }
             if (view.sheet) { e.preventDefault(); e.stopImmediatePropagation(); if ($('personInput').value) { $('personInput').value = ''; U().openCombo(); return; } closeSheet(); return; }
-            if (view.searching && (card.contains(document.activeElement) || dock.contains(document.activeElement))) { e.preventDefault(); e.stopImmediatePropagation(); endSearching(true); return; }
+            if (view.searching && card.contains(document.activeElement)) { e.preventDefault(); e.stopImmediatePropagation(); endSearching(true); return; }
             if (document.activeElement === $('personInput') && !$('personList').hidden) { e.preventDefault(); e.stopImmediatePropagation(); U().closeCombo(); return; }
         }
         if (view.sheet && e.key === 'Tab') {
@@ -913,7 +905,7 @@
             if (document.querySelector('.fm-sv:not([hidden]), .fm-sheet:not([hidden]), .st-panel.is-open')) return;
             e.preventDefault();
             if (phone()) openSheet({ focusSearch: true });
-            else if (S.person || S.mode === 'timeline') startSearching();
+            else if (S.person) startSearching();
             else { $('personInput').focus(); }
         }
     }, true);
@@ -949,13 +941,12 @@
         place();
     }
     function onMode() {
-        if (S.mode !== 'timeline') { view.tl = false; bar.classList.remove('is-tl-open'); }
         bar.setAttribute('data-mode', S.mode);
-        place();
+        jump();
     }
     PHONE.addListener && PHONE.addListener(function () { if (!phone() && view.sheet) closeSheet({ instant: true }); if (phone() && TR.open) closeTree(); endSearching(); place(); });
     window.addEventListener('resize', place);
-    if (window.ResizeObserver) { var ro = new ResizeObserver(function () { place(); }); ro.observe($('key')); ro.observe(card); }
+    if (window.ResizeObserver) { var ro = new ResizeObserver(function () { place(); }); ro.observe($('key')); ro.observe(card); if ($('timeline')) ro.observe($('timeline')); if ($('tlPanel')) ro.observe($('tlPanel')); }
     document.addEventListener('fm:ready', function () {
         render(); onMode();
         // the tree is laid out while the page is idle, so it opens at once
@@ -965,9 +956,9 @@
 
     FM.follow = {
         render: render, chosen: chosen, recentIds: recentIds, comboOpening: comboOpening, comboOpened: comboOpened,
-        onPop: onPop, onPanel: onPanel, onMode: onMode,
+        onPop: onPop, onPanel: onPanel, onMode: onMode, place: jump,
         // how much of the bottom of the map the bar covers, for the camera
-        space: function () { if (bar.hidden || S.mode === 'timeline' || view.sheet) return 0; if (phone() && !$('panel').hidden) return 0; return card.offsetHeight + (phone() ? 10 : 22) + 6; },
+        space: function () { if (bar.hidden || view.sheet) return 0; if (phone() && !$('panel').hidden) return 0; return card.offsetHeight + (phone() ? 10 : S.mode === 'timeline' ? 14 : 22) + 6; },
         // for the browser checks
         openTree: function () { openTree($('fbTree')); }, closeTree: closeTree, openSheet: openSheet, closeSheet: closeSheet,
         debug: function () { return { sheet: view.sheet, searching: view.searching, tree: TR.open, built: TR.built, buildMs: TR.ms, walk: walk.id, trail: walk.trail.slice(), view: TR.view, nodes: TR.laid ? Object.keys(TR.laid.nodes).length : 0 }; },
