@@ -671,6 +671,10 @@ def render_engine_page(kind, template, cfg, ctx, extra=None):
         # the follow bar (map.followBar): its own files, after the map's, so a site without it is sent the page as before
         css = css + ['map-follow.css']
         js = js + ['map-follow.js']
+    if kind == 'map' and (cfg.get('map') or {}).get('historicMaps') in ('uk-os', 'vintage'):
+        # which vintage sheet covers a place; a site with historic maps off is sent the page as before
+        at = js.index('map-ui.js')
+        js = js[:at] + ['historic-maps.js'] + js[at:]
     if kind in ((cfg.get('_sides') or {}).get('pages') or []):
         css = css + ['sides.css']
         at = js.index(SIDES_BEFORE[kind])

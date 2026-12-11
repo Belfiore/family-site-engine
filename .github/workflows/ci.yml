@@ -113,6 +113,12 @@ jobs:
       - name: The map's relationships and source preview in a browser
         run: node tests/check-map-relations.js
 
+      - name: Vintage maps, which sheet covers a place
+        run: python3 tests/test_historic_maps.py
+
+      - name: Then on the family map, in a browser
+        run: node tests/check-historic-maps.js
+
       - name: The map's follow bar in a browser (map.followBar)
         run: node tests/check-map-follow-bar.js
 

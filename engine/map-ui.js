@@ -22,9 +22,10 @@
     // the home region the map frames first; places outside it are "beyond" it
     var HOME = MAPC.home || { name: 'England', bounds: [[-6.4, 49.85], [1.9, 55.9]] };
     var ENGLAND = HOME.bounds;
-    // historic maps: "uk-os" is the National Library of Scotland's Ordnance Survey sheets (Great Britain only);
-    // null switches the Then style and the then-and-now swipe off
-    var HISTORIC = MAPC.historicMaps === undefined ? null : MAPC.historicMaps;
+    // historic maps: "uk-os" (the original name) or "vintage". Then is offered where a sheet covers the
+    // place (historic-maps.js): Ordnance Survey for Great Britain, Bartholomew's Ireland, USGS about
+    // 1900 for the United States. null leaves Then off, as before.
+    var HISTORIC = (MAPC.historicMaps === 'uk-os' || MAPC.historicMaps === 'vintage') ? MAPC.historicMaps : null;
     function outsideHome(pl) { return pl && (pl.inHomeRegion === false || (pl.inHomeRegion === undefined && pl.inEngland === false)); }
     var TYPE_PRIORITY = ['married', 'buried', 'died', 'baptised', 'born', 'served', 'lived', 'worked', 'sailed', 'photographed', 'civil case', 'celebrated'];
     var CONF_RANK = { 'confirmed': 0, 'probable': 1, 'family tradition': 2, 'unverified': 3 };
@@ -240,110 +241,271 @@
             return JSON.parse(t);
         });
     }
-    var EDITIONS = [
-        { id: 'uk-osgb63k1885', name: I.t('map.ed.osgb63k1885'), from: 0, to: 1887, note: I.t('map.ed.earliest') },
-        { id: 'uk-oslondon1k1893', name: I.t('map.ed.oslondon1k1893'), from: 1888, to: 1905, london: true },
-        { id: 'uk-osgb10k1888', name: I.t('map.ed.osgb10k1888'), from: 1888, to: 1918 },
-        { id: 'uk-osgb1919', name: I.t('map.ed.osgb1919'), from: 1919, to: 1936 },
-        { id: 'uk-osgb25k1937', name: I.t('map.ed.osgb25k1937'), from: 1937, to: 1954 },
-        { id: 'uk-osgb63k1955', name: I.t('map.ed.osgb63k1955'), from: 1955, to: 3000 }
-    ];
-    function editionFor(year, lngLat) {
-        var y = year || 1900;
-        var inLondon = lngLat && lngLat[0] > -0.55 && lngLat[0] < 0.35 && lngLat[1] > 51.3 && lngLat[1] < 51.7;
-        for (var i = 0; i < EDITIONS.length; i++) {
-            var e = EDITIONS[i];
-            if (e.london && !inLondon) continue;
-            if (y >= e.from && y <= e.to) return e;
-        }
-        return EDITIONS[EDITIONS.length - 1];
+    // answers already received from the USGS coverage query: true, false, or null when the service did not answer
+    var usDone = {}, usPending = {}, thenToken = 0, usgsReady = false;
+    function homeCenter() {
+        var b = HOME && HOME.bounds;
+        if (!b || !b[0] || !b[1]) return null;
+        return [(+b[0][0] + +b[1][0]) / 2, (+b[0][1] + +b[1][1]) / 2];
     }
-    FM.editionFor = editionFor;
+    function placeArg(lngLat, place) {
+        if (place && place.lat != null && place.lng != null) return place;
+        if (lngLat) return { lat: lngLat[1], lng: lngLat[0] };
+        var c = homeCenter();
+        return c ? { lat: c[1], lng: c[0] } : null;
+    }
+    function present(ed, arg) {
+        if (!ed) return null;
+        return {
+            id: ed.id, kind: ed.kind, needsCheck: !!ed.needsCheck, credit: ed.credit || 'nls',
+            name: I.t(ed.nameKey), note: ed.noteKey ? I.t(ed.noteKey) : '',
+            from: ed.from, to: ed.to, london: !!ed.london,
+            lat: arg ? +arg.lat : null, lng: arg ? +arg.lng : null
+        };
+    }
+    // the vintage sheet for a year and a place, with its name filled in, or null when nothing covers it
+    function sheetFor(year, lngLat, place) {
+        var H = window.FamilyHistoricMaps, arg = placeArg(lngLat, place);
+        if (!H) return null;
+        return present(H.sheet(arg, year), arg);
+    }
+    FM.editionFor = function (year, lngLat) { return sheetFor(year, lngLat, null); };
     function nlsSource(ed) {
         return { type: 'raster', url: 'https://api.maptiler.com/tiles/' + ed.id + '/tiles.json?key=' + encodeURIComponent(CFG.MAPTILER_KEY), tileSize: 256,
                  attribution: I.t('map.nlsAttrib', { nls: '<a href="https://maps.nls.uk/projects/subscription-api/" target="_blank" rel="noopener">National Library of Scotland</a>', maptiler: '<a href="https://www.maptiler.com/copyright/" target="_blank" rel="noopener">MapTiler</a>' }) };
+    }
+    function ensureUsgsProtocol() {
+        if (usgsReady || !window.maplibregl || !maplibregl.addProtocol) return;
+        usgsReady = true;
+        maplibregl.addProtocol('usgs1900', function (params, abortController) {
+            var H = window.FamilyHistoricMaps;
+            var m = /usgs1900:\/\/(\d+)\/(\d+)\/(\d+)/.exec(params.url || '');
+            if (!H || !m) return Promise.reject(new Error('usgs'));
+            var signal = abortController && abortController.signal;
+            return fetch(H.usgsTileUrl(+m[1], +m[2], +m[3]), signal ? { signal: signal } : undefined).then(function (r) {
+                var ct = (r.headers && r.headers.get('content-type')) || '';
+                if (!r.ok || ct.indexOf('image/') !== 0) throw new Error('usgs');
+                return r.arrayBuffer();
+            }).then(function (data) { return { data: data }; });
+        });
+    }
+    function usgsSource() {
+        ensureUsgsProtocol();
+        return { type: 'raster', tiles: ['usgs1900://{z}/{x}/{y}'], tileSize: 512, minzoom: 6, maxzoom: 15,
+                 attribution: I.t('map.usgsAttrib', { usgs: '<a href="https://www.usgs.gov/programs/national-geospatial-program/historical-topographic-maps" target="_blank" rel="noopener">U.S. Geological Survey</a>' }) };
     }
     function styleFor(name, ctx) {
         if (name === 'today') return styleState.failed ? loadStyleJson('fallback') : Promise.resolve('https://tiles.openfreemap.org/styles/liberty');
         if (name === 'fallback') return loadStyleJson('fallback');
         return loadStyleJson(styleState.failed ? 'fallback' : 'atlas').then(function (s) {
-            if (name === 'then' && CFG.MAPTILER_KEY) {
-                var ed = editionFor(ctx && ctx.year, ctx && ctx.lngLat);
-                s.sources.nls = nlsSource(ed);
-                var firstSymbol = 0; for (var i = 0; i < s.layers.length; i++) { if (s.layers[i].type === 'symbol') { firstSymbol = i; break; } }
-                s.layers.splice(firstSymbol || s.layers.length, 0, { id: 'nls', type: 'raster', source: 'nls', paint: { 'raster-opacity': 1, 'raster-fade-duration': 300 } });
-                s.metadata = Object.assign({}, s.metadata, { edition: ed });
+            if (name === 'then') {
+                var ed = sheetFor(ctx && ctx.year, ctx && ctx.lngLat, ctx && ctx.place);
+                // the Ordnance Survey and Bartholomew layers are part of the style. A USGS sheet is added
+                // after the coverage query, so a place with no sheet never sits under a blank image.
+                if (ed && ed.kind === 'nls' && CFG.MAPTILER_KEY) {
+                    s.sources.nls = nlsSource(ed);
+                    var firstSymbol = 0; for (var i = 0; i < s.layers.length; i++) { if (s.layers[i].type === 'symbol') { firstSymbol = i; break; } }
+                    s.layers.splice(firstSymbol || s.layers.length, 0, { id: 'nls', type: 'raster', source: 'nls', paint: { 'raster-opacity': 1, 'raster-fade-duration': 300 } });
+                    s.metadata = Object.assign({}, s.metadata, { edition: ed });
+                }
             }
             return s;
         });
     }
     function thenContext() {
-        var pl = S.place && DATA.places[S.place];
+        var pl = S.place && DATA && DATA.places[S.place];
         var y = null;
         if (FM.timelineYear && S.mode === 'timeline') y = FM.timelineYear();
         else if (pl) { var ev = visiblePlaceEvents(pl.id)[0]; y = ev && yearOf(ev.dateStart); }
         else if (S.to != null) y = S.to;
-        return { year: y || 1900, lngLat: pl ? placeLL(pl) : map && map.getCenter().toArray() };
+        var ll = pl ? placeLL(pl) : (map && map.getCenter && map.getCenter()) ? map.getCenter().toArray() : homeCenter();
+        return { year: y || 1900, lngLat: ll, place: pl || null };
     }
+    function sheetForContext() { var c = thenContext(); return sheetFor(c.year, c.lngLat, c.place); }
     function setStyle(name, opts) {
         opts = opts || {};
         // comparing only makes sense with the old map on one side: another style ends it
         if (S.compare && name !== 'then') setCompare(false);
-        if ((name === 'then') && !CFG.MAPTILER_KEY) {
-            // without a key the map stays as it is, rather than jumping to another style
-            note(I.t('map.noOldMaps'));
-            renderStyleSwitch();
-            return Promise.resolve();
+        var ctx = null;
+        if (name === 'then') {
+            if (!HISTORIC) { note(I.t('map.noOldMaps')); renderStyleSwitch(); return Promise.resolve(); }
+            ctx = thenContext();
+            var picked = sheetFor(ctx.year, ctx.lngLat, ctx.place);
+            if (!picked) { note(I.t('map.oldMapsNone')); renderStyleSwitch(); return Promise.resolve(); }
+            // Great Britain and Ireland need the MapTiler key. The United States does not.
+            if (picked.kind === 'nls' && !CFG.MAPTILER_KEY) { note(I.t('map.noOldMaps')); renderStyleSwitch(); return Promise.resolve(); }
         }
         S.style = name;
         renderStyleSwitch();
-        return styleFor(name, thenContext()).then(function (st) {
+        ctx = ctx || thenContext();
+        return styleFor(name, ctx).then(function (st) {
             styleState.current = name;
             map.setStyle(st, { diff: false });
-            showEdition(name === 'then' && st.metadata ? st.metadata.edition : null);
+            if (name === 'then' && st.metadata && st.metadata.edition) {
+                map._fmEdition = st.metadata.edition.id;
+                showEdition(st.metadata.edition);
+            } else if (name === 'then') {
+                // the USGS sheet is added once the new style has loaded; adding it in the same turn is ignored
+                map._fmEdition = null;
+                showEdition(null);
+                var year = ctx.year, ll = ctx.lngLat, pl = ctx.place;
+                map.once('style.load', function () { if (S.style === 'then') FM.setThenEdition(year, ll, pl); });
+            } else showEdition(null);
             if (!opts.silent) writeURL();
         });
     }
     function showEdition(ed) {
         var el = $('edition');
+        if (!el) return;
         if (!ed) { el.hidden = true; return; }
+        var usgs = ed.credit === 'usgs';
+        var link = usgs
+            ? '<a href="https://www.usgs.gov/programs/national-geospatial-program/historical-topographic-maps" target="_blank" rel="noopener">U.S. Geological Survey</a>'
+            : '<a href="https://maps.nls.uk/" target="_blank" rel="noopener">National Library of Scotland</a>';
         el.hidden = false;
-        el.innerHTML = '<strong>' + esc(ed.name) + '</strong>' + (ed.note ? ' (' + esc(ed.note) + ')' : '') + '<br>' + I.t('map.mapCredit', { link: '<a href="https://maps.nls.uk/" target="_blank" rel="noopener">National Library of Scotland</a>' });
+        el.innerHTML = '<strong>' + esc(ed.name) + '</strong>' + (ed.note ? ' (' + esc(ed.note) + ')' : '') + '<br>' + I.t(usgs ? 'map.mapCreditUsgs' : 'map.mapCredit', { link: link });
     }
     // getSource throws while a new style is replacing the old one. isStyleLoaded is stricter than that and is often false while the map can still be drawn.
     function styleUsable() { if (!map) return false; try { map.getSource('fm-areas'); return true; } catch (e) { return false; } }
-    FM.setThenEdition = function (year, lngLat) {
-        if (S.style !== 'then' || !CFG.MAPTILER_KEY || !styleUsable()) return;
-        var ed = editionFor(year, lngLat), cur = map.getSource('nls');
-        if (cur && map._fmEdition === ed.id) return;
+    function clearHistoric() {
+        map._fmEdition = null;
+        if (!styleUsable()) { showEdition(null); return; }
+        try {
+            (map.getStyle().layers || []).slice().forEach(function (l) { if (/^nls/.test(l.id)) { try { map.removeLayer(l.id); } catch (e) { /* already gone */ } } });
+            Object.keys(map.getStyle().sources || {}).forEach(function (s) { if (/^nls/.test(s)) { try { map.removeSource(s); } catch (e) { /* still in use */ } } });
+        } catch (e) { /* style changed */ }
+        showEdition(null);
+    }
+    function applyHistoric(ed) {
+        if (!styleUsable()) return;
+        if (map._fmEdition === ed.id && (map.getSource('nls') || map.getSource('nls-' + ed.id))) { showEdition(ed); return; }
         map._fmEdition = ed.id;
-        var src = nlsSource(ed), nid = 'nls-' + ed.id;
-        if (map.getSource(nid)) return;
+        var src = ed.kind === 'usgs' ? usgsSource() : nlsSource(ed), nid = 'nls-' + ed.id;
+        if (map.getSource(nid)) { showEdition(ed); return; }
         try {
             map.addSource(nid, src);
-            var before = map.getLayer('nls') ? 'nls' : undefined;
+            var before = map.getLayer('nls') ? 'nls' : firstSymbolLayer();
             map.addLayer({ id: nid, type: 'raster', source: nid, paint: { 'raster-opacity': 0, 'raster-opacity-transition': { duration: reduced() ? 0 : 900 } } }, before);
-            map.moveLayer(nid, before);
+            if (before) map.moveLayer(nid, before);
             // by the time these run a new map style may be loading (Timeline switching to the old map): leave it alone
             requestAnimationFrame(function () { try { if (styleUsable() && map.getLayer(nid)) map.setPaintProperty(nid, 'raster-opacity', 1); } catch (e) { /* style changed */ } });
             setTimeout(function () {
                 if (!styleUsable()) return;
                 try {
-                    map.getStyle().layers.forEach(function (l) { if (/^nls/.test(l.id) && l.id !== nid) { map.removeLayer(l.id); } });
-                    Object.keys(map.getStyle().sources).forEach(function (s) { if (/^nls/.test(s) && s !== nid) try { map.removeSource(s); } catch (e) { /* still in use */ } });
+                    (map.getStyle().layers || []).slice().forEach(function (l) { if (/^nls/.test(l.id) && l.id !== nid) { try { map.removeLayer(l.id); } catch (e) { /* already gone */ } } });
+                    Object.keys(map.getStyle().sources).forEach(function (s) { if (/^nls/.test(s) && s !== nid) { try { map.removeSource(s); } catch (e) { /* still in use */ } } });
                 } catch (e) { /* style changed */ }
             }, reduced() ? 50 : 1000);
             showEdition(ed);
         } catch (e) { /* style not ready yet */ }
+    }
+    function usKey(lat, lng) { return (+lat).toFixed(3) + ',' + (+lng).toFixed(3); }
+    function confirmUs(lat, lng) {
+        var H = window.FamilyHistoricMaps;
+        if (!H || lat == null || lng == null) return Promise.resolve(false);
+        var k = usKey(lat, lng);
+        if (Object.prototype.hasOwnProperty.call(usDone, k) && usDone[k] !== null) return Promise.resolve(usDone[k]);
+        if (usPending[k]) return usPending[k];
+        usPending[k] = fetch(H.usgsCoverageUrl(lat, lng)).then(function (r) {
+            if (!r.ok) throw new Error('usgs');
+            return r.json();
+        }).then(function (j) {
+            var ok = !!(j && typeof j.count === 'number' && j.count > 0);
+            usDone[k] = ok;
+            delete usPending[k];
+            return ok;
+        }).catch(function () {
+            delete usPending[k];
+            usDone[k] = null;
+            return null;
+        });
+        return usPending[k];
+    }
+    FM.setThenEdition = function (year, lngLat, place) {
+        if (S.style !== 'then' || !styleUsable()) return;
+        var token = ++thenToken;
+        var ed = sheetFor(year, lngLat, place);
+        if (!ed || (ed.kind === 'nls' && !CFG.MAPTILER_KEY)) { clearHistoric(); return; }
+        if (ed.needsCheck) {
+            if (map._fmEdition && map._fmEdition !== ed.id) clearHistoric();
+            confirmUs(ed.lat, ed.lng).then(function (ok) {
+                if (token !== thenToken || S.style !== 'then') return;
+                if (ok === true) applyHistoric(ed);
+                else clearHistoric();
+            });
+            return;
+        }
+        applyHistoric(ed);
     };
     function renderStyleSwitch() {
         if ($('satBtn')) renderSatBtn();
         var box = $('styleSwitch');
         var opts = [['today', I.t('map.today')], ['atlas', I.t('map.styleAtlas')]].concat(HISTORIC ? [['then', I.t('map.then')]] : []);
+        var ed = HISTORIC ? sheetForContext() : null;
         box.innerHTML = opts.map(function (o) {
-            return '<button type="button" role="radio" aria-checked="' + (S.style === o[0]) + '" data-style="' + o[0] + '"' +
-                (o[0] === 'then' && !CFG.MAPTILER_KEY ? ' title="' + esc(I.t('map.needsKey')) + '"' : '') + '>' + o[1] + '</button>';
+            var title = '';
+            if (o[0] === 'then' && (!ed || ed.kind === 'nls') && !CFG.MAPTILER_KEY) title = ' title="' + esc(I.t('map.needsKey')) + '"';
+            return '<button type="button" role="radio" aria-checked="' + (S.style === o[0]) + '" data-style="' + o[0] + '"' + title + '>' + o[1] + '</button>';
         }).join('');
+    }
+    // whether Then can be pressed for this place: yes, no, wait (the USGS query is still out), nokey, down, off
+    function thenState(pl) {
+        if (!HISTORIC || !pl || pl.lat == null) return 'off';
+        var ed = sheetFor(null, placeLL(pl), pl);
+        if (!ed) return 'no';
+        if (ed.kind === 'nls' && !CFG.MAPTILER_KEY) return 'nokey';
+        if (ed.needsCheck) {
+            var hit = usDone[usKey(pl.lat, pl.lng)];
+            if (hit === true) return 'yes';
+            if (hit === false) return 'no';
+            if (hit === null) return 'down';
+            return 'wait';
+        }
+        return 'yes';
+    }
+    function thenTitle(st) {
+        if (st === 'wait') return I.t('map.oldMapsLook');
+        if (st === 'down') return I.t('map.oldMapsUnreachable');
+        if (st === 'nokey' || st === 'off') return CFG.MAPTILER_KEY ? I.t('map.oldMapsGbOnly') : I.t('map.needsKeyShort');
+        return I.t('map.oldMapsNone');
+    }
+    function thenControls(pl) {
+        var on = false, title = '';
+        if (!HISTORIC) title = CFG.MAPTILER_KEY ? I.t('map.oldMapsGbOnly') : I.t('map.needsKeyShort');
+        else {
+            var st = thenState(pl);
+            on = st === 'yes';
+            if (!on) title = thenTitle(st);
+        }
+        var dis = on ? '' : ' disabled title="' + esc(title) + '"';
+        var cmp = on ? '<button type="button" class="fm-btn fm-btn--sm" data-compare="1">' + esc(I.t('map.compare')) + '</button>' : '';
+        return '<div class="pn-tn" role="group" aria-label="' + esc(I.t('map.thenNowLabel')) + '"><button type="button" class="fm-btn fm-btn--sm" data-style-set="then"' + dis + '>' + esc(I.t('map.then')) + '</button><button type="button" class="fm-btn fm-btn--sm" data-style-set="today">' + esc(I.t('map.today')) + '</button>' + cmp + '</div>';
+    }
+    function refreshThen(pl) {
+        var box = document.querySelector('#panelBody .pn-tn');
+        if (!box || S.place !== pl.id) return;
+        var st = thenState(pl), btn = box.querySelector('[data-style-set="then"]');
+        if (!btn) return;
+        var on = st === 'yes';
+        btn.disabled = !on;
+        if (on) btn.removeAttribute('title');
+        else btn.title = thenTitle(st);
+        var cmp = box.querySelector('[data-compare]');
+        if (on && !cmp) {
+            cmp = document.createElement('button');
+            cmp.type = 'button';
+            cmp.className = 'fm-btn fm-btn--sm';
+            cmp.setAttribute('data-compare', '1');
+            cmp.textContent = I.t('map.compare');
+            box.appendChild(cmp);
+        } else if (!on && cmp) cmp.remove();
+    }
+    function watchThen(pl) {
+        if (!HISTORIC || !pl || pl.lat == null) return;
+        var k = usKey(pl.lat, pl.lng);
+        if (usDone[k] === null) delete usDone[k];
+        if (thenState(pl) !== 'wait') return;
+        confirmUs(+pl.lat, +pl.lng).then(function () { if (S.place === pl.id) refreshThen(pl); });
     }
 
     // ================================================================== overlays
@@ -782,7 +944,8 @@
             var target = { points: [placeLL(pl)], radius: Math.max(pl.uncertaintyMetres || 0, 600) };
             if (camera) { camera.following = true; camera.frame(target, { mode: 'follow', force: true, noJourney: true }); }
         }
-        if (S.style === 'then') FM.setThenEdition(yearOf(evs[0] && evs[0].dateStart), placeLL(pl));
+        if (S.style === 'then') FM.setThenEdition(yearOf(evs[0] && evs[0].dateStart), placeLL(pl), pl);
+        watchThen(pl);
         writeURL(opts.push);
         announce(I.t('map.placeOpened', { place: pl.name, events: I.n('map.nEvents', evs.length) }));
     }
@@ -807,8 +970,7 @@
                       : I.t('map.prec.pin');
         // no Street View for a place: nothing is said about it (no message, no empty button)
         var sv = pl.streetView ? FM.sv.button(pl) : '';
-        var thenNow = '<div class="pn-tn" role="group" aria-label="' + esc(I.t('map.thenNowLabel')) + '"><button type="button" class="fm-btn fm-btn--sm" data-style-set="then"' + (CFG.MAPTILER_KEY && HISTORIC && !outsideHome(pl) ? '' : ' disabled title="' + esc(CFG.MAPTILER_KEY ? I.t('map.oldMapsGbOnly') : I.t('map.needsKeyShort')) + '"') + '>' + esc(I.t('map.then')) + '</button><button type="button" class="fm-btn fm-btn--sm" data-style-set="today">' + esc(I.t('map.today')) + '</button>' +
-                      (CFG.MAPTILER_KEY && HISTORIC && !outsideHome(pl) ? '<button type="button" class="fm-btn fm-btn--sm" data-compare="1">' + esc(I.t('map.compare')) + '</button>' : '') + '</div>';
+        var thenNow = thenControls(pl);
         var today = todayText(pl, evs);
         var bomb = pl.id === '23-sutton-court-road' ? '<p class="pn-bomb">Henry George, Rosina and Sidney were killed here on 19 April 1941. <a href="http://bombsight.org/#17/51.52567/0.03349" target="_blank" rel="noopener">See the bomb census for this street on Bomb Sight</a> (October 1940 to June 1941).</p>' : '';
         var srcIds = []; evs.forEach(function (e) { e.sourceIds.forEach(function (s) { if (srcIds.indexOf(s) < 0) srcIds.push(s); }); });
@@ -1381,9 +1543,22 @@
     })();
 
     // ================================================================== then and now
+    function compareState() {
+        var pl = S.place && DATA && DATA.places[S.place];
+        if (pl) return thenState(pl);
+        var ed = sheetForContext();
+        if (!ed) return 'no';
+        if (ed.kind === 'nls' && !CFG.MAPTILER_KEY) return 'nokey';
+        if (ed.needsCheck) return usDone[usKey(ed.lat, ed.lng)] === true ? 'yes' : 'no';
+        return 'yes';
+    }
     function setCompare(on) {
         if (on && !HISTORIC) on = false;
-        if (on && !CFG.MAPTILER_KEY) { note(I.t('map.compareNeedsKey')); on = false; }
+        if (on) {
+            var st = compareState();
+            if (st === 'nokey') { note(I.t('map.compareNeedsKey')); on = false; }
+            else if (st !== 'yes') { note(I.t('map.oldMapsNone')); on = false; }
+        }
         S.compare = on;
         $('compareBtn').setAttribute('aria-pressed', on ? 'true' : 'false');
         var wrap = $('compareWrap');
@@ -1684,9 +1859,17 @@
         try { var c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
     }
     function initMap(st) {
+        var opened = st.place && DATA && DATA.places[st.place];
+        var hc = homeCenter();
+        var ctx0 = opened
+            ? { year: 1900, lngLat: placeLL(opened), place: opened }
+            : { year: 1900, lngLat: hc, place: hc ? { lat: hc[1], lng: hc[0] } : null };
         var first = st.style === 'then' && HISTORIC && CFG.MAPTILER_KEY ? 'then' : (st.style === 'atlas' ? 'atlas' : 'today');
-        return styleFor(first, { year: 1900 }).then(function (style) {
+        // a link that asks for Then where no sheet covers the opening view stays on Today
+        if (first === 'then' && !sheetFor(ctx0.year, ctx0.lngLat, ctx0.place)) first = 'today';
+        return styleFor(first, ctx0).then(function (style) {
             S.style = first;
+            renderStyleSwitch();
             map = new maplibregl.Map({
                 container: 'map', style: style, bounds: ENGLAND, fitBoundsOptions: { padding: 30 },
                 attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false,
@@ -1759,7 +1942,14 @@
             }, { passive: true, capture: true });
             camera = new FM.Camera(map, { reducedMotion: reduced, padding: function () { return cameraPadding(50); }, onUnfollow: function () { if (FM.onUnfollow) FM.onUnfollow(); } });
             FM.camera = camera;
-            return new Promise(function (res) { map.once('load', res); });
+            return new Promise(function (res) {
+                map.once('load', function () {
+                    var meta = map.getStyle() && map.getStyle().metadata;
+                    if (S.style === 'then' && meta && meta.edition) map._fmEdition = meta.edition.id;
+                    else if (S.style === 'then') FM.setThenEdition(ctx0.year, ctx0.lngLat, ctx0.place);
+                    res();
+                });
+            });
         });
     }
 

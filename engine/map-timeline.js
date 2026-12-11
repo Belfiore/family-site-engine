@@ -210,8 +210,8 @@
         }
         Array.prototype.forEach.call($('rail').querySelectorAll('.tk-bar'), function (bar) { bar.classList.toggle('is-lit', t >= +bar.dataset.s - 1e-6 && t <= +bar.dataset.e + 1e-6); });
         if (T.period && FM.setThenEdition) {
-            var b = T.beats[T.index], ll = b && b.places[0] && FM.DATA.places[b.places[0]] ? U().placeLL(FM.DATA.places[b.places[0]]) : null;
-            FM.setThenEdition(Math.floor(t), ll);
+            var b = T.beats[T.index], pl = b && b.places[0] && FM.DATA.places[b.places[0]];
+            FM.setThenEdition(Math.floor(t), pl ? U().placeLL(pl) : null, pl || null);
         }
         if (!opts.noMarkers) U().refreshOverlays();
     }
