@@ -331,7 +331,9 @@
         if (phone() || !b || !b.places.length || !FM.map) return;
         var pid = b.voyage ? (b.voyage.toPlaceId || b.places[0]) : b.places[0];
         var map = FM.map, tries = 0;
-        var show = function () { if (g === peekGen && T.active && !T.scrubbing && T.beats[T.index] === b) U().peekPlace(pid); };
+        var shown = 0;
+        // the pin may not be drawn yet on a slow machine: try again a few times
+        var show = function () { if (g === peekGen && T.active && !T.scrubbing && T.beats[T.index] === b && !U().peekPlace(pid) && shown++ < 6) setTimeout(show, 300); };
         var still = function () {
             if (g !== peekGen) return;
             if (map.isMoving() && tries++ < 4) map.once('moveend', function () { setTimeout(still, 140); });
@@ -556,7 +558,7 @@
         if (st.fromPerson) player.play();
         setTimeout(function () { measure(); renderTrack(); highlightList(); setTime(T.time || (T.beats[0] ? T.beats[0].t : 0), { noMarkers: true }); }, 60);
     }
-    function measure() { var h = $('timeline').offsetHeight; if (h) $('fm').style.setProperty('--fm-tl-h', h + 'px'); }
+    function measure() { var h = $('timeline').offsetHeight; if (h) $('fm').style.setProperty('--fm-tl-h', h + 'px'); if (FM.follow && FM.follow.place) FM.follow.place(); }
     // the simpler player (with the follow bar): the options are set, not offered. Old links that asked for a camera or the
     // real pace play as everyone else's does.
     var whereMade = false;
@@ -589,6 +591,7 @@
         if (player) player.pause();
         if (T.arcAnim) cancelAnimationFrame(T.arcAnim);
         $('timeline').hidden = true; $('tlPanel').hidden = true; $('followAgain').hidden = true;
+        if (FM.follow && FM.follow.place) FM.follow.place();
         FM.setData('fm-trails', { type: 'FeatureCollection', features: [] });
         FM.setData('fm-arcs', { type: 'FeatureCollection', features: [] });
         FM.camera.active = false; FM.camera.following = true;

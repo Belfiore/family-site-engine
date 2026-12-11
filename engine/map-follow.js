@@ -948,7 +948,7 @@
 
     FM.follow = {
         render: render, chosen: chosen, recentIds: recentIds, comboOpening: comboOpening, comboOpened: comboOpened,
-        onPop: onPop, onPanel: onPanel, onMode: onMode,
+        onPop: onPop, onPanel: onPanel, onMode: onMode, place: place,
         // how much of the bottom of the map the bar covers, for the camera
         space: function () { if (bar.hidden || view.sheet) return 0; if (phone() && !$('panel').hidden) return 0; return card.offsetHeight + (phone() ? 10 : S.mode === 'timeline' ? 14 : 22) + 6; },
         // for the browser checks

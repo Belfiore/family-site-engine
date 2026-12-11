@@ -144,6 +144,7 @@ const overlap = (a, b) => !!a && !!b && a.w > 0 && b.w > 0 && a.x < b.x + b.w &&
     await page.click('#fbPlay'); await page.waitForTimeout(1800);
     s = await st(page);
     check(s.mode === 'timeline' && /mode=timeline/.test(s.url), 'Play their life starts the timeline', JSON.stringify(s));
+    await page.waitForFunction(() => { const f = document.getElementById('fbCard').getBoundingClientRect(), t = document.getElementById('timeline').getBoundingClientRect(); return t.height > 0 && f.bottom <= t.top + 1; }, null, { timeout: 5000 }).catch(() => {});
     let fb = await rect(page, '#fbCard'), tl = await rect(page, '#timeline');
     check(fb && fb.h > 0 && /Peter/.test(await page.evaluate(() => document.getElementById('fbWho').textContent)) && fb.y + fb.h <= tl.y + 1, 'the follow bar floats just above the player and says who is followed', JSON.stringify({ fb, tl }));
     check(await page.evaluate(() => !document.getElementById('fbDock') && getComputedStyle(document.getElementById('fbPlay')).display === 'none'), 'no second chip in the player, and no Play their life while it plays');
@@ -156,7 +157,9 @@ const overlap = (a, b) => !!a && !!b && a.w > 0 && b.w > 0 && a.x < b.x + b.w &&
     await page.evaluate(() => document.activeElement.blur());
     check(/^Event \d+ of \d+$/.test(await page.evaluate(() => document.getElementById('tlCount').textContent)), 'the player says where in the story it is', await page.evaluate(() => document.getElementById('tlCount').textContent));
     await page.evaluate(() => FM.player.pause());
-    await page.evaluate(() => FM.player.goTo(1)); await page.waitForTimeout(4200);
+    await page.evaluate(() => FM.player.goTo(1));
+    await page.waitForFunction(() => !document.getElementById('peek').hidden && document.getElementById('peek').classList.contains('is-auto'), null, { timeout: 12000 }).catch(() => {});
+    await page.waitForTimeout(300);
     s = await page.evaluate(() => ({ peek: !document.getElementById('peek').hidden && document.getElementById('peek').classList.contains('is-auto'), zoom: FM.map.getZoom(), cam: FM.timeline.camera, period: FM.timeline.period, old: FM.util.oldMaps() }));
     check(s.peek, 'when the camera arrives, the place\'s card opens by itself', JSON.stringify(s));
     check(s.zoom <= 14.25 && s.cam === 'follow' && s.period === s.old, 'the camera stands a little further back; the old map follows the year wherever there is one', JSON.stringify(s));
@@ -232,6 +235,7 @@ const overlap = (a, b) => !!a && !!b && a.w > 0 && b.w > 0 && a.x < b.x + b.w &&
     check(s.person === 'claire-moreau' && !s.dbg.sheet, 'and Enter follows the first', JSON.stringify(s));
     await page.click('#panelClose'); await page.waitForTimeout(600);
     await page.click('[data-mode="timeline"]'); await page.waitForTimeout(1500);
+    await page.waitForFunction(() => { const f = document.getElementById('fbCard').getBoundingClientRect(), p = document.getElementById('tlPanel').getBoundingClientRect(); return p.height > 0 && f.bottom <= p.top + 1; }, null, { timeout: 5000 }).catch(() => {});
     const pcard = await rect(page, '#fbCard'), ptl = await rect(page, '#timeline'), ppan = await rect(page, '#tlPanel');
     check(pcard && pcard.h > 0 && pcard.y + pcard.h <= ppan.y + 1 && /Following/i.test(await page.evaluate(() => getComputedStyle(document.querySelector('.fb-who-k')).display !== 'none' ? document.querySelector('.fb-who-k').textContent : '')), 'in the timeline the bar floats above the card under the map and says "Following"', JSON.stringify({ pcard, ppan }));
     check(ptl.h < 135 && await page.evaluate(() => !document.getElementById('tlRestart').offsetParent && !document.getElementById('tlSpeed').offsetParent && !document.querySelector('.fm-tools').offsetParent), 'the player is two short rows, and the map styles step aside', JSON.stringify(ptl));
