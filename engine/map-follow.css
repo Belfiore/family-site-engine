@@ -286,6 +286,8 @@ html.fse-reduce-motion .fb, html.fse-reduce-motion .fb *, html.fse-reduce-motion
 /* ------------------------------------------------------------------ the map with the follow bar: fewer things on screen */
 /* "View as list" is not shown; it stays for the keyboard (the page's skip link and Tab reach it) and appears while focused */
 .fm.fb-on #listOpen:not(:focus) { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* shown while focused, floating like a skip link: taking room in the header would move what is under the pointer */
+.fm.fb-on #listOpen:focus { position: fixed; top: 10px; right: 10px; z-index: 1000; box-shadow: 0 4px 14px rgba(0, 0, 0, .18); }
 /* in Timeline the key steps aside: the follow bar and the player say what is on the map */
 .fm.fb-on[data-mode="timeline"] .fm-key { display: none; }
 

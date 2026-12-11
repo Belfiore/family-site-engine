@@ -153,8 +153,11 @@ const overlap = (a, b) => !!a && !!b && a.w > 0 && b.w > 0 && a.x < b.x + b.w &&
     check(await page.evaluate(() => ['tlOpts', 'tlMore', 'tlCamera', 'tlReal', 'tlTrails', 'tlAll', 'tlPeriod'].every(id => { const e = document.getElementById(id); return !e || !e.offsetParent; })), 'no options, camera or switches');
     check(await page.evaluate(() => getComputedStyle(document.getElementById('key')).display === 'none'), 'the key steps aside');
     check(await page.evaluate(() => { const b = document.getElementById('listOpen'); return b.getBoundingClientRect().width <= 1; }), '"View as list" is not shown');
+    const stageTop = await page.evaluate(() => document.getElementById('stage').getBoundingClientRect().top);
     await page.evaluate(() => document.getElementById('listOpen').focus());
     check(await page.evaluate(() => document.getElementById('listOpen').getBoundingClientRect().width > 20), 'but the keyboard still reaches it');
+    // it floats while focused: were it to take room, a click elsewhere would move its target out from under the pointer
+    check(await page.evaluate((t) => Math.abs(document.getElementById('stage').getBoundingClientRect().top - t) < 1, stageTop), 'and showing it moves nothing on the page');
     await page.evaluate(() => document.activeElement.blur());
     check(/^Event \d+ of \d+$/.test(await page.evaluate(() => document.getElementById('tlCount').textContent)), 'the player says where in the story it is', await page.evaluate(() => document.getElementById('tlCount').textContent));
     await page.evaluate(() => FM.player.pause());
@@ -167,6 +170,13 @@ const overlap = (a, b) => !!a && !!b && a.w > 0 && b.w > 0 && a.x < b.x + b.w &&
     await (await page.$$('#rail .tk'))[1].hover(); await page.waitForTimeout(150);
     s = await page.evaluate(() => { const t = document.getElementById('tlTip'), c = getComputedStyle(t); const lum = v => { const m = v.match(/\d+(\.\d+)?/g).map(Number); return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255; }; return { shown: !t.hidden, bg: lum(c.backgroundColor), fg: lum(c.color), size: parseFloat(c.fontSize) }; });
     check(s.shown && s.bg > 0.85 && s.fg < 0.3 && s.size >= 15, 'a tick\'s hover is dark words on paper, big enough to read', JSON.stringify(s));
+    await page.mouse.move(700, 300);
+    // the current event's tick lies over the playhead's handle: pulling it drags the playhead
+    s = await page.evaluate(() => { const ph = document.getElementById('playhead').getBoundingClientRect(), r = document.getElementById('rail').getBoundingClientRect(); return { x: ph.left + ph.width / 2, y: ph.top + ph.height / 2, to: r.left + r.width * 0.75, t: FM.timeline.time }; });
+    await page.mouse.move(s.x, s.y); await page.mouse.down(); await page.mouse.move(s.to, s.y, { steps: 10 }); await page.waitForTimeout(200);
+    const dragged = await page.evaluate(() => ({ t: FM.timeline.time, scrubbing: FM.timeline.scrubbing, i: FM.timeline.index, lo: FM.timeline.scale.lo, hi: FM.timeline.scale.hi }));
+    await page.mouse.up(); await page.waitForTimeout(300);
+    check(dragged.scrubbing && Math.abs(dragged.t - s.t) > 3 && Math.abs((dragged.t - dragged.lo) / (dragged.hi - dragged.lo) - 0.75) < 0.05, 'pulling the playhead from the current event\'s tick scrubs the years', JSON.stringify({ s, dragged }));
     await page.mouse.move(700, 300);
     s = await page.evaluate(() => { const box = document.createElement('div'); box.innerHTML = FM.eventCard(FM.DATA.byId['pe-soton-sailed-henri']); const img = box.querySelector('.ec-media img'), cap = box.querySelector('.ec-media figcaption'); return { cap: cap ? cap.textContent : '', item: img ? JSON.parse(img.getAttribute('data-mv-item') || '{}') : {}, alt: img ? img.alt : '' }; });
     check(s.cap.length > 12 && s.item.title && s.item.description && s.alt.indexOf(s.item.title) === 0, 'a record\'s picture says what it is, under it and in the viewer', JSON.stringify(s));

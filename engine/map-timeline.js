@@ -475,10 +475,22 @@
             var i = nearestBeat(t);
             if (i !== T.index) { T.index = i; showBeat(T.beats[i]); highlightList(); drawTrails(); renderWhere(); U().hidePeek(); }
         }
+        // the current event's tick lies over the playhead's handle: pulling it drags the playhead, a click still picks it
+        var press = null, eatClick = false;
         $('playhead').addEventListener('pointerdown', function (e) { drag = true; T.wasPlaying = player.playing; player.pause(); this.setPointerCapture(e.pointerId); e.preventDefault(); });
-        $('rail').addEventListener('pointerdown', function (e) { if (e.target.closest('.tk')) return; drag = true; T.wasPlaying = player.playing; player.pause(); scrubTo(tAt(e.clientX)); $('playhead').setPointerCapture && $('playhead').setPointerCapture(e.pointerId); });
-        document.addEventListener('pointermove', function (e) { if (drag) scrubTo(tAt(e.clientX)); });
+        $('rail').addEventListener('pointerdown', function (e) {
+            var tk = e.target.closest('.tk');
+            if (tk) { if ((' ' + tk.dataset.beats + ' ').indexOf(' ' + T.index + ' ') >= 0) press = { x: e.clientX }; return; }
+            drag = true; T.wasPlaying = player.playing; player.pause(); scrubTo(tAt(e.clientX)); $('playhead').setPointerCapture && $('playhead').setPointerCapture(e.pointerId);
+        });
+        $('rail').addEventListener('click', function (e) { if (eatClick) { eatClick = false; e.preventDefault(); e.stopPropagation(); } }, true);
+        document.addEventListener('pointermove', function (e) {
+            if (press && Math.abs(e.clientX - press.x) > 4) { press = null; drag = eatClick = true; T.wasPlaying = player.playing; player.pause(); closeFan(); $('tlTip').hidden = true; }
+            if (drag) scrubTo(tAt(e.clientX));
+        });
         document.addEventListener('pointerup', function () {
+            press = null;
+            if (eatClick) setTimeout(function () { eatClick = false; }, 0);
             if (!drag) return; drag = false; T.scrubbing = false;
             var i = nearestBeat(T.time);
             player.goTo(i);
