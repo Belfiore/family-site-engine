@@ -167,37 +167,45 @@
     // Between the key and any panel on the right; in Timeline just above the player (on a phone, above the card under the map).
     // The chips, notes and the old-map label rise above it.
     var placeRaf = null;
+    // many calls in one frame make one placing
     function place() {
         if (placeRaf) return;
-        placeRaf = requestAnimationFrame(function () {
-            placeRaf = null;
-            var st = stage.getBoundingClientRect(), L = 12, R = 12, B = 22;
-            var tlp = $('tlPanel'), tl = $('timeline'), tlH = S.mode === 'timeline' && tl && !tl.hidden ? tl.offsetHeight : 0;
-            if (phone()) {
-                if (tlH) B = tlH + (tlp && !tlp.hidden ? tlp.offsetHeight : 0) + 10;
-            } else {
-                var key = $('key'), panel = $('panel');
-                var kr = key && !key.classList.contains('is-collapsed') && key.offsetParent ? key.getBoundingClientRect() : null;
-                // the key only pushes the bar aside when it reaches down to where the bar is
-                if (kr && kr.bottom > st.bottom - 110) L = Math.round(kr.right - st.left + 12);
-                if (panel && !panel.hidden) R = Math.round(st.right - panel.getBoundingClientRect().left + 12);
-                if (S.mode === 'timeline') {
-                    // beside the events on the right; on a narrower screen they lie under the map, and the bar sits above them
-                    var under = tlp && !tlp.hidden && window.innerWidth <= 980;
-                    if (tlp && !tlp.hidden && !under) R = Math.round(st.right - tlp.getBoundingClientRect().left + 12);
-                    B = tlH + (under ? tlp.offsetHeight : 0) + 14;
-                }
+        placeRaf = requestAnimationFrame(function () { placeRaf = null; placeNow(); });
+    }
+    function placeNow() {
+        var st = stage.getBoundingClientRect(), L = 12, R = 12, B = 22;
+        var tlp = $('tlPanel'), tl = $('timeline'), tlH = S.mode === 'timeline' && tl && !tl.hidden ? tl.offsetHeight : 0;
+        if (phone()) {
+            if (tlH) B = tlH + (tlp && !tlp.hidden ? tlp.offsetHeight : 0) + 10;
+        } else {
+            var key = $('key'), panel = $('panel');
+            var kr = key && !key.classList.contains('is-collapsed') && key.offsetParent ? key.getBoundingClientRect() : null;
+            // the key only pushes the bar aside when it reaches down to where the bar is
+            if (kr && kr.bottom > st.bottom - 110) L = Math.round(kr.right - st.left + 12);
+            if (panel && !panel.hidden) R = Math.round(st.right - panel.getBoundingClientRect().left + 12);
+            if (S.mode === 'timeline') {
+                // beside the events on the right; on a narrower screen they lie under the map, and the bar sits above them
+                var under = tlp && !tlp.hidden && window.innerWidth <= 980;
+                if (tlp && !tlp.hidden && !under) R = Math.round(st.right - tlp.getBoundingClientRect().left + 12);
+                B = tlH + (under ? tlp.offsetHeight : 0) + 14;
             }
-            bar.style.setProperty('--fb-l', L + 'px');
-            bar.style.setProperty('--fb-r', R + 'px');
-            bar.style.setProperty('--fb-b', B + 'px');
-            var shown = !bar.hidden && !phone();
-            var h = shown ? card.offsetHeight : 0;
-            fm.style.setProperty('--fb-space', (shown ? h + B + 10 : 0) + 'px');
-            // the list opens upwards into whatever room the map has above the bar
-            var cr = card.getBoundingClientRect();
-            bar.style.setProperty('--fb-room', Math.max(160, Math.round(cr.top - st.top - 18)) + 'px');
-        });
+        }
+        bar.style.setProperty('--fb-l', L + 'px');
+        bar.style.setProperty('--fb-r', R + 'px');
+        bar.style.setProperty('--fb-b', B + 'px');
+        var shown = !bar.hidden && !phone();
+        var h = shown ? card.offsetHeight : 0;
+        fm.style.setProperty('--fb-space', (shown ? h + B + 10 : 0) + 'px');
+        // the list opens upwards into whatever room the map has above the bar
+        var cr = card.getBoundingClientRect();
+        bar.style.setProperty('--fb-room', Math.max(160, Math.round(cr.top - st.top - 18)) + 'px');
+    }
+    // a new mode moves the bar at once (the player appears under it): no slide across the map
+    function jump() {
+        bar.classList.add('fb-jump');
+        placeNow();
+        void bar.offsetHeight;
+        setTimeout(function () { bar.classList.remove('fb-jump'); }, 60);
     }
 
     // ================================================================== desktop: changing who is followed, and the Timeline picker
@@ -934,7 +942,7 @@
     }
     function onMode() {
         bar.setAttribute('data-mode', S.mode);
-        place();
+        jump();
     }
     PHONE.addListener && PHONE.addListener(function () { if (!phone() && view.sheet) closeSheet({ instant: true }); if (phone() && TR.open) closeTree(); endSearching(); place(); });
     window.addEventListener('resize', place);
@@ -948,7 +956,7 @@
 
     FM.follow = {
         render: render, chosen: chosen, recentIds: recentIds, comboOpening: comboOpening, comboOpened: comboOpened,
-        onPop: onPop, onPanel: onPanel, onMode: onMode, place: place,
+        onPop: onPop, onPanel: onPanel, onMode: onMode, place: jump,
         // how much of the bottom of the map the bar covers, for the camera
         space: function () { if (bar.hidden || view.sheet) return 0; if (phone() && !$('panel').hidden) return 0; return card.offsetHeight + (phone() ? 10 : S.mode === 'timeline' ? 14 : 22) + 6; },
         // for the browser checks

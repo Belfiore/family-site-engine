@@ -98,6 +98,8 @@
 .fb[data-state="following"] .fb-tree { width: var(--fb-h); padding: 0; }
 .fb[data-state="following"] .fb-tree .fb-btn-t { display: none; }
 .fb.is-searching .fb-who, .fb.is-searching .fb-play, .fb.is-searching .fb-scopes { display: none; }
+/* a new mode moves the bar at once, without a slide */
+.fb.fb-jump { transition: none; }
 /* in Timeline the timeline is already playing: no Play their life */
 .fm[data-mode="timeline"] .fb-play { display: none !important; }
 
