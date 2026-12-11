@@ -125,7 +125,7 @@ Following someone through their life is the heart of the map, and in the left pa
 - Once someone is followed, the bar shows who, their years, the scope chips, "Play their life" and an x to stop following. Clicking the name searches again. Closing their panel keeps them followed: the bar holds that, and the x is the one way to stop.
 - The bar keeps clear of the key and the panel, and the map's camera leaves room for it, so a pin never sits under it. "Clear filters" in the key clears the filters and keeps the person.
 - In Timeline, the same bar floats just above the player, without "Play their life" (the timeline is already playing).
-- "View as list" is not shown. It stays for the keyboard: the page's skip link and Tab still reach it, and it appears while it has focus.
+- "View as list" is not shown. It stays for the keyboard: the page's skip link and Tab still reach it, and it appears while it has focus. A site's own checks that open the list do it the same way, `await page.focus('#listOpen'); await page.keyboard.press('Enter');`: `page.click('#listOpen')` waits for a button that is not shown and times out.
 
 **Find in family tree** opens a large overlay with a simple tree of everyone: drag to move around (it glides on when let go), scroll or pinch to zoom at the pointer, the arrow keys to walk to relatives, and a search that flies to a person and pulses their card. One click follows that person and closes it. Someone with no places yet is shown faded and says so instead of opening an empty map. Esc closes it, Tab stays inside it, and it is laid out while the page is idle, so it opens at once. It does not load the family tree page's own script.
 

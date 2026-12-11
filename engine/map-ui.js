@@ -322,10 +322,13 @@
             var before = map.getLayer('nls') ? 'nls' : undefined;
             map.addLayer({ id: nid, type: 'raster', source: nid, paint: { 'raster-opacity': 0, 'raster-opacity-transition': { duration: reduced() ? 0 : 900 } } }, before);
             map.moveLayer(nid, before);
-            requestAnimationFrame(function () { map.setPaintProperty(nid, 'raster-opacity', 1); });
+            // by the time these run a new map style may be loading (Timeline switching to the old map): leave it alone
+            requestAnimationFrame(function () { try { if (map.getLayer(nid)) map.setPaintProperty(nid, 'raster-opacity', 1); } catch (e) { /* style changed */ } });
             setTimeout(function () {
-                map.getStyle().layers.forEach(function (l) { if (/^nls/.test(l.id) && l.id !== nid) { map.removeLayer(l.id); } });
-                Object.keys(map.getStyle().sources).forEach(function (s) { if (/^nls/.test(s) && s !== nid) try { map.removeSource(s); } catch (e) { /* still in use */ } });
+                try {
+                    map.getStyle().layers.forEach(function (l) { if (/^nls/.test(l.id) && l.id !== nid) { map.removeLayer(l.id); } });
+                    Object.keys(map.getStyle().sources).forEach(function (s) { if (/^nls/.test(s) && s !== nid) try { map.removeSource(s); } catch (e) { /* still in use */ } });
+                } catch (e) { /* style changed */ }
             }, reduced() ? 50 : 1000);
             showEdition(ed);
         } catch (e) { /* style not ready yet */ }
