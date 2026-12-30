@@ -262,13 +262,19 @@ def check_content_pages(site, cfg, by):
     as before): the files the build would overwrite, and the stories themselves."""
     errors, warnings = [], []
     import stories
-    for kind in ('stories', 'records'):
+    for kind in ('stories', 'records', 'photos'):
         page = cfg['pages'].get(kind)
         if not page: continue
         if os.path.exists(os.path.join(site, page['file'])):
             errors.append('pages.%s: the site already has %s, which the build would overwrite. Rename it, or set pages.%s.file' % (kind, page['file'], kind))
         clash = [k for k, v in cfg['_pages'].items() if k not in ('home', kind) and v == page['file']]
         if clash: errors.append('pages.%s.file is %s, which is also the %s page' % (kind, page['file'], clash[0]))
+    if cfg['pages'].get('photos'):
+        import media, photos
+        if not media.settings(cfg):
+            errors.append('pages.photos: the Photos page opens its pictures in the archival viewer, so it needs "media": { "viewer": true }')
+        if os.path.exists(os.path.join(site, photos.INDEX_NAME)):
+            errors.append('pages.photos: the site already has %s, which the build would overwrite. Rename it' % photos.INDEX_NAME)
     if cfg.get('_admin'):
         if os.path.exists(os.path.join(site, 'admin', 'index.html')):
             errors.append('admin: the site already has admin/index.html, which the build would overwrite. Rename it, or leave admin.enabled off')

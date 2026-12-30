@@ -52,6 +52,9 @@ PAGE_ASSETS = {
                 'widget': {'compact': True}},
     'records': {'css': ['content-pages.css'], 'js': [], 'viewport': 'width=device-width, initial-scale=1.0, viewport-fit=cover',
                 'widget': {'compact': True}},
+    # Photos: every picture on the site (build/photos.py). archive-search.js is there for its name matching
+    'photos': {'css': ['content-pages.css', 'photos.css'], 'js': ['archive-search.js', 'media-viewer.js', 'photos.js'],
+               'viewport': 'width=device-width, initial-scale=1.0, viewport-fit=cover', 'widget': {'compact': True}},
     # the visitor's settings: text size, motion, language, who they are
     'settings': {'css': ['settings.css'], 'js': ['settings.js'], 'viewport': 'width=device-width, initial-scale=1.0, viewport-fit=cover',
                  'widget': {'compact': True, 'avoid': '.stg-seg, .stg-who-actions, .stg-action, .stg-confirm'}},

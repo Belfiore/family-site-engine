@@ -20,7 +20,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
 
-    var PAGE_KEYS = ['home', 'stories', 'tree', 'map', 'records', 'discoveries', 'ask'];
+    var PAGE_KEYS = ['home', 'stories', 'tree', 'map', 'photos', 'records', 'discoveries', 'ask'];
     var DASHES = new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']');
     var REPO_RE = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 
@@ -235,7 +235,7 @@
     }
 
     function pageLabel(key) {
-        return { home: 'Home', stories: 'Stories', tree: 'Family Tree', map: 'Family Map', records: 'Research Archive', discoveries: 'Discoveries', ask: 'Ask Stuart' }[key];
+        return { home: 'Home', stories: 'Stories', tree: 'Family Tree', map: 'Family Map', photos: 'Photos', records: 'Research Archive', discoveries: 'Discoveries', ask: 'Ask Stuart' }[key];
     }
 
     function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
@@ -462,6 +462,7 @@
                 var note = '';
                 if (p.locked) note = 'Always on';
                 else if (on && !p.made && p.key === 'stories') note = 'Appears once the site has a story in content/stories';
+                else if (p.key === 'photos') note = 'Every picture on the site, with a search. Needs media.viewer in the settings file';
                 else if (p.key === 'discoveries') note = 'Needs the site\'s build workflow from engine 1.2.0 or newer';
                 else if (p.key === 'ask') note = 'Answers questions from the records on this site, in the visitor\'s browser';
                 var row = h('div', { class: 'ad-row' }, [input, h('label', { for: id }, [h('span', { class: 'ad-name', text: p.label }), note ? h('span', { class: 'ad-note', text: note }) : null])]);

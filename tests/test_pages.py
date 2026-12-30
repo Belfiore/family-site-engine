@@ -872,9 +872,9 @@ class TestAdminPage(Case):
         page = self.site.text('admin', 'index.html')
         data = json.loads(re.search(r'<script type="application/json" id="ad-data">(.*?)</script>', page, re.S).group(1))
         self.assertEqual(data['repo'], 'Belfiore/sample-site')
-        self.assertEqual([p['key'] for p in data['pages']], ['home', 'stories', 'tree', 'map', 'records', 'discoveries', 'ask'])
+        self.assertEqual([p['key'] for p in data['pages']], ['home', 'stories', 'tree', 'map', 'photos', 'records', 'discoveries', 'ask'])
         on = {p['key']: p['on'] for p in data['pages']}
-        self.assertEqual(on, {'home': True, 'stories': True, 'tree': True, 'map': False, 'records': False, 'discoveries': False, 'ask': True})
+        self.assertEqual(on, {'home': True, 'stories': True, 'tree': True, 'map': False, 'photos': False, 'records': False, 'discoveries': False, 'ask': True})
         self.assertTrue(next(p for p in data['pages'] if p['key'] == 'home')['locked'])
 
     def test_the_repository_can_come_from_the_build(self):

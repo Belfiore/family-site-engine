@@ -138,7 +138,7 @@ class FakeGitHub {
         const page = await open();
         check((await page.locator('.ad-ro').innerText()).includes('Read only'), 'it says "Read only"');
         const boxes = await page.locator('.ad-row input[role=switch][id^="ad-page-"]').count();
-        check(boxes === 7, 'all seven page switches are shown', String(boxes));
+        check(boxes === 8, 'all eight page switches are shown', String(boxes));
         const hide = page.locator('#ad-hide-living');
         check(await hide.count() === 1 && !(await hide.isChecked()) && await hide.isDisabled()
             && (await page.locator('.ad-privacy').innerText()).includes('shown only by their relationship'), 'the Hide living relatives switch is shown, off, locked and explained');

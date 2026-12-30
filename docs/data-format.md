@@ -286,6 +286,8 @@ Optional. What a site knows about its archival pictures beyond `media`: a descri
 | `highlightNote` | Required with `highlightsNeeded: false` | Why it needs none, in a few words: "single entry certificate". The build stops without it. |
 | `recordType` | | `census`, `manifest`, `register`, `certificate`, `service`, `directory`, `newspaper`, `memorial`, `papers`, `photo` or `other`. Groups the build's missing highlights report. Optional: the build guesses it from `type`, the type of the source in `sources.json`, the title and the file name, and this corrects a wrong guess. |
 
+Beside `assets`, the file can hold `thumbs`: a small copy of a picture for the [Photos page](photos.md#thumbnails), by the picture's path (`{ "images/a.jpg": "images/thumbs/a.jpg" }`). `tools/make-thumbs.py` writes it, and only the Photos page reads it.
+
 A highlight:
 
 | Field | | |

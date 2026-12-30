@@ -185,6 +185,16 @@ Two optional, independent features. Full design in `docs/access.md` and `docs/vi
 - **Not done, on purpose:** per-person passwords, lockout counters (the free Workers plan keeps no state), the Discovery Timeline on a protected site (it reads the live site's history).
 - **Tests use made-up data only** (`tests/access_fixtures.py`, built from `sample/`). To check a real site, build a temporary copy in `/tmp` with names and photographs of living people replaced; never write to a site repo, never print its private data.
 
+## The Photos page
+
+Optional (`pages.photos`, off by default). Full design in `docs/photos.md`. What to keep true:
+
+- **Off means unchanged.** A site without it has no `photos.html`, `photos-index.json`, `photos.js` or `photos.css`, and no other file changes.
+- **The pictures come from the asset table as the browser may see it** (`media.public()`), then from the published pages. Never read `people.json` directly for a picture: the privacy rules are in the table.
+- **One picture, one tile**, and the build log says what it left out and what it put together. Nothing is dated by a guess.
+- **One viewer.** The page hands its pictures to `FamilyMediaViewer`. Do not add a lightbox. Its names are matched with `archive-search.js`.
+- **`tools/make-thumbs.py` never changes an original** and never writes over a file. Pillow is for the tool only, not the build.
+
 ## Languages
 
 Optional (`language`, default English only). Full design in `docs/languages.md`. What to keep true:
