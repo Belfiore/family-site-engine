@@ -2,6 +2,10 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 2.16.0
+
+- Add an optional Photos page: every picture on one wall, with a search (#78) by @Belfiore
+
 ## 2.15.5
 
 - Use the oldest USGS sheet when 1890 to 1910 has none (#77) by @Belfiore
