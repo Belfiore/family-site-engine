@@ -2201,6 +2201,13 @@
      "items": {
       "$ref": "#/$defs/asset"
      }
+    },
+    "thumbs": {
+     "type": "object",
+     "description": "Small copies for the Photos page (pages.photos), written by tools/make-thumbs.py: the path of a picture, and the path of its thumbnail. Only the Photos page reads them. Every other page keeps the thumb it has.",
+     "additionalProperties": {
+      "type": "string"
+     }
     }
    },
    "additionalProperties": false

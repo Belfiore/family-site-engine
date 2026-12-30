@@ -507,6 +507,9 @@ def check_assets_file(site, doc, by_person=None, source_ids=None, places=None):
                 errors.append('%s.supports.sourceId: %s is not in sources.json' % (hw, sup['sourceId']))
             if h.get('verification') == 'verified' and not (str(h.get('verifiedBy') or '').strip() and str(h.get('method') or '').strip()):
                 errors.append('%s: verified needs verifiedBy and method (who checked it, and how)' % hw)
+    for f, t in (doc.get('thumbs') or {}).items():          # for the Photos page (tools/make-thumbs.py)
+        for x in (f, t):
+            if isinstance(x, str) and not os.path.exists(os.path.join(site, norm(x))): warnings.append('assets.json thumbs: %s is not in the site' % x)
     return errors, warnings
 
 

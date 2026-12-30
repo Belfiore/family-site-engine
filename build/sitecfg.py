@@ -37,13 +37,16 @@ STORIES_PAGE = {'file': 'stories.html', 'title': 'Family Stories', 'label': 'Fam
                 'description': 'Stories from the family\'s history, in the order the events happened.'}
 RECORDS_PAGE = {'file': 'records.html', 'title': 'Research Archive', 'label': 'Research Archive',
                 'description': 'The records this site relies on, and where each one is kept.'}
+# Photos: every picture on the site as one wall (build/photos.py). Off unless the site turns it on, and it needs media.viewer.
+PHOTOS_PAGE = {'file': 'photos.html', 'title': 'Photos', 'title_de': 'Fotos', 'label': 'Photos', 'label_de': 'Fotos',
+               'description': 'Every photograph, document and newspaper cutting on this site, with a search.'}
 STORIES_DIR = os.path.join('content', 'stories')
 # the visitor's own settings (text size, motion, language, who they are): on every site, behind the gear in the bar
 SETTINGS_PAGE = {'file': 'settings.html', 'title': 'Settings', 'description': 'Your settings for this site, kept on this device.'}
 
 # the standard pages, in the order the admin page shows them. Home cannot be turned off.
-STANDARD_PAGES = ('home', 'stories', 'tree', 'map', 'records', 'discoveries', 'ask')
-PAGE_LABELS = {'home': 'Home', 'stories': 'Family Stories', 'tree': 'Family Tree Canvas', 'map': 'Family Map',
+STANDARD_PAGES = ('home', 'stories', 'tree', 'map', 'photos', 'records', 'discoveries', 'ask')
+PAGE_LABELS = {'home': 'Home', 'stories': 'Family Stories', 'tree': 'Family Tree Canvas', 'map': 'Family Map', 'photos': 'Photos',
                'records': 'Research Archive', 'discoveries': 'Discoveries', 'ask': 'Ask Stuart'}
 
 
@@ -124,25 +127,27 @@ def load(site_dir):
                      'map': pages['map'] and pages['map']['file'], 'ask': pages['ask'] and pages['ask']['file']}
     added = []              # pages the build adds to the navigation bar itself (unless the site has put a link there already)
     if pages.get('ask'):
-        added.append((pages['ask']['file'], PAGE_LABELS['ask']))
+        added.append((pages['ask']['file'], {'label': PAGE_LABELS['ask']}))
 
     # Family Stories and the Research Archive: not mentioned means "not switched off". Family Stories then appears as
     # soon as the site has a story: a Markdown file in content/stories/, or one of its own pages marked "section":
     # "stories" in nav. It is not an entry of the bar but a dropdown, made by pages.nav_entries(). The Research Archive
     # appears only when the site turns it on, because every site has sources and some already have a page of their own.
+    # Photos likewise appears only when the site turns it on.
     marked = any(isinstance(i, dict) and i.get('section') == 'stories' for i in cfg.get('nav') or [])
-    for k, default, kind in (('stories', STORIES_PAGE, 'stories'), ('records', RECORDS_PAGE, 'records')):
+    for k, default, kind in (('stories', STORIES_PAGE, 'stories'), ('records', RECORDS_PAGE, 'records'), ('photos', PHOTOS_PAGE, 'photos')):
         v = rp.get(k)
         st = page_state(v)
         if st == 'none': st = 'unset'
-        page = merge({x: y for x, y in default.items() if x != 'label'}, page_object(v))
+        page = merge({x: y for x, y in default.items() if not x.startswith('label')}, page_object(v))
+        if k == 'photos' and 'title' in page_object(v) and 'title_de' not in page_object(v): page.pop('title_de')
         if st == 'off': off_files[page['file']] = k
         made = st == 'on' or (st == 'unset' and k == 'stories' and (stories_present(site_dir) or marked))
         toggles[k] = {'on': st == 'on' or (st == 'unset' and k == 'stories'), 'state': st, 'made': made, 'file': page['file']}
         if made:
             pages[kind] = page
             cfg['_pages'][kind] = page['file']
-            if k != 'stories': added.append((page['file'], default['label']))
+            if k != 'stories': added.append((page['file'], {x: y for x, y in default.items() if x.startswith('label')}))
 
     # Settings: on unless the site says false. A file name or an object can rename the page.
     sv = rp.get('settings')
@@ -168,7 +173,7 @@ def load(site_dir):
     if on:
         pages['timeline'] = merge({k: v for k, v in TIMELINE_PAGE.items() if k != 'label'}, {'file': tl['file']} if tl.get('file') else {})
         cfg['_pages']['timeline'] = pages['timeline']['file']
-        added.append((pages['timeline']['file'], TIMELINE_PAGE['label']))
+        added.append((pages['timeline']['file'], {'label': TIMELINE_PAGE['label']}))
         cfg['timeline'] = dict(tl, enabled=True)
     elif 'timeline' in cfg:
         cfg['timeline'] = dict(tl, enabled=False)
@@ -203,9 +208,9 @@ def load(site_dir):
             if not item['match']:
                 item.pop('match')
         nav.append(item)
-    for href, label in added:
+    for href, words in added:
         if not any(isinstance(i, dict) and i.get('href') == href for i in nav):
-            nav.append({'label': label, 'href': href})
+            nav.append(dict(words, href=href))
     cfg['nav'] = nav
     cfg['_toggles'] = toggles
     # private access and visitor identity: both are off unless the site says enabled: true, and then nothing else changes

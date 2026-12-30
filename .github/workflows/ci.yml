@@ -42,6 +42,10 @@ jobs:
           python3 -m pip install --quiet pillow
           python3 tests/test_highlight_tools.py
 
+      # after Pillow, which its tests of tools/make-thumbs.py use; the page itself does not
+      - name: The Photos page and its thumbnails
+        run: python3 tests/test_photos.py
+
       - name: The automatic release
         run: python3 tests/test_autorelease.py
 
@@ -151,3 +155,6 @@ jobs:
 
       - name: Show side in a browser
         run: node tests/check-sides.js
+
+      - name: The Photos page in a browser
+        run: node tests/check-photos.js

@@ -6,6 +6,7 @@
    "stories": true,
    "tree": false,
    "map": false,
+   "photos": false,
    "records": false,
    "discoveries": false
   }
@@ -19,6 +20,7 @@
    "stories": true,
    "tree": false,
    "map": false,
+   "photos": false,
    "records": false,
    "discoveries": false
   }
@@ -38,6 +40,7 @@
    "stories": true,
    "tree": true,
    "map": true,
+   "photos": false,
    "records": true,
    "discoveries": true
   }
@@ -57,6 +60,7 @@
    "stories": false,
    "tree": false,
    "map": false,
+   "photos": false,
    "records": false,
    "discoveries": false
   }
@@ -77,6 +81,7 @@
    "stories": true,
    "tree": true,
    "map": true,
+   "photos": false,
    "records": false,
    "discoveries": false
   }
@@ -98,6 +103,7 @@
    "stories": true,
    "tree": false,
    "map": false,
+   "photos": false,
    "records": false,
    "discoveries": false
   }
@@ -121,6 +127,7 @@
    "stories": true,
    "tree": true,
    "map": false,
+   "photos": false,
    "records": true,
    "discoveries": false
   }
@@ -139,6 +146,7 @@
    "stories": false,
    "tree": false,
    "map": false,
+   "photos": false,
    "records": false,
    "discoveries": false
   }
@@ -158,6 +166,7 @@
    "stories": true,
    "tree": false,
    "map": false,
+   "photos": false,
    "records": false,
    "discoveries": false
   }
@@ -173,6 +182,7 @@
    "stories": true,
    "tree": false,
    "map": false,
+   "photos": false,
    "records": false,
    "discoveries": true
   }
@@ -191,6 +201,7 @@
    "stories": true,
    "tree": false,
    "map": false,
+   "photos": false,
    "records": false,
    "discoveries": false
   }
@@ -209,6 +220,7 @@
    "stories": true,
    "tree": false,
    "map": false,
+   "photos": false,
    "records": false,
    "discoveries": true
   }
@@ -224,6 +236,7 @@
    "stories": true,
    "tree": false,
    "map": false,
+   "photos": false,
    "records": false,
    "discoveries": true
   }
@@ -239,6 +252,76 @@
    "stories": true,
    "tree": false,
    "map": false,
+   "photos": false,
+   "records": false,
+   "discoveries": false
+  }
+ },
+ {
+  "name": "photos on",
+  "config": {
+   "pages": {
+    "photos": true
+   }
+  },
+  "on": {
+   "stories": true,
+   "tree": false,
+   "map": false,
+   "photos": true,
+   "records": false,
+   "discoveries": false
+  }
+ },
+ {
+  "name": "photos off",
+  "config": {
+   "pages": {
+    "photos": false
+   }
+  },
+  "on": {
+   "stories": true,
+   "tree": false,
+   "map": false,
+   "photos": false,
+   "records": false,
+   "discoveries": false
+  }
+ },
+ {
+  "name": "photos with settings",
+  "config": {
+   "pages": {
+    "photos": {
+     "title": "Pictures"
+    }
+   }
+  },
+  "on": {
+   "stories": true,
+   "tree": false,
+   "map": false,
+   "photos": true,
+   "records": false,
+   "discoveries": false
+  }
+ },
+ {
+  "name": "photos settings switched off",
+  "config": {
+   "pages": {
+    "photos": {
+     "title": "Pictures",
+     "enabled": false
+    }
+   }
+  },
+  "on": {
+   "stories": true,
+   "tree": false,
+   "map": false,
+   "photos": false,
    "records": false,
    "discoveries": false
   }

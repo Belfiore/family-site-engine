@@ -39,6 +39,7 @@ The branch can be protected. If it only accepts changes through a pull request, 
 | Setting | Where it is saved |
 | --- | --- |
 | Stories, Research Archive, Discoveries | `pages.stories`, `pages.records`, `pages.discoveries` as `true` or `false` |
+| Photos | `pages.photos` as `true` or `false`; an object gets `enabled` inside it so its other settings are kept. It needs `media.viewer` |
 | Family Tree Canvas, Family Map | `pages.tree`, `pages.map`: `true` or `false`; an object gets `enabled` inside it so its file and title are kept; a file name becomes `{"file": "...", "enabled": false}` |
 | Ask Stuart | `pages.ask` as `"ask.html"` or `false`; an object gets `enabled` inside it so its file and title are kept |
 | Hide living relatives | `privacy.hideLiving` as `true` or `false`. When on, every living person is shown only by their relationship (Son, Brother, Sister, Cousin), with nothing else about them, on every page. See [privacy](site-config.md#privacy) |
