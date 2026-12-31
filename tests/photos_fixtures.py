@@ -17,6 +17,7 @@ Copies sample/ to DEST and adds pictures drawn here (plain colours, no real pers
   gallery/pratt.png                  only of a person in a hidden region: not on the wall
   gallery/twin-one.png, twin-two.png the same picture under names nothing connects (pages.photos.same)
   gallery/excluded.png               named in pages.photos.exclude
+  gallery/barge-1902.png             a page shows only its small copy in thumbs/, marked: one tile, of the clean whole picture
   gallery/on-disk.png                nobody shows it
   gallery/review/sheet.png           in a review folder
   gallery/unpublished.png            only on a page that is not published
@@ -90,6 +91,9 @@ def make(dest, on=True, undated=False, hide=False, many=0):
     png(at('twin-one.png'), 800, 600, (200, 170, 120))
     png(at('twin-two.png'), 802, 600, (201, 170, 120))
     png(at('excluded.png'), 640, 400, (100, 60, 60))
+    for n in ('barge-1902', 'barge-1902-boxed'):
+        png(at(n + '.png'), 900, 600, (90, 120, 140 + len(n)))
+        png(at('thumbs/' + n + '.png'), 300, 200, (90, 120, 140 + len(n)))
     png(at('on-disk.png'), 640, 401, (60, 100, 60))
     png(at('review/sheet.png'), 640, 402, (60, 60, 100))
     png(at('unpublished.png'), 640, 403, (60, 90, 100))
@@ -118,6 +122,8 @@ def make(dest, on=True, undated=False, hide=False, many=0):
             figure(G + 'twin-two.png', 'A quayside with a zeppelin', 'On the quay'),
             figure(G + 'pratt.png'.replace('pratt', 'excluded'), 'Left out by name', 'Left out by name'),
             figure(G + 'review/sheet.png', 'A check sheet', 'A check sheet')]
+    body += ['<figure class="record"><img src="%sthumbs/barge-1902%s.png" alt="A barge%s"></figure>' % (G, x, w) for x, w in (('-boxed', ' with its name marked'), ('', ''))]
+    body.append('<a href="%sbarge-1902.png">The barge, 1902</a><a href="%sbarge-1902-boxed.png">Marked</a>' % (G, G))
     body += [figure(G + 'minutes-p%d.png' % i, 'Chapel minutes, page %d' % i, 'Chapel minutes, 1912, page %d%s' % (i, ', about the new organ' if i == 2 else '')) for i in (1, 2, 3)]
     body += [figure(G + 'notebook/n%02d.png' % i, 'Notebook leaf %d' % i, 'Leaf %d<br>Notes on %s.' % (i, ['looms', 'barges', 'chapels', 'orchards', 'lanterns', 'ferries'][i - 1])) for i in range(1, 7)]
     for i in range(many):

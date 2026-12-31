@@ -65,8 +65,8 @@ async function site(tmp, name, flags) {
     {
         const page = await open('on');
         const ids = await shown(page);
-        check(ids.length === 17 && await count(page) === '17 pictures', 'every picture is there, with the count', ids.length + ', ' + await count(page));
-        check(await page.locator('.ph-chip[aria-pressed=true]').innerText() === 'All 17', 'it opens on All');
+        check(ids.length === 18 && await count(page) === '18 pictures', 'every picture is there, with the count', ids.length + ', ' + await count(page));
+        check(await page.locator('.ph-chip[aria-pressed=true]').innerText() === 'All 18', 'it opens on All');
         const g = await page.evaluate(() => {
             const rows = {}, wrong = [];
             document.querySelectorAll('.ph-tile').forEach(t => {
@@ -104,7 +104,7 @@ async function site(tmp, name, flags) {
     section('The search');
     {
         const page = await open('on');
-        const has = async (q, want, m) => { const got = await type(page, q); check(want.every(x => got.includes(G + x) || got.includes(x)) && got.length < 17, m + ' (' + q + ')', got.join(', ') || 'nothing'); return got; };
+        const has = async (q, want, m) => { const got = await type(page, q); check(want.every(x => got.includes(G + x) || got.includes(x)) && got.length < 18, m + ' (' + q + ')', got.join(', ') || 'nothing'); return got; };
         const only = async (q, want, m) => { const got = await type(page, q); check(got.length === want.length && want.every(x => got.includes(G + x) || got.includes(x)), m + ' (' + q + ')', got.join(', ') || 'nothing'); };
         await only('porch scar', ['porch-1950'], 'every word must match, and a beginning is enough');
         await only('porch leeds', [], 'one word that does not match leaves nothing');
@@ -126,7 +126,7 @@ async function site(tmp, name, flags) {
         check(hart > 5 && (await type(page, 'hartly')).length >= hart && (await type(page, 'Hartlay')).length >= hart, 'Hartly and Hartlay find Hartley', hart);
         await only('quillfeather', [], 'nothing else is known of a living person');
         await type(page, 'henri'); await settled(page);
-        check(await count(page) === henri.length + ' of 17 pictures' && await hash(page) === '#q=henri', 'the count and the address follow', await count(page) + ' ' + await hash(page));
+        check(await count(page) === henri.length + ' of 18 pictures' && await hash(page) === '#q=henri', 'the count and the address follow', await count(page) + ' ' + await hash(page));
         check(await page.locator('.ph-chip[data-kind=document]').isVisible() && await page.locator('.ph-chip[data-kind=newspaper] .ph-n').innerText() === '1', 'so do the chips');
         check(await page.locator('.ph-jump:visible').allInnerTexts().then(t => t.join()) === '1890s,1900s,1930s', 'and the strip', await page.locator('.ph-jump:visible').allInnerTexts());
         await page.keyboard.press('Enter');           // the names go, the search stays
@@ -140,7 +140,7 @@ async function site(tmp, name, flags) {
         check(await page.locator('.ph-none').isVisible() && /“xylophone”/.test(await page.locator('.ph-none').innerText()) && !(await page.locator('.ph-tile:visible').count()), 'nothing found is said');
         await shot(page, 'none');
         await page.click('.ph-again');
-        check((await shown(page)).length === 17 && await page.inputValue('#ph-q') === '' && await page.locator('.ph-none').isHidden(), 'and one click clears it');
+        check((await shown(page)).length === 18 && await page.inputValue('#ph-q') === '' && await page.locator('.ph-none').isHidden(), 'and one click clears it');
         await done(page);
     }
 
@@ -168,11 +168,11 @@ async function site(tmp, name, flags) {
         await page.keyboard.press('Home'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
         check(await page.evaluate(() => document.activeElement.id === 'ph-q' && document.activeElement.selectionStart === 2), 'left and right in the box move the cursor, not the wall');
         await page.keyboard.press('Escape');
-        check(await page.inputValue('#ph-q') === '' && (await shown(page)).length === 17, 'Escape clears it');
+        check(await page.inputValue('#ph-q') === '' && (await shown(page)).length === 18, 'Escape clears it');
         await page.keyboard.type('morrow'); await page.click('.ph-names li');
         check(await page.inputValue('#ph-q') === 'Henri Moreau', 'a click chooses too, by a name he was also called');
         await page.click('.ph-clear');
-        check((await shown(page)).length === 17 && await at(page) === 'ph-q', 'Clear clears it, and the box keeps the cursor');
+        check((await shown(page)).length === 18 && await at(page) === 'ph-q', 'Clear clears it, and the box keeps the cursor');
         await done(page);
     }
 
@@ -215,7 +215,7 @@ async function site(tmp, name, flags) {
         for (let i = 0; i < few.length; i++) await page.keyboard.press('ArrowRight');
         check(await at(page) === few[few.length - 1], 'the arrows pass over what the search has hidden');
         await page.keyboard.press('Escape');
-        check((await shown(page)).length === 17 && await at(page) === few[few.length - 1], 'Escape on the wall clears the search and stays on the tile');
+        check((await shown(page)).length === 18 && await at(page) === few[few.length - 1], 'Escape on the wall clears the search and stays on the tile');
         const ring = await page.evaluate(() => { const c = getComputedStyle(document.activeElement.querySelector('.ph-pic')); return c.outlineStyle + ' ' + c.outlineWidth; });
         check(ring === 'solid 3px', 'the tile with the keyboard has a ring', ring);
         await page.keyboard.press('Enter');
@@ -289,7 +289,7 @@ async function site(tmp, name, flags) {
         check(await p3.inputValue('#ph-q') === 'Henri Moreau' && (await shown(p3)).length === 3, 'so does a link to a person');
         await done(p3);
         const p4 = await open('on', '#photo=no-such-picture');
-        check(!(await isOpen(p4)) && (await shown(p4)).length === 17 && await hash(p4) === '', 'a link to nothing shows the wall');
+        check(!(await isOpen(p4)) && (await shown(p4)).length === 18 && await hash(p4) === '', 'a link to nothing shows the wall');
         await done(p4);
     }
 
@@ -312,7 +312,7 @@ async function site(tmp, name, flags) {
 
         const de = await open('on', '#q=fabrik', { lang: 'de' });
         check(await de.locator('html').getAttribute('lang') === 'de' && await de.getAttribute('#ph-q', 'placeholder') === 'Namen, Orte, Jahre, Wörter suchen', 'German: the box');
-        check(await de.locator('.ph-chip').first().innerText() === 'Alle 1' && await count(de) === '1 von 17 Bildern', 'the chips and the count', await count(de));
+        check(await de.locator('.ph-chip').first().innerText() === 'Alle 1' && await count(de) === '1 von 18 Bildern', 'the chips and the count', await count(de));
         check(await de.locator('.ph-tile:visible .ph-title').innerText() === 'Thomas in der Fabrik, 1890', 'the titles the site has in German');
         await de.click('.ph-clear');
         check(await de.locator('.ph-h').last().innerText().then(t => /Ohne Jahr/i.test(t)), 'the headings');
@@ -324,7 +324,7 @@ async function site(tmp, name, flags) {
         await done(less);
 
         const plain = await open('on', null, { noScript: true });
-        check(await plain.locator('.ph-tile noscript img').count() === 17 || await plain.locator('.ph-tile img[src]').count() === 17, 'without JavaScript the pictures are in the page');
+        check(await plain.locator('.ph-tile noscript img').count() === 18 || await plain.locator('.ph-tile img[src]').count() === 18, 'without JavaScript the pictures are in the page');
         await done(plain);
 
         const fam = await open('family');
@@ -338,7 +338,7 @@ async function site(tmp, name, flags) {
     section('A thousand pictures');
     {
         const page = await open('many');
-        check((await shown(page)).length === 1017, 'they are all on one page');
+        check((await shown(page)).length === 1018, 'they are all on one page');
         const bytes = fs.statSync(path.join(many, 'photos-index.json')).size;
         const ms = await page.evaluate(() => {
             const q = document.getElementById('ph-q'), out = [];
@@ -351,7 +351,7 @@ async function site(tmp, name, flags) {
         console.log('       each search, with the page laid out again: ' + ms.join(', ') + ' ms; the index is ' + Math.round(bytes / 1024) + ' KB');
         check(mid < 50, 'a search takes under 50 ms', mid);
         const t = await page.evaluate(() => { const a = document.querySelectorAll('.ph-tile a')[500], t = performance.now(); a.click(); document.documentElement.offsetHeight; return performance.now() - t; });
-        console.log('       the viewer opened on 1,017 pictures in ' + Math.round(t) + ' ms');
+        console.log('       the viewer opened on 1,018 pictures in ' + Math.round(t) + ' ms');
         check(await isOpen(page) && t < 250, 'the viewer opens at once', Math.round(t));
         const before = page.requested.filter(p => /\/many\//.test(p)).length;
         check(before < 400, 'and has not loaded every picture', before);
