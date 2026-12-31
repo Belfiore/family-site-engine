@@ -33,7 +33,7 @@
 }
 .ph-search input::placeholder { color: var(--ph-muted); opacity: 1; text-overflow: ellipsis; }
 .ph-clear { position: absolute; right: .4rem; height: 2.2rem; padding: 0 .9rem; }
-.ph-clear, .ph-again, .ph-chip, .ph-jump { font: inherit; font-size: 1rem; line-height: 1; color: var(--ph-ink); background: transparent; border: 1px solid var(--ph-rule); border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.ph-clear, .ph-again, .ph-chip, .ph-jump, .ph-all { font: inherit; font-size: 1rem; line-height: 1; color: var(--ph-ink); background: transparent; border: 1px solid var(--ph-rule); border-radius: 999px; cursor: pointer; white-space: nowrap; }
 .ph-clear { background: var(--ph-card); }
 .ph-again { margin-top: .4rem; padding: .7rem 1.2rem; background: var(--ph-accent); border-color: var(--ph-accent); color: var(--ph-on-accent); }
 .ph-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: .55rem; }
@@ -42,13 +42,26 @@
 .ph-chip .ph-n { color: var(--ph-muted); font-size: .92em; }
 .ph-chip[aria-pressed="true"] { background: var(--ph-accent); border-color: var(--ph-accent); color: var(--ph-on-accent); }
 .ph-chip[aria-pressed="true"] .ph-n { color: inherit; }
-.ph-count { margin: 0; color: var(--ph-muted); font-size: 1rem; white-space: nowrap; }
+/* the two arrangements: by person, by time */
+.ph-by { flex: none; display: flex; padding: 1px; background: var(--ph-card); border: 1px solid var(--ph-rule); border-radius: 8px; }
+.ph-by button { height: 1.9rem; padding: 0 1rem; font: inherit; font-size: 1rem; line-height: 1; color: var(--ph-ink); background: transparent; border: 0; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.ph-by button[aria-pressed="true"] { background: var(--ph-accent); color: var(--ph-on-accent); }
+.ph-count { margin: 0 0 0 auto; color: var(--ph-muted); font-size: 1rem; white-space: nowrap; }
 .ph-strip { position: relative; display: flex; gap: .15rem; margin-top: .4rem; overflow-x: auto; scrollbar-width: none; padding: 3px; margin-inline: -3px; }
 .ph-chips::-webkit-scrollbar, .ph-strip::-webkit-scrollbar { display: none; }
 .ph-jump { flex: none; padding: .4rem .6rem; border-color: transparent; color: var(--ph-muted); }
+/* everyone on the page: a button at the end of the strip, and the list it opens */
+.ph-go { display: flex; align-items: center; gap: .6rem; margin-top: .4rem; }
+.ph-go .ph-strip { flex: 1; min-width: 0; margin-top: 0; }
+.ph-all { flex: none; order: -1; height: 2.1rem; padding: 0 .9rem; background: var(--ph-card); }
+.ph-all[aria-expanded="true"] { border-color: var(--ph-accent); color: var(--ph-accent); }
+.ph-people { position: absolute; left: 1.5rem; right: 1.5rem; top: 100%; z-index: 6; box-sizing: border-box; max-height: min(34rem, 62vh); padding: .8rem; overflow-y: auto; overscroll-behavior: contain; columns: 17rem; column-gap: 1.2rem; background: var(--ph-card); border: 1px solid var(--ph-rule); border-radius: 0 0 8px 8px; box-shadow: 0 14px 34px color-mix(in srgb, var(--ph-ink) 24%, transparent); }
+.ph-family { break-inside: avoid-column; margin-bottom: .5rem; }
+.ph-people button { display: flex; justify-content: space-between; gap: .8rem; width: 100%; padding: .35rem .5rem; font: inherit; font-size: 1rem; line-height: 1.25; text-align: left; color: var(--ph-ink); background: transparent; border: 0; border-radius: 5px; cursor: pointer; }
 .ph-jump[aria-current="true"] { color: var(--ph-accent); font-weight: 600; box-shadow: inset 0 -2px 0 var(--ph-accent); border-radius: 4px 4px 0 0; }
 @media (hover: hover) {
-    .ph-chip:not([aria-pressed="true"]):hover, .ph-jump:hover, .ph-clear:hover { border-color: var(--ph-accent); }
+    .ph-chip:not([aria-pressed="true"]):hover, .ph-jump:hover, .ph-clear:hover, .ph-all:hover { border-color: var(--ph-accent); }
+    .ph-people button:hover { background: var(--ph-bg); }
 }
 
 /* the names under the box */
@@ -68,6 +81,14 @@
 .ph-h { position: sticky; top: calc(56px + var(--ph-bar-h, 9.5rem) - 1px); z-index: 10; margin: 0 -1.5rem .5rem; padding: .7rem 1.5rem .35rem; background: var(--ph-bg); font-family: var(--font-display, Georgia, serif); font-size: 1.35rem; font-weight: 600; line-height: 1.2; color: var(--ph-ink); outline: none; }
 .ph-h .ph-n { font-family: var(--font-body, Georgia, serif); font-size: 1rem; font-weight: 400; color: var(--ph-muted); }
 .ph-grid { list-style: none; margin: 0 0 1.2rem; padding: 4px 0; display: flex; flex-wrap: wrap; gap: 16px var(--ph-gap); content-visibility: auto; contain-intrinsic-size: auto 1200px; }
+/* by person: a person with a picture or two is as wide as those, so people stand side by side. The tiles of a line are level
+   whatever the length of the names over them */
+.ph-view[data-view="people"] { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 calc(var(--ph-gap) * 2); }
+.ph-view[data-view="people"] .ph-group { box-sizing: border-box; flex: none; width: clamp(12rem, calc(var(--sum) * var(--ph-row-px) + var(--n) * var(--ph-gap) + 3px), 100%); }
+.ph-view[data-view="people"] .ph-h { margin: 0 0 .3rem; padding: .6rem 0 .3rem; font-size: 1.2rem; }
+.ph-life { font-family: var(--font-body, Georgia, serif); font-size: 1rem; font-weight: 400; color: var(--ph-muted); white-space: nowrap; }
+.ph-view[data-view="people"] .ph-h .ph-n { display: inline-block; margin-left: .2rem; padding: 0 .5rem; border: 1px solid var(--ph-rule); border-radius: 999px; background: var(--ph-card); font-size: .88rem; line-height: 1.45; vertical-align: .08em; }
+.ph-h.is-here > span:first-child { box-shadow: 0 2px 0 var(--ph-accent); }
 /* takes what is left of the last row, so its pictures keep the height of the others */
 .ph-grid::after { content: ''; flex: 1000000 0 0; height: 0; }
 .ph-tile { --ph-r: clamp(var(--ph-lo), var(--r), var(--ph-hi)); flex: calc(var(--ph-r) * 1000) 1 calc(var(--ph-r) * var(--ph-row, var(--ph-row-px))); min-width: 0; max-width: 100%; scroll-margin-top: calc(56px + var(--ph-bar-h, 9.5rem) + 3.2rem); }
@@ -82,7 +103,7 @@
 .ph-year { flex: none; }
 .ph-tile a:focus-visible { outline: none; }
 .ph-tile a:focus-visible .ph-pic { outline: 3px solid var(--ph-accent); outline-offset: 2px; }
-.ph-chip:focus-visible, .ph-jump:focus-visible, .ph-clear:focus-visible, .ph-again:focus-visible, .ph-search input:focus-visible { outline: 3px solid var(--ph-accent); outline-offset: 1px; }
+.ph-chip:focus-visible, .ph-jump:focus-visible, .ph-clear:focus-visible, .ph-again:focus-visible, .ph-search input:focus-visible, .ph-by button:focus-visible, .ph-all:focus-visible, .ph-people button:focus-visible { outline: 3px solid var(--ph-accent); outline-offset: 1px; }
 .ph-h:focus-visible { text-decoration: underline; text-decoration-color: var(--ph-accent); text-underline-offset: .2em; }
 @media (hover: hover) { .ph-tile a:hover .ph-pic { border-color: var(--ph-accent); } .ph-tile a:hover .ph-title { text-decoration: underline; text-underline-offset: .15em; } }
 @media (prefers-reduced-motion: no-preference) {
@@ -100,6 +121,17 @@
     .ph-search input { height: 2.75rem; font-size: 1.05rem; padding-right: 5.6rem; }
     .ph-row { margin-top: .45rem; gap: .2rem .6rem; flex-wrap: wrap; }
     .ph-chips { flex: 1 1 100%; gap: .3rem; }
+    .ph-by { order: 1; }
+    .ph-by button { height: 1.75rem; padding: 0 .75rem; font-size: .92rem; }
+    .ph-count { order: 2; text-align: right; }
+    .ph-people { left: .75rem; right: .75rem; padding: .5rem; }
+    .ph-people button { padding: .55rem .4rem; }
+    .ph-all { height: 2rem; padding: 0 .7rem; font-size: .92rem; }
+    /* one picture: two people to a line. More: the whole line */
+    .ph-view[data-view="people"] { gap: 0 var(--ph-gap); }
+    .ph-view[data-view="people"] .ph-group { width: 100%; }
+    .ph-view[data-view="people"] .ph-group.is-one { width: calc(50% - var(--ph-gap) / 2); }
+    .ph-view[data-view="people"] .ph-h { font-size: 1.08rem; }
     .ph-chip { height: 2.1rem; padding: 0 .6rem; font-size: .9rem; }
     .ph-count { font-size: .88rem; line-height: 1.2; }
     .ph-strip { margin-top: .25rem; }

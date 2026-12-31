@@ -79,10 +79,12 @@ class Built(unittest.TestCase):
 
 
 class TestWhichPictures(Built):
-    def test_each_picture_has_one_tile_in_the_order_of_the_index(self):
+    def test_each_picture_is_in_the_index_once_and_every_tile_says_which(self):
+        ids = [i['i'] for i in self.index['items']]
         links = re.findall(r'<li class="ph-tile" id="photo=([^"]+)"[^>]*><a href="#photo=\1"', self.page)          # the link leads to the tile, without JavaScript too
-        self.assertEqual(links, [i['i'] for i in self.index['items']])
-        self.assertEqual(len(links), len(set(links)))
+        self.assertEqual(sorted(links), sorted(ids), 'one id for each picture, however many people are on it')
+        self.assertEqual(len(ids), len(set(ids)))
+        for n, i in re.findall(r'<li class="ph-tile"[^>]* data-n="(\d+)"[^>]*><a href="#photo=([^"]+)"', self.page): self.assertEqual(ids[int(n)], i)
         shown = [i['f'] for i in self.index['items']]
         self.assertEqual(len(shown), len(set(shown)), 'no file has two tiles')
 
@@ -144,7 +146,7 @@ class TestWhichPictures(Built):
 
 class TestTiles(Built):
     def test_the_grid_shows_small_files_with_their_size(self):
-        tiles = re.findall(r'<li class="ph-tile" id="[^"]+" style="--r:([\d.]+)"><a [^>]*><span class="ph-pic"><img data-src="([^"]+)" alt="([^"]*)" width="(\d+)" height="(\d+)"', self.page)
+        tiles = re.findall(r'<li class="ph-tile" id="[^"]+" data-n="\d+" style="--r:([\d.]+)"><a [^>]*><span class="ph-pic"><img data-src="([^"]+)" alt="([^"]*)" width="(\d+)" height="(\d+)"', self.page)
         self.assertEqual(len(tiles), len(self.items))
         for r, src, alt, w, h in tiles:
             self.assertTrue(alt, src + ' has alt text')
@@ -164,13 +166,47 @@ class TestTiles(Built):
         self.assertIn('data-label-de="Thomas in der Fabrik, 1890"', li)
         self.assertIn('1890</span></span></a>', li)
 
+    def people(self):
+        return self.page.split('data-view="people">\n<section')[1].split('<div class="ph-view" data-view="time"')[0]
+
+    def test_everyone_on_a_picture_by_family_name_with_their_pictures(self):
+        heads = re.findall(r'data-person="([^"]+)".*?<span>([^<]+)</span>(?: <span class="ph-life">([^<]+)</span>)? <span class="ph-n">(\d+)</span>', self.people(), re.S)
+        self.assertEqual([h[0] for h in heads], ['mary-ann-briggs', 'thomas-hartley', 'susan-hartley', 'henri-moreau', 'marguerite-moreau'], 'by family name, then by age')
+        self.assertEqual(heads[1][1:3], ('Thomas Hartley', '1848-1912'))
+        self.assertEqual(heads[2][1:3], ('Susan Hartley', ''), 'a living person is a name only')
+        for part in self.people().split('<section')[0:]:
+            who = re.search(r'data-person="([^"]+)"', part)
+            tiles = re.findall(r'data-n="(\d+)"', part)
+            if who:
+                k = next(n for n, p in enumerate(self.index['people']) if p['i'] == who.group(1))
+                self.assertEqual(sorted(map(int, tiles)), [n for n, i in enumerate(self.index['items']) if k in i.get('p', [])], who.group(1))
+        self.assertEqual(self.people().count('href="#photo=images-gallery-copy-a"'), 2, 'a picture of two people is under both')
+
+    def test_the_pictures_of_nobody_come_last(self):
+        last = self.people().split('id="ph-other"')[1]
+        self.assertIn('data-label-de="Weitere Bilder"', last)
+        self.assertNotIn('data-person', last)
+        for i in self.index['items']: self.assertEqual('href="#photo=%s"' % i['i'] in last, 'p' not in i, i['i'])
+        self.assertIn('5 people', self.log)
+
+    def test_a_name_in_a_title_does_not_tie_a_picture_to_a_person(self):
+        self.assertNotIn('p', self.item('namesake'))
+
+    def test_the_strip_has_each_family_once(self):
+        self.assertEqual(re.findall(r'class="ph-jump" data-group="(f-[^"]+|other)"[^>]*>([^<]+)<', self.page), [('f-briggs', 'Briggs'), ('f-hartley', 'Hartley'), ('f-moreau', 'Moreau'), ('other', 'Other pictures')])
+
     def test_decades_in_order_with_undated_last(self):
-        groups = re.findall(r'<section class="ph-group" id="ph-([^"]+)"', self.page)
-        self.assertEqual(groups, ['1870', '1880', '1890', '1900', '1910', '1920', '1930', '1950', 'undated'])
-        self.assertEqual(re.findall(r'class="ph-jump" data-group="([^"]+)"', self.page), groups)
-        last = self.page.split('id="ph-undated"')[1]
-        self.assertIn('images-gallery-undated', last)
-        self.assertIn('data-label-de="Ohne Jahr"', last)
+        time = self.page.split('<div class="ph-view" data-view="time" hidden>')[1]
+        groups = re.findall(r'<section class="ph-group(?: is-one)?" id="ph-([^"]+)"[^>]* data-from="(\d+)"', time)
+        self.assertEqual([g for g, _ in groups], ['1870', '1880', '1890', '1900', '1910', '1920', '1930', '1950', 'undated'])
+        self.assertNotIn('ph-tile', time, 'the browser copies the tiles from the page')
+        starts = [int(n) for _, n in groups]
+        self.assertEqual((starts[0], starts), (0, sorted(starts)))
+        years = [i['w'] for i in self.index['items']]
+        self.assertTrue(all('1890s' in w.split() for w in years[starts[2]:starts[3]]))
+        self.assertIn(self.items['images-gallery-undated'], self.index['items'][starts[-1]:])
+        self.assertIn('data-label-de="Ohne Jahr"', time)
+        self.assertIn('data-label-de="5 Personen · ', self.page)
 
     def test_it_is_an_engine_page(self):
         self.assertIn('href="photos.html"', read(self.out, 'index.html'), 'in the bar of every page')
@@ -205,13 +241,15 @@ class TestHideLiving(Built):
         self.assertNotIn('garden party', text)
 
 
-class TestByFamily(Built):
-    flags = {'undated': True}
+class TestNobody(Built):
+    flags = {'nobody': True}
 
-    def test_mostly_undated_is_by_family(self):
-        self.assertEqual(re.findall(r'<section class="ph-group" id="ph-([^"]+)"', self.page), ['briggs', 'hartley', 'moreau', 'other'])
-        self.assertIn('Zu einer Familie springen', read(self.out, *re.search(r'src="(engine/[^"]+photos\.js)', self.page).group(1).split('/')))
-        self.assertIn('data-label-de="Weitere Bilder"', self.page)
+    def test_a_site_whose_pictures_have_no_people_is_by_time_alone(self):
+        self.assertFalse([i for i in self.index['items'] if 'p' in i])
+        self.assertNotIn('data-view="people"', self.page)
+        self.assertNotIn('ph-by', self.page)
+        self.assertIn('<div class="ph-view" data-view="time">', self.page)
+        self.assertEqual(self.page.count('<li class="ph-tile"'), len(self.items))
 
 
 class TestYears(unittest.TestCase):

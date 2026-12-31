@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A made-up site for the Photos page checks, built from the sample family.
 
-    python3 tests/photos_fixtures.py DEST [--off] [--undated] [--hide-living] [--many N]
+    python3 tests/photos_fixtures.py DEST [--off] [--nobody] [--hide-living] [--many N]
 
 Copies sample/ to DEST and adds pictures drawn here (plain colours, no real person), each there to show one rule:
 
@@ -21,6 +21,7 @@ Copies sample/ to DEST and adds pictures drawn here (plain colours, no real pers
   gallery/on-disk.png                nobody shows it
   gallery/review/sheet.png           in a review folder
   gallery/unpublished.png            only on a page that is not published
+  gallery/namesake.png               its title has Thomas Hartley's name in it, and the data ties it to nobody: it is not his
   gallery/undated.png                1607 is a page count and 2026 the day it was scanned: no year
 Nothing here is about a real person. No dependencies: the pictures are written as PNG by hand.
 """
@@ -71,7 +72,7 @@ def save(doc, *p):
     with open(os.path.join(*p), 'w', encoding='utf-8') as f: json.dump(doc, f, indent=1, ensure_ascii=False)
 
 
-def make(dest, on=True, undated=False, hide=False, many=0):
+def make(dest, on=True, nobody=False, hide=False, many=0):
     media_fixtures.plain(dest)
     at = lambda f: os.path.join(dest, *(G + f).split('/'))
     png(at('thomas-1890.png'), 900, 1200, (150, 120, 90))
@@ -97,6 +98,7 @@ def make(dest, on=True, undated=False, hide=False, many=0):
     png(at('on-disk.png'), 640, 401, (60, 100, 60))
     png(at('review/sheet.png'), 640, 402, (60, 60, 100))
     png(at('unpublished.png'), 640, 403, (60, 90, 100))
+    png(at('namesake.png'), 720, 500, (150, 150, 190))
     png(at('undated.png'), 640, 640, (180, 180, 150))
 
     people = load(dest, 'data', 'people.json')
@@ -118,6 +120,7 @@ def make(dest, on=True, undated=False, hide=False, many=0):
 
     body = [figure(G + 'porch-1950.png', 'Two chairs on a porch', 'The porch at Scarborough, summer 1950'),
             figure(G + 'census-1881-highlighted.png', 'The 1881 census with a line marked', 'The marked line'), figure(G + 'census-1881-crop.png', 'The line, close up', 'Close up'),
+            figure(G + 'namesake.png', 'A page of names', 'A Thomas Hartley of Hull, 1881, not a match'),
             figure(G + 'undated.png', 'A letter', 'A letter, image 696 of 1607, scanned in 2026'),
             figure(G + 'twin-two.png', 'A quayside with a zeppelin', 'On the quay'),
             figure(G + 'pratt.png'.replace('pratt', 'excluded'), 'Left out by name', 'Left out by name'),
@@ -142,19 +145,16 @@ def make(dest, on=True, undated=False, hide=False, many=0):
                                   'same': [[G + 'twin-one.png', G + 'twin-two.png']]}
     if hide: cfg['privacy'] = {'hideLiving': True}
     save(cfg, dest, 'site.config.json')
-    if undated:                 # no years: the wall is by family
+    if nobody:                  # no picture has a person
         for p in people['people']:
-            for m in p.get('media') or []:
-                for k in [k for k in m if k.startswith('caption')]: m[k] = ''.join(c for c in m[k] if not c.isdigit()).strip(' ,')
+            for k in ('media', 'photo', 'occupations', 'voyages'): p.pop(k, None)
         save(people, dest, 'data', 'people.json')
-        for a, b in (('thomas-1890', 'thomas-works'), ('census-1881', 'census-page'), ('clipping-1931', 'clipping-regatta')):
-            for d, _, fs in os.walk(at('')):
-                for f in fs:
-                    if f.startswith(a): os.rename(os.path.join(d, f), os.path.join(d, f.replace(a, b)))
-            for f in ('gallery.html', 'data/people.json'):
-                p = os.path.join(dest, *f.split('/'))
-                with open(p, encoding='utf-8') as fh: s = fh.read()
-                with open(p, 'w', encoding='utf-8') as fh: fh.write(s.replace('gallery/' + a, 'gallery/' + b).replace('thumbs/' + a, 'thumbs/' + b))
+        src, pl = load(dest, 'data', 'sources.json'), load(dest, 'data', 'places.json')
+        for x in src['sources']: x.pop('file', None)
+        for x in pl['places']:
+            for e in x.get('events') or []: e['recordCrops'] = []
+            for r in x.get('residences') or []: r.pop('image', None)
+        save(src, dest, 'data', 'sources.json'); save(pl, dest, 'data', 'places.json')
     return dest
 
 
@@ -162,8 +162,8 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('dest')
     ap.add_argument('--off', action='store_true')
-    ap.add_argument('--undated', action='store_true')
+    ap.add_argument('--nobody', action='store_true')
     ap.add_argument('--hide-living', action='store_true')
     ap.add_argument('--many', type=int, default=0)
     a = ap.parse_args()
-    make(a.dest, not a.off, a.undated, a.hide_living, a.many)
+    make(a.dest, not a.off, a.nobody, a.hide_living, a.many)

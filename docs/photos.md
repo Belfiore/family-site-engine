@@ -1,6 +1,6 @@
 # The Photos page
 
-Optional, off unless a site turns it on. Every picture on the site on one page (`photos.html`): photographs, documents and newspaper cuttings, each once, in rows that keep their true shape, with a search at the top. A site that leaves it off builds exactly as before, and none of its files are sent.
+Optional, off unless a site turns it on. Every picture on the site on one page (`photos.html`): photographs, documents and newspaper cuttings, under the names of the people in them, in rows that keep their true shape, with a search at the top. A button turns the page into a timeline of the same pictures. A site that leaves it off builds exactly as before, and none of its files are sent.
 
 ```json
 "media": { "viewer": true },
@@ -27,11 +27,19 @@ One picture, one tile. A thumbnail, an original scan, a crop and a highlighted c
 
 Left out: files nothing shows, thumbnails, files in a folder named `review`, `check`, `tests`, `docs` or the like, pages that are not published, pictures shown only with a person the site does not show, PDFs, and whatever `exclude` names. **The build prints what it left out and what it put together**, so read that part of the log after turning the page on.
 
-## The year, and the groups
+## People and Timeline
 
-A picture is dated by, in this order: its own date in the data, a file name that starts with a year, one year clearly written in its title or file name, the date of the map event it is shown with, the date of its source. A number after "page", "act" or "image", a birth or death year, a decade, two years, and a date from 2020 on (when papers were gathered for the site) are not its year. Nothing is guessed: everything else is under "Undated". To date a picture, give it a `date` in `data/assets.json`.
+The page opens by **People**: everyone who is on a picture, by family name and then by age, with their years and how many pictures they have. A picture of two people is under both. Pictures tied to nobody come last, under "Other pictures". "All people" opens the whole list of names, and the row beside it goes to a family.
 
-When more than half of the pictures have no year, the page is grouped by family name instead.
+A picture is somebody's when the data says so: it is in their `media`, in an asset's `personIds`, on their record or event. A name in a title is not enough, because two people can have the same one. The build says how many pictures are tied to nobody; to put one under a person, give it `personIds` in `data/assets.json`. A living person's heading is the name alone.
+
+**Timeline** has every picture once, by decade, the undated last. When no picture on the site has a person, the page is the timeline and there is nothing to turn.
+
+A name typed in the search shows that person's pictures, and not everyone they were pictured with.
+
+## The year
+
+A picture is dated by, in this order: its own date in the data, a file name that starts with a year, one year clearly written in its title or file name, the date of the map event it is shown with, the date of its source. A number after "page", "act" or "image", a birth or death year, a decade, two years, and a date from 2020 on (when papers were gathered for the site) are not its year. Nothing is guessed: everything else is under "Undated" in the timeline, and after the dated ones under a person. To date a picture, give it a `date` in `data/assets.json`.
 
 ## Search, keys and links
 
@@ -44,7 +52,7 @@ Every typed word has to match, as the beginning of a word, whatever its case or 
 | `/` | Go to the search |
 | Escape | Clear the search; in the viewer, close it |
 
-The address keeps the view: `#q=leeds&kind=document`, `#person=<person id>`, `#photo=<picture id>` and `&page=4` in a document. Back closes the viewer. A picture's id is its id in the asset table, so a link keeps working as long as the asset keeps its id. The id of a `documents` entry is made from its title.
+The address keeps the view: `#q=leeds&kind=document`, `#person=<person id>`, `#view=timeline`, `#photo=<picture id>` and `&page=4` in a document. Back closes the viewer. A picture's id is its id in the asset table, so a link keeps working as long as the asset keeps its id. The id of a `documents` entry is made from its title.
 
 ## Thumbnails
 
