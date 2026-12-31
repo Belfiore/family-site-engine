@@ -1,12 +1,16 @@
 /* @i18n photos */
 /* Family site engine: the Photos page. Every picture on the site as one wall, with a search (build/photos.py makes the page).
  *
+ * There are two arrangements of the same pictures: by person (the page as it is built: a picture of two people is under both)
+ * and by time, whose tiles are copied from the first the first time it is asked for. A "cell" is a place on the wall, that is
+ * a tile of the arrangement on show; its picture is the tile's number (data-n) in the index.
+ *
  * The tiles are in the page already, in order. This script fetches one small index (photos-index.json), filters the tiles as
  * the visitor types, moves between them with the keyboard, and opens them in the archival viewer (FamilyMediaViewer, in
  * media-viewer.js), which it gives the tiles on show, in the order on show. There is no second viewer here.
  *
- * The address holds the view, so it can be shared:   #q=words&kind=photo&person=<id>&photo=<id>&page=<n>
- *   q, kind, person    replaced as they change: Back leaves the page, it does not undo the typing
+ * The address holds the view, so it can be shared:   #q=words&kind=photo&person=<id>&view=timeline&photo=<id>&page=<n>
+ *   q, kind, person, view   replaced as they change: Back leaves the page, it does not undo the typing
  *   photo              added when a picture opens, so Back closes it; replaced while moving in the viewer
  *
  * The search: every word typed must match the beginning of a word of the picture. A word that is a name read another way
@@ -21,39 +25,81 @@
     var KINDS = ['photo', 'document', 'newspaper'];
     var $ = function (s, r) { return (r || doc).querySelector(s); }, $$ = function (s, r) { return Array.prototype.slice.call((r || doc).querySelectorAll(s)); };
     var bar = $('.ph-bar', box), input = $('#ph-q'), clearBtn = $('.ph-clear', box), names = $('#ph-names'), count = $('.ph-count', box),
-        none = $('.ph-none', box), chips = $$('.ph-chip', box), jumps = $$('.ph-jump', box), sections = $$('.ph-group', box), tiles = $$('.ph-tile', box);
+        none = $('.ph-none', box), chips = $$('.ph-chip', box), turns = $$('.ph-by button', box);
     var state = { q: '', kind: '', person: '' };
     var IX = null;                       // the index, once it is here
-    var shown = tiles.map(function (_, i) { return i; }), current = 0;
+    // the arrangement on show: its groups, the strip that goes to them, its tiles (the cells) and the picture of each
+    var views = {}, view = '', root, strip, sections, grids, jumps, jumpOf, tiles, num, shown = [], current = 0;
     function link(i) { return tiles[i].firstElementChild; }
     I.syncHtml();
+    $$('.ph-view', box).forEach(function (r) {
+        var name = r.getAttribute('data-view'), v = views[name] = { root: r, strip: $('.ph-strip[data-view=' + name + ']', box), sections: $$('.ph-group', r) };
+        v.grids = v.sections.map(function (s) { return $('.ph-grid', s); });
+        v.jumps = $$('.ph-jump', v.strip);
+        v.jumpOf = v.sections.map(function (s) { return v.jumps.map(function (b) { return b.getAttribute('data-group'); }).indexOf(s.getAttribute('data-group')); });
+    });
+    var MAIN = views.people ? 'people' : 'time', TOTAL = 0;
+    function turnTo(name) {
+        if (!views[name]) name = MAIN;
+        if (name === view) return;
+        var v = views[name], was = tiles && tiles.length ? num[current] : -1;
+        if (!v.tiles) {
+            if (name !== MAIN) fill(v);
+            v.tiles = $$('.ph-tile', v.root);
+            v.num = v.tiles.map(function (t) { return +t.getAttribute('data-n'); });
+            v.tiles.forEach(function (t) { t.firstElementChild.tabIndex = -1; });
+            if (name === MAIN) TOTAL = v.num.reduce(function (a, n) { return Math.max(a, n + 1); }, 0);
+        }
+        view = name; root = v.root; strip = v.strip; sections = v.sections; grids = v.grids; jumps = v.jumps; jumpOf = v.jumpOf; tiles = v.tiles; num = v.num;
+        for (var k in views) { views[k].root.hidden = views[k].strip.hidden = k !== name; }
+        turns.forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-view') === name)); });
+        shown = tiles.map(function (_, i) { return i; });
+        current = Math.max(0, num.indexOf(was));
+        marked = chosen = -1;
+        shutList();
+        if (all) all.parentNode.hidden = name !== 'people';
+    }
+    // the other arrangement, from the tiles there are: the pictures of its groups follow each other in the index
+    function fill(v) {
+        var one = [], from = v.sections.map(function (s) { return +s.getAttribute('data-from'); });
+        views[MAIN].tiles.forEach(function (t, i) { var n = views[MAIN].num[i]; if (!one[n]) one[n] = t; });
+        v.grids.forEach(function (g, k) {
+            var part = doc.createDocumentFragment(), end = k + 1 < from.length ? from[k + 1] : one.length;
+            for (var n = from[k]; n < end; n++) { var t = one[n].cloneNode(true); t.removeAttribute('id'); t.hidden = false; part.appendChild(t); }
+            g.appendChild(part);
+        });
+        watchPictures($$('.ph-pic img', v.root));
+    }
 
     // ------------------------------------------------------------------ pictures load a little before they are seen
     var loading = null;
     function load(img) { var s = img.getAttribute('data-src'); if (s) { img.removeAttribute('data-src'); img.src = s; } }
-    var pics = $$('img[data-src]', box);
-    pics.forEach(function (img) { img.addEventListener('load', function () { img.classList.add('is-in'); }); });
-    if (window.IntersectionObserver) {
-        loading = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { loading.unobserve(e.target); load(e.target); } }); }, { rootMargin: '400px 0px' });
-        pics.forEach(function (img) { loading.observe(img); });
-    } else pics.forEach(load);
+    if (window.IntersectionObserver) loading = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { loading.unobserve(e.target); load(e.target); } }); }, { rootMargin: '400px 0px' });
+    function watchPictures(imgs) {
+        imgs.forEach(function (img) {
+            if (!img.getAttribute('data-src')) return;
+            if (loading) loading.observe(img); else load(img);
+        });
+    }
+    watchPictures($$('.ph-pic img', box));
     // paper needs every picture, not only the ones on screen
-    window.addEventListener('beforeprint', function () { pics.forEach(load); });
+    window.addEventListener('beforeprint', function () { $$('.ph-pic img', root).forEach(load); });
 
     // ------------------------------------------------------------------ room for the groups that are not drawn yet (content-visibility)
     // The height of a group is worked out from the shapes of its pictures, so the scroll bar is right before anything is drawn.
-    var grids = sections.map(function (s) { return $('.ph-grid', s); });
     function px(name) { return parseFloat(getComputedStyle(box).getPropertyValue(name)) || 0; }
     function measure() {
         var w = box.clientWidth, h = px('--ph-row-px'), phone = w < 640;
         if (phone) h = w * 0.33;
         box.style.setProperty('--ph-bar-h', bar.offsetHeight + 'px');
+        var gap = px('--ph-gap');
         sections.forEach(function (s, k) {
-            var rows = Math.max(1, Math.ceil(parseFloat(s.style.getPropertyValue('--sum')) * h / (w * 0.88)));
-            grids[k].style.containIntrinsicSize = 'auto ' + Math.round(w) + 'px auto ' + Math.round(rows * (h * 1.14 + 62)) + 'px';
+            if (s.hidden) return;
+            var need = parseFloat(s.style.getPropertyValue('--sum')) * h + parseFloat(s.style.getPropertyValue('--n')) * gap, one = need <= w;
+            var rows = one ? 1 : Math.ceil(need / (w * 0.88));
+            grids[k].style.containIntrinsicSize = 'auto ' + Math.round(one ? need : w) + 'px auto ' + Math.round(rows * (h * (one ? 1 : 1.14) + 62)) + 'px';
         });
     }
-    measure();
     window.addEventListener('resize', measure);
     if (window.ResizeObserver) new ResizeObserver(function () { box.style.setProperty('--ph-bar-h', bar.offsetHeight + 'px'); }).observe(bar);
 
@@ -116,6 +162,13 @@
         return ok;
     }
 
+    // the people a search names: those with every typed word that is part of anybody's name. Nobody when no word is one.
+    function namesakes(q) {
+        var ms = words(q).map(meant).filter(function (m) { return IX.d.people.some(function (p) { return p.words.some(function (w) { return m[w]; }); }); });
+        return !ms.length ? [] : IX.d.people.filter(function (p) { return ms.every(function (m) { return p.words.some(function (w) { return m[w]; }); }); }).map(function (p) { return p.i; });
+    }
+    function theirs(it, ids) { return (it.p || []).some(function (k) { return ids.indexOf(IX.d.people[k].i) >= 0; }); }
+
     // ------------------------------------------------------------------ the filter
     function filtered() { return !!(state.kind || state.person || words(state.q).length); }
     function apply() {
@@ -130,23 +183,30 @@
             c.hidden = ck >= 0 && !n;
             c.setAttribute('aria-pressed', String(ck === k));
         });
+        // a name in the search shows the people it is the name of, and not everyone they were pictured with
+        var only = view === 'people' && (state.person ? [state.person] : namesakes(state.q)), pictures = 0, people = 0, seen = [];
         shown = [];
         i = 0;
+        var strips = jumps.map(function () { return false; });
         sections.forEach(function (s, g) {
-            var kids = grids[g].children, here = 0, sum = 0;
+            var kids = grids[g].children, here = 0, sum = 0, id = s.getAttribute('data-person'), out = only && only.length && id !== null && only.indexOf(id) < 0;
             for (var c = 0; c < kids.length; c++, i++) {
-                var on = !!ok[i] && (k < 0 || items[i].k === k);
+                var n = num[i], on = !!ok[n] && (k < 0 || items[n].k === k) && !(out && theirs(items[n], only));
                 if (kids[c].hidden === on) kids[c].hidden = !on;
-                if (on) { here++; shown.push(i); sum += Math.max(0.45, Math.min(3.2, parseFloat(kids[c].style.getPropertyValue('--r')))); }
+                if (on) { here++; shown.push(i); if (!seen[n]) { seen[n] = 1; pictures++; } sum += Math.max(0.45, Math.min(3.2, parseFloat(kids[c].style.getPropertyValue('--r')))); }
             }
-            s.style.setProperty('--sum', sum.toFixed(1));
+            s.style.setProperty('--sum', sum.toFixed(2));
+            s.style.setProperty('--n', here);
+            s.classList.toggle('is-one', here === 1);
             if (s.hidden === !!here) s.hidden = !here;
-            jumps[g].hidden = !here;
+            if (here) { strips[jumpOf[g]] = true; if (id !== null) people++; }
             $('.ph-n', s).textContent = I.number(here);
         });
+        jumps.forEach(function (b, j) { b.hidden = !strips[j]; });
         var some = filtered();
         count.removeAttribute('data-label-' + I.lang);
-        count.textContent = some ? I.n('photos.found', shown.length, { total: I.number(tiles.length) }) : I.n('photos.count', tiles.length);
+        count.textContent = some ? I.n('photos.found', pictures, { total: I.number(TOTAL) }) : I.n('photos.count', TOTAL);
+        if (people) count.textContent = I.n('photos.people', people) + ' · ' + count.textContent;
         clearBtn.hidden = !(state.person || input.value);
         none.hidden = !!shown.length;
         if (!shown.length) $('p', none).textContent = input.value.trim() ? I.t('photos.none', { q: input.value.trim() }) : I.t('photos.noneHere');
@@ -168,7 +228,7 @@
     // ------------------------------------------------------------------ the address
     function hash(photo, page) {
         var out = [];
-        [['q', state.person ? '' : state.q.trim()], ['kind', state.kind], ['person', state.person], ['photo', photo], ['page', photo && page > 1 ? page : '']].forEach(function (x) {
+        [['q', state.person ? '' : state.q.trim()], ['kind', state.kind], ['person', state.person], ['view', view === MAIN ? '' : 'timeline'], ['photo', photo], ['page', photo && page > 1 ? page : '']].forEach(function (x) {
             if (x[1]) out.push(x[0] + '=' + encodeURIComponent(x[1]).replace(/%20/g, '+'));
         });
         return out.length ? '#' + out.join('&') : '';
@@ -176,7 +236,7 @@
     function here(h) { return location.pathname + location.search + h; }
     function read() {
         var p = new URLSearchParams(location.hash.slice(1));
-        return { q: p.get('q') || '', kind: KINDS.indexOf(p.get('kind')) >= 0 ? p.get('kind') : '', person: p.get('person') || '', photo: p.get('photo') || '', page: +p.get('page') || 0 };
+        return { q: p.get('q') || '', kind: KINDS.indexOf(p.get('kind')) >= 0 ? p.get('kind') : '', person: p.get('person') || '', view: p.get('view') === 'timeline' ? 'time' : MAIN, photo: p.get('photo') || '', page: +p.get('page') || 0 };
     }
     // a browser allows only so many changes of address a minute, so typing is written down when it pauses
     var timer = null;
@@ -186,6 +246,7 @@
         var who = h.person && IX.d.people.filter(function (p) { return p.i === h.person; })[0];
         state = { q: who ? '' : h.q, kind: h.kind, person: who ? h.person : '' };
         input.value = who ? who.n : h.q;
+        turnTo(h.view);
     }
 
     // ------------------------------------------------------------------ the search box and the names under it
@@ -243,7 +304,7 @@
     function top() { return bar.getBoundingClientRect().bottom; }
     // At once, not a long glide past hundreds of pictures. The groups near the new place take their real height as they are drawn,
     // so the heading is held where it belongs for a moment, unless the visitor scrolls on.
-    var holding = 0, chosen = -1, chosenY = 0;           // the group gone to is marked until the page is scrolled, however short it is
+    var holding = 0, chosen, chosenY = 0;           // the group gone to is marked until the page is scrolled, however short it is
     ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(function (n) { window.addEventListener(n, function () { holding = 0; }, { passive: true }); });
     function jump(g, frames) {
         var by = sections[g].getBoundingClientRect().top - top() + 1, me = holding = Date.now() + Math.random();
@@ -252,25 +313,81 @@
         if (frames) requestAnimationFrame(function () { if (holding === me) jump(g, frames - 1); });
         else mark();
     }
-    jumps.forEach(function (b, g) {
-        b.addEventListener('click', function () {
-            jump(g, 24);
-            $('.ph-h', sections[g]).focus({ preventScroll: true });
+    function land(g) {
+        jump(g, 24);
+        $$('.is-here', box).forEach(function (h) { h.classList.remove('is-here'); });
+        var h = $('.ph-h', sections[g]);
+        h.classList.add('is-here');                    // two people can be side by side, so the one gone to is marked
+        h.focus({ preventScroll: true });
+    }
+    $$('.ph-strip', box).forEach(function (r) {
+        r.addEventListener('click', function (e) {
+            var j = jumps.indexOf(e.target.closest('.ph-jump')), g = 0;
+            if (j < 0) return;
+            while (g < sections.length && (jumpOf[g] !== j || sections[g].hidden)) g++;
+            if (sections[g]) land(g);
         });
     });
-    var marked = -1, waiting = false;
+    // everyone on the page, in a list that opens under the bar
+    var all = $('.ph-all', box), roll = $('.ph-people', box);
+    function shutList() { if (roll && !roll.hidden) { roll.hidden = true; all.setAttribute('aria-expanded', 'false'); } }
+    function openList() {
+        roll.textContent = '';
+        var last = null, part = null;
+        sections.forEach(function (s, g) {
+            if (s.hidden) return;
+            var word = jumps[jumpOf[g]].textContent;
+            if (word !== last || !part) { part = doc.createElement('div'); part.className = 'ph-family'; roll.appendChild(part); last = word; }
+            var b = doc.createElement('button'), n = doc.createElement('span'), m = doc.createElement('span'), life = $('.ph-life', s);
+            b.type = 'button'; b.setAttribute('data-g', g);
+            n.textContent = $('.ph-h span', s).textContent; m.className = 'ph-name-more'; m.textContent = [life ? life.textContent : '', $('.ph-h .ph-n', s).textContent].filter(Boolean).join(' · ');
+            b.appendChild(n); b.appendChild(doc.createTextNode(' ')); b.appendChild(m); part.appendChild(b);
+        });
+        roll.hidden = false;
+        all.setAttribute('aria-expanded', 'true');
+        roll.scrollTop = 0;
+        var first = $('button', roll);
+        if (first) first.focus({ preventScroll: true });
+    }
+    if (all) {
+        all.addEventListener('click', function () { if (roll.hidden) openList(); else shutList(); });
+        roll.addEventListener('click', function (e) { var b = e.target.closest('[data-g]'); if (b) { shutList(); land(+b.getAttribute('data-g')); } });
+        roll.addEventListener('keydown', function (e) {
+            var bs = $$('button', roll), at_ = bs.indexOf(doc.activeElement), to = e.key === 'ArrowDown' ? at_ + 1 : e.key === 'ArrowUp' ? at_ - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? bs.length - 1 : -2;
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); shutList(); all.focus(); }
+            else if (to > -2) { e.preventDefault(); if (bs[to]) bs[to].focus(); }
+        });
+        doc.addEventListener('pointerdown', function (e) { if (!roll.contains(e.target) && !all.contains(e.target)) shutList(); });
+    }
+    turns.forEach(function (b) {
+        b.addEventListener('click', function () {
+            if (b.getAttribute('data-view') === view) return;
+            turnTo(b.getAttribute('data-view'));
+            if (IX) { apply(); later(); } else { rove(current); measure(); mark(); }
+            var up = root.getBoundingClientRect().top - top();
+            if (up < 0) window.scrollBy({ top: up, behavior: 'instant' });       // from its start
+            mark();
+        });
+    });
+    var marked, waiting = false;
     function mark() {
         waiting = false;
         var line = top() + 40, now = -1, end = window.innerHeight + window.scrollY >= doc.documentElement.scrollHeight - 2 && window.scrollY > 0;
         if (chosen >= 0 && (sections[chosen].hidden || Math.abs(window.scrollY - chosenY) > 40)) chosen = -1;
-        for (var g = 0; g < sections.length; g++) { if (sections[g].hidden) continue; if (now < 0 || end || sections[g].getBoundingClientRect().top <= line) now = g; else break; }
-        if (chosen >= 0) now = chosen;
+        var low = -1e9;
+        for (var g = 0; g < sections.length; g++) {
+            if (sections[g].hidden) continue;
+            var r = sections[g].getBoundingClientRect();
+            if (now >= 0 && !end && r.top > line) break;
+            if (now < 0 || end || r.bottom > low + 2) { now = g; low = r.bottom; }          // the first of the people side by side
+        }
+        now = jumpOf[chosen >= 0 ? chosen : now];
         if (now === marked) return;
         if (jumps[marked]) jumps[marked].removeAttribute('aria-current');
         marked = now;
         if (!jumps[now]) return;
         jumps[now].setAttribute('aria-current', 'true');
-        var strip = jumps[now].parentNode, b = jumps[now];
+        var b = jumps[now];
         strip.scrollLeft = b.offsetLeft - strip.offsetLeft - (strip.clientWidth - b.offsetWidth) / 2;      // the strip only: the page stays where it is
     }
     window.addEventListener('scroll', function () { if (!waiting) { waiting = true; requestAnimationFrame(mark); } }, { passive: true });
@@ -359,12 +476,17 @@
     // how: 'push' (a new step for Back), 'keep' (the address is right already)
     function openAt(i, page, how) {
         if (!IX) return;
-        var it = IX.d.items[i], items = [], start = 0;
+        var it = IX.d.items[num[i]], items = [], start = 0, run = [];
         flush();
         page = it.s ? Math.max(1, Math.min(it.s.length, page || pageFor(it))) : 0;
         V.map = [];
-        shown.forEach(function (k) {
-            var x = IX.d.items[k];
+        // one picture under several people who follow each other on the wall is passed once
+        shown.forEach(function (c) {
+            if (run.length && num[run[run.length - 1]] === num[c]) { if (c === i) run[run.length - 1] = c; }
+            else run.push(c);
+        });
+        run.forEach(function (k) {
+            var x = IX.d.items[num[k]];
             if (k === i && x.s) x.s.forEach(function (pg, n) { if (n + 1 === page) start = items.length; items.push(item(x, pg)); V.map.push({ i: k, page: n + 1 }); });
             else { if (k === i) start = items.length; items.push(item(x)); V.map.push({ i: k, page: 0 }); }
         });
@@ -388,7 +510,7 @@
             var b = $('[aria-current=true]', strip), k = b ? +b.getAttribute('data-i') : 0, m = V.map[k];
             if (!m || k === V.at) return;
             V.at = k;
-            history.replaceState(history.state, '', here(hash(IX.d.items[m.i].i, m.page)));
+            history.replaceState(history.state, '', here(hash(IX.d.items[num[m.i]].i, m.page)));
         }).observe($('.mv-count', root), { childList: true, characterData: true, subtree: true });
         new MutationObserver(function () { if (root.hidden && V.on) closed(); }).observe(root, { attributes: true, attributeFilter: ['hidden'] });
     }
@@ -417,11 +539,13 @@
     function follow(h) {
         var f = IX.by[h.photo];
         if (!f) { history.replaceState(null, '', here(hash())); return; }
-        if (shown.indexOf(f.i) < 0) { state = { q: '', kind: '', person: '' }; input.value = ''; apply(); }
+        var cell = function () { return shown.indexOf(current) >= 0 && num[current] === f.i ? current : shown.filter(function (c) { return num[c] === f.i; })[0]; };
+        if (cell() === undefined) { state = { q: '', kind: '', person: '' }; input.value = ''; apply(); }
+        var at_ = cell();
         V.pushed = !!(history.state && history.state.ph);
         if (!V.pushed) history.replaceState(null, '', here(hash()));  // Back closes the picture and stays on the page
-        see(f.i);
-        openAt(f.i, h.page || f.page, V.pushed ? 'keep' : 'push');
+        see(at_);
+        openAt(at_, h.page || f.page, V.pushed ? 'keep' : 'push');
     }
     box.addEventListener('click', function (e) {
         var a = e.target.closest('.ph-tile a');
@@ -431,7 +555,10 @@
     });
 
     // ------------------------------------------------------------------ start
-    tiles.forEach(function (_, i) { link(i).tabIndex = i ? -1 : 0; });
+    turnTo(MAIN);
+    turnTo(read().view);              // before the first picture is asked for
+    rove(0);
+    measure();
     mark();
     fetch(box.getAttribute('data-index'), { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
         IX = prepare(d);

@@ -11,8 +11,12 @@ One tile per picture. A thumbnail, an original scan and another cut of the same 
 beside X) are the same picture, and so are two files with the same bytes. A document of several pages (X-p1, X-p2, or the
 files named in pages.photos.documents) is one tile with a page count. Files that only sit on disk are never shown.
 
-Nothing is guessed: a picture is dated from its data, or from one year clearly written in its title or file name, or it is
-undated. When more than half of a site is undated the wall is grouped by family name instead of by decade.
+The page is arranged by person: every person the data ties to a picture, by family name, with their pictures under their
+name, so a picture of two people is under both. The pictures of nobody come last. The other arrangement, by decade, is made
+in the browser from the same tiles (engine/photos.js).
+
+Nothing is guessed: a picture is a person's when the data says so, never because a title has the same name in it, and it is
+dated from its data, or from one year clearly written in its title or file name, or it is undated.
 
 What is left out, and why, is in the report collect() returns; the build prints it. tools/make-thumbs.py uses the same
 collect(), so it makes a thumbnail for exactly the pictures the page shows. See docs/photos.md. No dependencies.
@@ -695,19 +699,18 @@ def index_data(tiles, site, cfg):
     order, people, items = {}, [], []
     for t in tiles:
         who = []
-        for x in [t] + t['pages']:
-            for p in x['people']:
-                if p['id'] not in order:
-                    order[p['id']] = len(people)
-                    row = {'i': p['id'], 'n': p['name']}
-                    if p.get('living'): names = [p['name']]          # a name and nothing else
-                    else:
-                        names = [a['text'] for a in archive.aliases_for(by.get(p['id']) or {'displayName': p['name']})]
-                        life = [p.get('born') or '', p.get('died') or '']
-                        if any(life): row['l'] = life
-                    row['w'] = ' '.join(tokens(names))
-                    people.append(row)
-                if order[p['id']] not in who: who.append(order[p['id']])
+        for p in people_of(t):
+            if p['id'] not in order:
+                order[p['id']] = len(people)
+                row = {'i': p['id'], 'n': p['name']}
+                if p.get('living'): names = [p['name']]          # a name and nothing else
+                else:
+                    names = [a['text'] for a in archive.aliases_for(by.get(p['id']) or {'displayName': p['name']})]
+                    life = [p.get('born') or '', p.get('died') or '']
+                    if any(life): row['l'] = life
+                row['w'] = ' '.join(tokens(names))
+                people.append(row)
+            if order[p['id']] not in who: who.append(order[p['id']])
         e = {'i': t['id'], 'f': t['file'], 'k': KINDS.index(t['kind']), 'w': ' '.join(tokens(_said(t)))}
         if t['grid'] != t['file']: e['g'] = t['grid']
         for k, v in t.items():
@@ -734,38 +737,53 @@ def index_data(tiles, site, cfg):
 
 
 # ------------------------------------------------------------------ the page
-def surname(t, by):
-    """The family a tile stands under when the wall is by family: the surname of the first person it shows."""
+def people_of(t):
+    """The people of a tile, those on the pages of a document too, each once."""
+    out = {}
     for x in [t] + t['pages']:
-        for p in x['people']:
-            s = _clean((by.get(p['id']) or {}).get('surname'))
-            if s and (not p.get('living') or s.lower() in p['name'].lower()): return s
-    return None
+        for p in x['people']: out.setdefault(p['id'], p)
+    return list(out.values())
 
 
-def group(tiles, site, cfg):
-    """[(key, what it is, tiles)] in the order of the page, and whether it is by decade or by family."""
-    dated = [t for t in tiles if t['year']]
-    title = lambda t: _natural(t['title'])
-    if tiles and len(dated) * 2 < len(tiles):
-        by = {p['id']: p for p in (media._load(site, cfg, 'people.json') or {}).get('people') or [] if isinstance(p, dict) and p.get('id')}
-        fam = {}
-        for t in tiles: fam.setdefault(surname(t, by), []).append(t)
-        names = sorted((n for n in fam if n), key=lambda n: ' '.join(fold(n)))
-        out = [(_slug(n), n, sorted(fam[n], key=lambda t: (t['year'] or 9999, title(t)))) for n in names]
-        if fam.get(None): out.append(('other', None, sorted(fam[None], key=lambda t: (t['year'] or 9999, title(t)))))
-        return out, 'family'
+def by_person(tiles, site, cfg):
+    """[(person id, name, years, jump, tiles)]: everyone who is on a picture, by family name and then by age, and last the pictures
+    of nobody. jump is (key, words) of the family name they are found under. Empty when no picture has a person."""
+    rows = {p['id']: p for p in (media._load(site, cfg, 'people.json') or {}).get('people') or [] if isinstance(p, dict) and p.get('id')}
+    seen, mine = {}, {}
+    for t in tiles:
+        for p in people_of(t):
+            seen.setdefault(p['id'], p)
+            mine.setdefault(p['id'], []).append(t)
+    if not seen: return []
+
+    def family(p):
+        s = _clean((rows.get(p['id']) or {}).get('surname'))
+        return s if s and (not p.get('living') or s.lower() in p['name'].lower()) else ''          # a living person is only the name shown
+    old = lambda p: (re.search(r'\d{4}', str(p.get('born') or p.get('died') or '')) or [str(9999)])[0]
+    out = []
+    for p in sorted(seen.values(), key=lambda p: (not family(p), ' '.join(fold(family(p))), old(p), ' '.join(fold(p['name'])))):
+        life = '' if p.get('living') else '-'.join([str(p.get('born') or ''), str(p.get('died') or '')]).strip('-')
+        word = family(p) or p['name']
+        out.append((p['id'], p['name'], life, ('f-' + _slug(word), word), sorted(mine[p['id']], key=_in_time)))
+    rest = [t for t in tiles if not people_of(t)]
+    if rest: out.append((None, None, '', ('other', None), sorted(rest, key=_in_time)))
+    return out
+
+
+def _in_time(t):
+    return (t['year'] or 9999, str(t.get('date') or t['year'] or ''), _natural(t['title']))
+
+
+def by_decade(tiles):
+    """[(key, the decade or None, tiles)], oldest first, and last the pictures with no year."""
     dec = {}
-    for t in dated: dec.setdefault(t['year'] // 10 * 10, []).append(t)
-    out = [(str(d), d, sorted(dec[d], key=lambda t: (t['year'], str(t.get('date') or t['year']), title(t)))) for d in sorted(dec)]
-    rest = [t for t in tiles if not t['year']]
-    if rest: out.append(('undated', None, sorted(rest, key=title)))
-    return out, 'decade'
+    for t in tiles: dec.setdefault(t['year'] // 10 * 10 if t['year'] else 9999, []).append(t)
+    return [('undated' if d == 9999 else str(d), None if d == 9999 else d, sorted(dec[d], key=_in_time)) for d in sorted(dec)]
 
 
-def ordered(tiles, site, cfg):
-    groups, by = group(tiles, site, cfg)
-    return [t for _, _, ts in groups for t in ts], groups, by
+def ordered(tiles):
+    """The order of the index: oldest first. A tile carries its number in it (data-n)."""
+    return [t for _, _, ts in by_decade(tiles) for t in ts]
 
 
 def _word(cfg, key, **vars):
@@ -778,7 +796,7 @@ def _word(cfg, key, **vars):
     return esc(i18n.t(st['default'], key, **vars)), attrs
 
 
-def tile_html(t, cfg):
+def tile_html(t, cfg, n, first=True):
     st = i18n.settings(cfg)
     own = lambda o, f, l: (o.get(f + '_' + l) or o.get(f)) if l != 'en' else o.get(f)
     title = own(t, 'title', st['default'])
@@ -796,10 +814,10 @@ def tile_html(t, cfg):
     if t['pages']:
         text, more = _word(cfg, 'photos.pages', n=len(t['pages']))
         pages = '<span class="ph-pages"%s>%s</span>' % (more, text)
-    return ('<li class="ph-tile" id="photo=%s" style="--r:%.3f"><a href="#photo=%s"><span class="ph-pic"><img data-src="%s" alt="%s" width="%d" height="%d" decoding="async">'
+    return ('<li class="ph-tile"%s data-n="%d" style="--r:%.3f"><a href="#photo=%s"><span class="ph-pic"><img data-src="%s" alt="%s" width="%d" height="%d" decoding="async">'
             '<noscript><img src="%s" alt="%s" loading="lazy"></noscript>%s</span>'
             '<span class="ph-title"%s>%s</span><span class="ph-meta">%s</span></a></li>') % (
-        esc(t['id']), w / h, esc(t['id']), esc(_url(t['grid'])), esc(t['alt']), w, h, esc(_url(t['grid'])), esc(t['alt']), pages, attrs, esc(title), meta)
+        ' id="photo=%s"' % esc(t['id']) if first else '', n, w / h, esc(t['id']), esc(_url(t['grid'])), esc(t['alt']), w, h, esc(_url(t['grid'])), esc(t['alt']), pages, attrs, esc(title), meta)
 
 
 def _url(path):
@@ -808,16 +826,17 @@ def _url(path):
 
 
 def body(tiles, site, cfg, index_url):
-    """(the page's body, its tiles in page order)."""
+    """The page's body. tiles are in the order of the index."""
     page = cfg['pages']['photos']
     st = i18n.settings(cfg)
     import pages
-    ordered_tiles, groups, by = ordered(tiles, site, cfg)
+    number = {id(t): n for n, t in enumerate(tiles)}
+    people, decades = by_person(tiles, site, cfg), by_decade(tiles)
     head = 'heading' if page.get('heading') else 'title'
     htext, hattrs = pages.words(cfg, page, head)
     out = ['<header class="cp-head ph-head"><h1%s>%s</h1></header>' % (hattrs, esc(htext))]
     if not tiles:
-        return out[0] + '\n<p class="cp-empty">%s</p>' % i18n.span(cfg, 'photos.nothing'), []
+        return out[0] + '\n<p class="cp-empty">%s</p>' % i18n.span(cfg, 'photos.nothing')
     S = lambda key: i18n.span(cfg, key)
 
     def attr(name, key):
@@ -826,16 +845,54 @@ def body(tiles, site, cfg, index_url):
     counts = {k: sum(1 for t in tiles if t['kind'] == k) for k in KINDS}
     chips = ['<button type="button" class="ph-chip" data-kind="" aria-pressed="true">%s <span class="ph-n">%d</span></button>' % (S('photos.all'), len(tiles))]
     chips += ['<button type="button" class="ph-chip" data-kind="%s" aria-pressed="false"%s>%s <span class="ph-n">%d</span></button>' % (k, '' if counts[k] else ' hidden', S('photos.kind.' + k), counts[k]) for k in KINDS]
-    jumps, sections = [], []
-    for key, what, ts in groups:
-        if what is None: text, more = _word(cfg, 'photos.undated' if by == 'decade' else 'photos.other')
-        elif by == 'decade': text, more = _word(cfg, 'photos.decade', year=what)
-        else: text, more = esc(what), ''
-        jumps.append('<button type="button" class="ph-jump" data-group="%s"%s>%s</button>' % (esc(key), more, text))
-        sections.append('<section class="ph-group" id="ph-%s" data-group="%s" aria-labelledby="ph-h-%s" style="--sum:%.1f">\n'
-                        '<h2 class="ph-h" id="ph-h-%s" tabindex="-1"><span%s>%s</span> <span class="ph-n">%d</span></h2>\n<ul class="ph-grid">\n%s\n</ul>\n</section>' % (
-                            esc(key), esc(key), esc(key), sum(max(.45, min(3.2, t['w'] / t['h'])) for t in ts), esc(key), more, text, len(ts), '\n'.join(tile_html(t, cfg) for t in ts)))
-    n = _word(cfg, 'photos.count_one' if len(tiles) == 1 else 'photos.count_other', n=len(tiles))
+    done = set()
+
+    def tile(t):
+        first = t['id'] not in done
+        done.add(t['id'])
+        return tile_html(t, cfg, number[id(t)], first)          # one id for each picture, on the first of its tiles
+
+    def section(key, jump, text, more, extra, ts, full, who=None):
+        wide = sum(max(.45, min(3.2, t['w'] / t['h'])) for t in ts)
+        at = ' data-person="%s"' % esc(who) if who else '' if full else ' data-from="%d"' % number[id(ts[0])]
+        return ('<section class="ph-group%s" id="ph-%s" data-group="%s"%s aria-labelledby="ph-h-%s" style="--sum:%.2f;--n:%d">\n'
+                '<h2 class="ph-h" id="ph-h-%s" tabindex="-1"><span%s>%s</span>%s <span class="ph-n">%d</span></h2>\n<ul class="ph-grid">%s</ul>\n</section>' % (
+                    ' is-one' if len(ts) == 1 else '', esc(key), esc(jump), at, esc(key), wide, len(ts), esc(key), more, text, extra, len(ts),
+                    '\n%s\n' % '\n'.join(tile(t) for t in ts) if full else ''))
+
+    def strip(view, key, jumps, hidden=''):
+        out, had = [], set()
+        for k, text, more in jumps:
+            if k in had: continue
+            had.add(k)
+            out.append('<button type="button" class="ph-jump" data-group="%s"%s>%s</button>' % (esc(k), more, text))
+        return '<div class="ph-strip" data-view="%s" role="group" %s%s>%s</div>' % (view, attr('aria-label', key), hidden, ''.join(out))
+    views, strips = [], []
+    if people:
+        html_, jumps = [], []
+        for who, name, life, (jump, word), ts in people:
+            text, more = (esc(name), '') if name else _word(cfg, 'photos.other')
+            html_.append(section('p-' + _slug(who) if who else 'other', jump, text, more, ' <span class="ph-life">%s</span>' % esc(life) if life else '', ts, True, who))
+            jumps.append((jump, esc(word), '') if word else (jump, text, more))
+        views.append('<div class="ph-view" data-view="people">\n%s\n</div>' % '\n'.join(html_))
+        strips.append('<div class="ph-go">%s\n<button type="button" class="ph-all" aria-expanded="false" aria-controls="ph-people">%s</button></div>\n<div class="ph-people" id="ph-people" role="group" %s hidden></div>' % (
+            strip('people', 'photos.jumpFamily', jumps), S('photos.allPeople'), attr('aria-label', 'photos.allPeople')))
+    html_, jumps = [], []
+    for key, year, ts in decades:           # filled in the browser when there is a view by person
+        text, more = _word(cfg, 'photos.decade', year=year) if year else _word(cfg, 'photos.undated')
+        html_.append(section(key, key, text, more, '', ts, not people))
+        jumps.append((key, text, more))
+    off = ' hidden' if people else ''
+    views.append('<div class="ph-view" data-view="time"%s>\n%s\n</div>' % (off, '\n'.join(html_)))
+    strips.append(strip('time', 'photos.jumpDecade', jumps, off))
+    turn = '' if not people else '<div class="ph-by" role="group" %s><button type="button" data-view="people" aria-pressed="true">%s</button><button type="button" data-view="time" aria-pressed="false">%s</button></div>' % (
+        attr('aria-label', 'photos.arrange'), S('photos.byPeople'), S('photos.byTime'))
+    # "188 people · 280 pictures", in each language
+    plural = lambda key, n: 'photos.%s_%s' % (key, 'one' if n == 1 else 'other')
+    said, everyone = [('count', len(tiles))], {p['id'] for t in tiles for p in people_of(t)}
+    if everyone: said.insert(0, ('people', len(everyone)))
+    line = lambda l: esc(' · '.join(i18n.t(l, plural(key, n), n=n) for key, n in said))
+    n = (line(st['default']), ''.join(' data-label-%s="%s"' % (l, line(l)) for l in st['available'] if l != st['default']) if st['switcher'] else '')
     out.append('''<div class="ph" id="ph" data-archival="false" data-index="%s">
 <div class="ph-bar" role="search">
 <div class="ph-search">
@@ -846,29 +903,32 @@ def body(tiles, site, cfg, index_url):
 <ul class="ph-names" id="ph-names" role="listbox" %s hidden></ul>
 </div>
 <div class="ph-row">
+%s
 <div class="ph-chips" role="group" %s>%s</div>
 <p class="ph-count" role="status"%s>%s</p>
 </div>
-<div class="ph-strip" role="group" %s>%s</div>
+%s
 </div>
 <div class="ph-none" hidden><p></p><button type="button" class="ph-again">%s</button></div>
 <p class="ph-keys">%s</p>
 <noscript><p class="cp-empty">%s</p></noscript>
 %s
-</div>''' % (esc(index_url), S('photos.search'), attr('placeholder', 'photos.placeholder'), S('photos.clear'), attr('aria-label', 'photos.names'), attr('aria-label', 'photos.kinds'),
-             ''.join(chips), n[1], n[0], attr('aria-label', 'photos.jumpDecade' if by == 'decade' else 'photos.jumpFamily'), ''.join(jumps), S('photos.clearAll'), S('photos.keys'), S('photos.noscript'), '\n'.join(sections)))
-    return '\n'.join(out), ordered_tiles
+</div>''' % (esc(index_url), S('photos.search'), attr('placeholder', 'photos.placeholder'), S('photos.clear'), attr('aria-label', 'photos.names'), turn, attr('aria-label', 'photos.kinds'),
+             ''.join(chips), n[1], n[0], '\n'.join(strips), S('photos.clearAll'), S('photos.keys'), S('photos.noscript'), '\n'.join(views)))
+    return '\n'.join(out)
 
 
 def build(site, out, cfg, made, short_hash):
     """The page's body, with photos-index.json written beside it. Returns (body, report)."""
     tiles, report = collect(site, out, cfg, made)
-    tiles = ordered(tiles, site, cfg)[0]
+    tiles = ordered(tiles)
     path = os.path.join(out, INDEX_NAME)
     with open(path, 'w', encoding='utf-8') as f:
         json.dump(index_data(tiles, site, cfg), f, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
-    text, _ = body(tiles, site, cfg, '%s?v=%s' % (INDEX_NAME, short_hash(path)))
+    text = body(tiles, site, cfg, '%s?v=%s' % (INDEX_NAME, short_hash(path)))
     report['tiles'] = len(tiles)
+    report['people'] = len({p['id'] for t in tiles for p in people_of(t)})
+    report['nobody'] = sum(1 for t in tiles if not people_of(t))
     report['kinds'] = {k: sum(1 for t in tiles if t['kind'] == k) for k in KINDS}
     report['undated'] = sum(1 for t in tiles if not t['year'])
     return text, report
@@ -877,8 +937,8 @@ def build(site, out, cfg, made, short_hash):
 def report_lines(report):
     """(notes, warnings) for the build log: file names only, never a caption."""
     k = report['kinds']
-    notes = ['photos: %d tiles (%d photographs, %d documents, %d newspapers), %d with no year; %d pictures in the asset table, %d more found on the pages and the map' % (
-        report['tiles'], k['photo'], k['document'], k['newspaper'], report['undated'], report['table'], report['pages'])]
+    notes = ['photos: %d tiles (%d photographs, %d documents, %d newspapers), %d with no year; %d people, %d pictures tied to nobody; %d pictures in the asset table, %d more found on the pages and the map' % (
+        report['tiles'], k['photo'], k['document'], k['newspaper'], report['undated'], report['people'], report['nobody'], report['table'], report['pages'])]
     for ident, n in report['documents']: notes.append('photos: one tile for a document of %d pages: %s' % (n, ident))
     if report['folded']: notes.append('photos: %d other cuts or copies of a picture that already has a tile: %s' % (len(report['folded']), ', '.join('%s (%s)' % x for x in report['folded'])))
     for why, files in sorted(report['left'].items()): notes.append('photos: left out, %s (%d): %s' % (why, len(files), ', '.join(files)))
