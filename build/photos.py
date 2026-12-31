@@ -318,6 +318,18 @@ def _base(path):
     return CUTS.sub('', s) or s
 
 
+def _full_of(f, out):
+    """The picture a file in a thumbs folder is the small copy of: the same name in the folder above. None when there is none."""
+    d, name = posixpath.split(f)
+    up, folder = posixpath.split(d)
+    if folder.lower() not in ('thumb', 'thumbs', 'thumbnails'): return None
+    stem = os.path.splitext(name)[0]
+    for ext in ('.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif'):
+        full = posixpath.join(up, stem + ext)
+        if os.path.isfile(os.path.join(out, full)): return full
+    return None
+
+
 def _natural(s):
     return [int(x) if x.isdigit() else x for x in re.split(r'(\d+)', str(s).lower())]
 
@@ -441,6 +453,9 @@ def collect(site, out, cfg, made=()):
 
     # 2. the pages, and 3. the map
     def shown(f, thumb, words, order):
+        if f not in items and f not in owner:           # a page (the Discovery Timeline, say) that shows the small copy and nothing else
+            full = _full_of(f, out)
+            if full: f, thumb = full, f
         key = next((k for k in (f, thumb) if k in items or k in held), None) or next((owner[k] for k in (f, thumb) if k in owner), None)
         if key in held: new(key, **held.pop(key))
         if key is None or key not in items:

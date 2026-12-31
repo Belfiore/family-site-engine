@@ -89,6 +89,12 @@ class TestWhichPictures(Built):
     def test_a_thumbnail_is_never_a_tile(self):
         self.assertFalse([i['f'] for i in self.index['items'] if '/thumbs/' in i['f']])
 
+    def test_a_page_that_shows_only_the_small_copy_gives_the_whole_picture(self):
+        it = self.item('barge-1902')
+        self.assertEqual((it['f'], it['g']), (G + 'barge-1902.png', G + 'thumbs/barge-1902.png'))
+        self.assertEqual(it['o'], ['images-gallery-barge-1902-boxed'])
+        self.assertFalse([i for i in self.items if 'thumbs' in i])
+
     def test_other_cuts_of_a_record_are_one_tile(self):
         it = self.item('census-1881')
         self.assertEqual(it['f'], G + 'census-1881.png', 'the clean whole page stands for the record')
