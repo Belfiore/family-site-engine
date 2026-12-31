@@ -2,6 +2,10 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 2.17.0
+
+- Photos page: arranged by person, with a timeline as the other choice (#80) by @Belfiore
+
 ## 2.16.1
 
 - Photos: do not show a thumbnail as a picture of its own (#79) by @Belfiore
