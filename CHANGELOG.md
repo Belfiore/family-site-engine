@@ -2,6 +2,10 @@
 
 Each release, newest first. A major version says what a site has to change.
 
+## 2.16.1
+
+- Photos: do not show a thumbnail as a picture of its own (#79) by @Belfiore
+
 ## 2.16.0
 
 - Add an optional Photos page: every picture on one wall, with a search (#78) by @Belfiore
